@@ -32,6 +32,7 @@
       _dh.apply(this, arguments);
       try {
         if (!ctx || !M.hubgoal) return;
+        if (window.M21X && M21X.textfix && (G.state === 'altar' || G.paused || (window.OPT && OPT.open))) return;   // m21x: the plaque never sits on the altar / codex / book titles
         const line = goalLine();
         if (!line) return;
         M.n.board++;
@@ -58,6 +59,7 @@
       _da.apply(this, arguments);
       try {
         if (!ctx || !M.hubgoal) return;
+        if (window.M21X && M21X.textfix && (G.state === 'altar' || G.paused || (window.OPT && OPT.open))) return;   // m21x: the plaque never sits on the altar / codex / book titles
         const line = goalLine();
         if (!line) return;
         text(ctx, line, 240, 14, '#ffe080', 'center');

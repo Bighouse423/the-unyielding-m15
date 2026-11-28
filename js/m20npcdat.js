@@ -299,7 +299,7 @@ window.M20NPC_DATA = {
 "req": "A4 and `best.stage >= 6`",
 "lines": [
 {
-"t": "Stage six. Past my old hunting grounds. Your sword arm has stopped apologising."
+"t": "Stage six. Past my old hunting grounds. Your sword arm has stopped apologizing."
 },
 {
 "t": "Then I'll teach you more. The second tier. The blood remembers what the head forgot."
@@ -936,7 +936,7 @@ window.M20NPC_DATA = {
 "MID": "Stage {stage}. You're learning her tells without me.",
 "LATE": "Stage {stage}. Be careful. The Ledger gets nastier near the bottom.",
 "BOSS": "{by}. I've seen it on a page. It was cheap. It didn't die cheap.",
-"HAZARD": "The floor? Someone should apologise to the floor.",
+"HAZARD": "The floor? Someone should apologize to the floor.",
 "WIN": "...you did it. I'm sorry. I'm happy. Both.",
 "ABYSS": "Depth {abyss}. There's no page for that. Isn't that lovely?"
 },

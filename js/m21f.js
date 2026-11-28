@@ -28,6 +28,7 @@
   function texNameOf(t) {
     if (!t) return '';
     if (t._nm) return t._nm;
+    if (t._nmMiss === 1 && !(window.M21X && M21X.on === false)) return '';   // m21x: a texture that matched nothing is not rescanned against ~550 entries every frame
     const pools = [Engine && Engine.tex, Engine && Engine.imgs];
     for (let p = 0; p < pools.length; p++) {
       const T = pools[p]; if (!T) continue;
@@ -36,6 +37,7 @@
         if (T[k] === t || (t.d && T[k].d === t.d)) { t._nm = k; return k; }
       }
     }
+    t._nmMiss = 1;
     return t._nm || '';
   }
   function isEmissive(tex) {
