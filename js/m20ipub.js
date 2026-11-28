@@ -8,7 +8,7 @@
   const Q = location.search;
   const tryOn = !/[?&](m21w|m21|try)=0/.test(Q) && (/[?&]tryall=1/.test(Q) || /[?&]try_(hitstop|style|buffer|assist|daily|mutators|ascension)=1/.test(Q));
   const all = /[?&]unlockall=1/.test(Q);
-  const NS = tryOn ? (all ? 'tub_m21w_try_all:' : 'tub_m21w_try:') : (all ? 'tub_m21w_all:' : 'tub_m21w:');
+  const NS = tryOn ? (all ? 'tub_m21x_try_all:' : 'tub_m21x_try:') : (all ? 'tub_m21x_all:' : 'tub_m21x:');
   let ls = null; try { ls = window.localStorage; } catch (e) { return; }
   if (!ls) return;
   const P = Storage.prototype, g = P.getItem, s = P.setItem, r = P.removeItem;

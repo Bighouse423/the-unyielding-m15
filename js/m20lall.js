@@ -1,5 +1,5 @@
 // ===== m20m unlock-all TEST variant (t237u) =====
-// ?unlockall=1  -> own localStorage NS tub_m21w_all: (never touches tub_m21v: or a bare tu_save)
+// ?unlockall=1  -> own localStorage NS tub_m21x_all: (never touches tub_m21v: or a bare tu_save)
 // Seeds a complete-unlock save so every altar row, feat, lore page, floor, NPC and cosmetic is available.
 // Blessings stay at 0 (balance/difficulty unchanged). Daily Descent stays off.
 // Title gains START AT STAGE (1-10 + Abyss 1-5). Auto-opens every floor entrance in a run (like ?floorall=1).
@@ -8,13 +8,13 @@
   const Q = location.search;
   const on = /[?&]unlockall=1/.test(Q) && !/[?&]unlockall=0/.test(Q);
   const tryOn = !/[?&](m21w|m21|try)=0/.test(Q) && (/[?&]tryall=1/.test(Q) || /[?&]try_(hitstop|style|buffer|assist|daily|mutators|ascension)=1/.test(Q));
-  const NS = (tryOn ? 'tub_m21w_try_all:' : 'tub_m21w_all:');
+  const NS = (tryOn ? 'tub_m21x_try_all:' : 'tub_m21x_all:');
   const M = window.M20LALL = { on: on, ns: on ? NS : null, seeded: 0, warp: 1, shards: 0, err: [] };
   const fail = (w, e) => { if (M.err.length < 12) M.err.push(w + ': ' + (e && e.message || e)); };
   if (!on) return;
 
   // ---------- storage namespace: must run BEFORE hub.js loadSave ----------
-  // Public buddy builds already ran m20ipub, which picks tub_m21w_all: when this flag is set.
+  // Public buddy builds already ran m20ipub, which picks tub_m21x_all: when this flag is set.
   // On the Mac there is no m20ipub, so we wrap here. Never prefix twice.
   try {
     if (window.M20IPUB && M20IPUB.ns) {
@@ -178,7 +178,8 @@
     try {
       if (!ctx || typeof text !== 'function') return;
       // inset so the gold title-trim corners cannot cover the words
-      const x = 18, y = 14, label = 'TEST BUILD: ALL UNLOCKED';
+      const hud = !!(window.M21X && M21X.textfix) && typeof G !== 'undefined' && G.state !== 'title';   // m21x: in play the tag sits under the STAGE plate, not on it
+      const x = hud ? 8 : 18, y = hud ? 24 : 14, label = 'TEST BUILD: ALL UNLOCKED';
       if (ctx.fillRect) { ctx.save(); ctx.globalAlpha = 0.82; ctx.fillStyle = '#14081c'; ctx.fillRect(x - 4, y - 3, 172, 11); ctx.restore(); }
       text(ctx, label, x, y, '#80ffb0', 'left');
     } catch (e) { }

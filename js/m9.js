@@ -322,7 +322,7 @@
   const HAND = ['vm_larm', 'vm_larm3d', 'vm_lfist', 'vm_lgrip', 'vm_ls3d', 'vm_lw3d', 'vm_rarm', 'vm_rarm3d', 'vm_rh3d', 'vm_rhand'];
   // per family: [hue (0..1) or null=keep, sat mul, val mul, val add]
   const OUTFITS = [
-    { id: 'baron', n: 'THE BARON', d: 'Gold, black and ruby. The house colours.', how: 'Always yours.', ok: () => true },
+    { id: 'baron', n: 'THE BARON', d: 'Gold, black and ruby. The house colors.', how: 'Always yours.', ok: () => true },
     { id: 'bone', n: 'BONE KNIGHT', d: 'Ivory plate, silver trim, cold blue eyes.', how: 'Fell the Ossuary Colossus.', ok: () => ACH.has('boss_colossus'), plate: [0.11, 0.25, 1.9, 0.12], gold: [0.6, 0.08, 1.05, 0.05], gem: [0.55, 1, 1.1, 0] },
     { id: 'blood', n: 'BLOOD PRINCE', d: 'Crimson plate, dark gold, black gems.', how: 'Slay 500 foes.', ok: () => ACH.has('butcher'), plate: [0.975, 2.6, 1.2, 0.03], gold: [0.09, 1, 0.85, 0], gem: [0.8, 0.3, 0.45, 0] },
     { id: 'void', n: 'VOID HERALD', d: 'Violet plate, grave-green trim and gems.', how: 'Destroy the Lich King.', ok: () => ACH.has('win'), plate: [0.77, 1.1, 1.35, 0.03], gold: [0.37, 0.9, 1, 0], gem: [0.4, 1, 1.15, 0.05] },
