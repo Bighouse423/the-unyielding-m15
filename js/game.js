@@ -711,7 +711,7 @@ function updatePlayer(dt) {
   if (typeof PAD !== 'undefined' && PAD.connected && Math.hypot(PAD.lx, PAD.ly) > 0) { fwd = -PAD.ly; str = PAD.lx; padMag = Math.min(1, Math.hypot(PAD.lx, PAD.ly)); }
   const run = K.ShiftLeft || K.ShiftRight || (typeof PAD !== 'undefined' && PAD.run);
   const fx = Math.cos(P.ang), fy = Math.sin(P.ang), rx = -fy, ry = fx;
-  // off-hand swap (Tab / mouse wheel / 1 = whip, 2 = shield / pad Triangle, R1, D-pad)
+  // off-hand swap (Tab / mouse wheel / 1 = whip, 2 = shield / pad Triangle, D-pad)
   let want = null;
   if (KP.Tab || KP.Wheel) want = (P.swapTo || P.off) === 'whip' ? 'shield' : 'whip';
   if (KP.Digit1) want = 'whip'; if (KP.Digit2) want = 'shield';
@@ -1874,7 +1874,7 @@ function drawHUD(ctx, cam, rdt) {
   // crosshair / hook prompt
   const hk = hookInAim();
   if (hk) {
-    const pr = project(cam, hk.x, hk.y, hk.z - (hk.id === 'censer' ? 0.6 : 0)); if (pr) { const s = 10 + Math.sin(t * 10) * 2; ctx.fillStyle = '#ffd040'; for (const [ox, oy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(Math.round(pr.x + ox * s - (ox > 0 ? 4 : 0)), Math.round(pr.y + oy * s), 5, 1); ctx.fillRect(Math.round(pr.x + ox * s), Math.round(pr.y + oy * s - (oy > 0 ? 4 : 0)), 1, 5); } { const pad = G.inputMode === 'pad'; const lbl = P.off === 'whip' ? (pad ? ['{L2}', ' WHIP'] : ['RMB: WHIP']) : (pad ? ['{R1}', ' SWAP TO WHIP'] : ['TAB: SWAP TO WHIP']); promptRow(ctx, lbl, pr.x, pr.y + s + 4, '#ffd040', 'center'); } }
+    const pr = project(cam, hk.x, hk.y, hk.z - (hk.id === 'censer' ? 0.6 : 0)); if (pr) { const s = 10 + Math.sin(t * 10) * 2; ctx.fillStyle = '#ffd040'; for (const [ox, oy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(Math.round(pr.x + ox * s - (ox > 0 ? 4 : 0)), Math.round(pr.y + oy * s), 5, 1); ctx.fillRect(Math.round(pr.x + ox * s), Math.round(pr.y + oy * s - (oy > 0 ? 4 : 0)), 1, 5); } { const pad = G.inputMode === 'pad'; const lbl = P.off === 'whip' ? (pad ? ['{L2}', ' WHIP'] : ['RMB: WHIP']) : (pad ? ['{triangle}', ' SWAP TO WHIP'] : ['TAB: SWAP TO WHIP']); promptRow(ctx, lbl, pr.x, pr.y + s + 4, '#ffd040', 'center'); } }
   }
   ctx.fillStyle = P.punish > 0 ? '#ff3050' : '#ffe080'; ctx.fillRect(W / 2 - 1, H / 2 - 5, 2, 3); ctx.fillRect(W / 2 - 1, H / 2 + 3, 2, 3); ctx.fillRect(W / 2 - 5, H / 2 - 1, 3, 2); ctx.fillRect(W / 2 + 3, H / 2 - 1, 3, 2);
   // finisher prompt
@@ -1999,7 +1999,7 @@ function drawTitle(ctx) {
   text(ctx, 'A ROGUELIKE DESCENT' + (RUN.best ? '   BEST: STAGE ' + RUN.best : ''), 290, 131, '#d8a8ff', 'center');
   if ((G.t * 2 | 0) % 2 === 0) { if (G.inputMode === 'pad') promptRow(ctx, ['PRESS ', '{cross}', ' TO BEGIN'], 290, 150, '#ffffff', 'center'); else text(ctx, 'CLICK OR PRESS ENTER', 290, 150, '#ffffff', 'center'); }
   if (G.inputMode === 'pad') {
-    const rows = [[['L STICK'], 'move'], [['R STICK'], 'look'], [['{R2}'], 'sword combo'], [['{L2}'], 'off-hand: whip / shield'], [['{triangle}', ' ', '{R1}'], 'swap whip <-> shield'], [['{circle}'], 'roll toward the stick'], [['{cross}', ' ', '{L3}'], 'jump   sprint'], [['{square}'], 'holy sidearm (find it)'], [['{OPTIONS}'], 'pause / settings']];
+    const rows = [[['L STICK'], 'move'], [['R STICK'], 'look'], [['{R2}'], 'sword combo'], [['{L2}'], 'off-hand: whip / shield'], [['{triangle}'], 'swap whip <-> shield'], [['{circle}'], 'roll toward the stick'], [['{cross}', ' ', '{L3}'], 'jump   sprint'], [['{square}'], 'holy sidearm (find it)'], [['{OPTIONS}'], 'pause / settings']];
     let y = 166; for (const [g, b] of rows) { promptRow(ctx, g, 286, y, '#f0c040', 'right'); text(ctx, b, 294, y, '#e8e0f0'); y += 11; }
   } else {
     const kn = (id, d) => window.OPT ? OPT.keyName(OPT.bindOf(OPT.ACTS.find(a => a[0] === id))) : d;   // M8: shows rebound keys
@@ -2126,7 +2126,7 @@ function render(rdt) {
     G.pmA = Math.min(1, (G.pmA || 0) + rdt * 7); hctx.save(); hctx.globalAlpha = 0.25 + 0.75 * G.pmA;   // M8: quick fade-in
     hctx.fillStyle = 'rgba(16,0,28,0.7)'; hctx.fillRect(0, 0, W, H);
     const pad = G.inputMode === 'pad';
-    const padPg = G.pmPage === 'pad', L = pmList(), fy = padPg ? 30 : 48 - Math.max(0, L.length - 6) * 8, fh = padPg ? 210 : 168 + Math.max(0, L.length - 6) * 15;
+    const padPg = G.pmPage === 'pad', L = pmList(), TFX = !!(window.M21X && M21X.textfix), fy = padPg ? (TFX ? 6 : 30) : 48 - Math.max(0, L.length - 6) * 8, fh = padPg ? (TFX ? H - 12 : 210) : 168 + Math.max(0, L.length - 6) * 15, stepY = padPg ? (TFX ? Math.min(16, Math.floor((fh - 36 - 36) / Math.max(1, L.length))) : 16) : 15;   // m21x: the long controller page fits its panel
     goldFrame(hctx, W / 2 - 130, fy, 260, fh, '#c060ff');
     text(hctx, padPg ? 'CONTROLLER' : 'PAUSED', W / 2, fy + 10, '#ffe080', 'center', 2);
     let yy = fy + 36;
@@ -2135,7 +2135,7 @@ function render(rdt) {
       if (sel) { hctx.fillStyle = 'rgba(160,80,255,0.35)'; hctx.fillRect(W / 2 - 118, yy - 3, 236, 13); hctx.fillStyle = '#f0c040'; hctx.fillRect(W / 2 - 118, yy - 3, 2, 13); }
       text(hctx, it.label(), W / 2, yy, sel ? '#ffffff' : '#c8b8e0', 'center');
       if (sel && ['sound', 'fx', 'sens', 'psx', 'psy', 'pinv', 'pacc', 'pas', 'pturn', 'pvib'].includes(it.id)) { text(hctx, '<', W / 2 - 110, yy, '#f0c040'); text(hctx, '>', W / 2 + 102, yy, '#f0c040'); }
-      yy += padPg ? 16 : 15;
+      yy += stepY;
     });
     const py = fy + fh - 32;
     if (pad) { promptRow(hctx, ['{cross}', ' select  ', '{circle}', ' back  ', '{DPAD}', ' change'], W / 2, py, '#e8e0f0', 'center'); promptRow(hctx, ['{OPTIONS}', ' resume'], W / 2, py + 14, '#e8e0f0', 'center'); }

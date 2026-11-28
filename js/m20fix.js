@@ -208,7 +208,7 @@
           const ly = useBox ? (fy + fh - 64) : (fy + 177);
           const lw = useBox ? (fw - 24) : Math.min(372, s.length * 8 + 8);
           ctx.fillStyle = 'rgba(20,4,30,0.9)'; ctx.fillRect(fx + 10, ly - 2, lw, 11);
-          text(ctx, s, fx + 14, ly, '#ffd860', 'left');
+          text(ctx, s, fx + 14, ly, '#ffd860', 'left', (window.M21X && M21X.textfix) ? Math.min(1, (lw - 8) / (s.length * 8)) : 1);   // m21x: long stat lines shrink to the box instead of running out of it
         }
       } catch (e) { M20.fail('altarline', e); }
       return r;

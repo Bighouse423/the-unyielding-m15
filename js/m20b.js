@@ -575,6 +575,7 @@
   };
   // ---------- HUD ----------
   const panel = (ctx, t1, t2, col, hold) => {
+    if (window.M21X && M21X.textfix && M21X.panelFit) return M21X.panelFit(ctx, t1, t2, col, hold);   // m21x: wraps inside its box (?textfix=0 restores the old one-liner)
     const y = H - 78; ctx.save(); ctx.fillStyle = 'rgba(6,1,12,0.92)'; ctx.fillRect(W / 2 - 168, y - 6, 336, 36); ctx.strokeStyle = 'rgba(200,160,70,0.7)'; ctx.strokeRect(W / 2 - 167.5, y - 5.5, 335, 35); ctx.restore();
     text(ctx, t1, W / 2, y, col, 'center', 1); text(ctx, t2, W / 2, y + 13, '#f2eadc', 'center', 0.8);
     if (hold > 0.02) { const k = Math.min(1, hold / 0.8); ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(W / 2, H / 2, 9, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke(); ctx.restore(); }
