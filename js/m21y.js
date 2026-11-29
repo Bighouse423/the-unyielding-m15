@@ -39,6 +39,7 @@
       }
       return f.apply(this, arguments);
     };
+    for (const k of Object.keys(f)) { try { w[k] = f[k]; } catch (e) { } }   // keep other modules' hook markers (_m21r ...) so nothing re-wraps
     w._m21y = 1; window[name] = w;
     try { if (name === 'enterHub') enterHub = w; else if (name === 'newRun') newRun = w; } catch (e) { }
   }
