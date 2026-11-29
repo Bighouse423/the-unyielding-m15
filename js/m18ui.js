@@ -107,7 +107,7 @@
       const r = _dt.apply(this, arguments);
       try {
         const su = Engine.imgs && Engine.imgs.txt_sub, ti = Engine.imgs && Engine.imgs.txt_title;
-        if (su && ti && G.state === 'title') {
+        if (su && ti && G.state === 'title' && !(window.M24 && M24.k.plate && window.M20 && M20.on && M20.fix && M20.title && !(window.OPT && OPT.open))) {   // m24: m20fix draws an opaque plate + this text over it every frame
           const x = Math.round(W / 2 - su.width / 2 + 50), y = 14 + ti.height - 4;
           ctx.fillStyle = 'rgba(8,0,14,0.96)';
           ctx.fillRect(x - 6, y - 2, su.width + 12, su.height + 6);
