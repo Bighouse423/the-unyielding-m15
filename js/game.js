@@ -2221,7 +2221,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function frameInner(now) {
-  const rdt = Math.min(0.05, (now - lastT) / 1000) * (window.GAME_TS || 1); lastT = now; G.t += rdt;
+  const rawdt = (now - lastT) / 1000; const rdt = Math.min(0.05, rawdt) * (window.GAME_TS || 1); lastT = now; G.t += rdt;
   if (typeof pollPad === 'function') { try { pollPad(rdt); } catch (e) { if (!ERRS.padWarned) { ERRS.padWarned = true; console.warn('gamepad read failed', e); } } }
   if (window.OPT && OPT.open) OPT.input(rdt);
   else if (G.state === 'title' && window.OPT && KP.PadY) OPT.show('title');
@@ -2236,9 +2236,12 @@ function frameInner(now) {
     else {
       if (KP.Escape) { G.paused = true; G.pmSel = 0; G.pmPage = null; }
       let dt = rdt;
-      if (G.slow > 0) { G.slow -= rdt; dt *= 0.3; }
-      if (G.hitstop > 0) { G.hitstop -= rdt; dt = 0; }
-      if (dt > 0) update(dt);
+      // m21y finclock: slow-mo / hit-stop / finisher run on the wall clock (frame dt capped 0.15 s, sub-stepped at 0.05) so a slow frame no longer stretches them
+      const fcw = (window.M21Y && M21Y.finclock && (G.slow > 0 || G.hitstop > 0 || G.finisher) && rawdt > 0.05) ? Math.min(0.15, rawdt) * (window.GAME_TS || 1) : 0;
+      if (fcw) { M21Y.n.fcw = (M21Y.n.fcw || 0) + 1; dt = fcw; }
+      if (G.slow > 0) { G.slow -= fcw || rdt; dt *= 0.3; }
+      if (G.hitstop > 0) { G.hitstop -= fcw || rdt; dt = 0; }
+      if (dt > 0) { if (fcw && dt > 0.05) { const ns = Math.ceil(dt / 0.05), st = dt / ns; for (let i = 0; i < ns; i++) update(st); } else update(dt); }
       G.time += rdt;
     }
   } else if (G.state === 'dead') {

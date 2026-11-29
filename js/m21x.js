@@ -107,9 +107,14 @@
     return null;
   }
   const down = (gp, i) => { const x = gp.buttons[i]; return !x ? false : typeof x === 'object' ? (x.pressed || x.value > 0.4) : !!x; };
-  M.textBtn = () => (typeof padBind === 'function' ? padBind('text', 5) : 5);
+  // m21y padfix: the text button defaults to Square (never R1/L1/Cross) and only acts while a text box or tip is up
+  const PF = () => !!(window.M21Y && M21Y.padfix);
+  M.textDef = () => (PF() ? 2 : 5);
+  M.textBtn = () => (typeof padBind === 'function' ? padBind('text', M.textDef()) : M.textDef());
+  const tipUp = () => { try { return !!(window.TIPS && TIPS.cur && !TIPS.cur.out); } catch (e) { return false; } };
+  M.tipUp = tipUp;
   function registerAct() {
-    try { if (window.M21D && M21D.pacts && !M21D.pacts.some(a => a[0] === 'text')) M21D.pacts.push(['text', 'TEXT / DIALOGUE', 5]); } catch (e) { fail('act', e); }
+    try { if (window.M21D && M21D.pacts && !M21D.pacts.some(a => a[0] === 'text')) M21D.pacts.push(['text', 'TEXT / DIALOGUE', M.textDef()]); } catch (e) { fail('act', e); }
   }
   function hookPad() {
     if (!M.textbtn || typeof pollPad !== 'function' || pollPad._m21x) return;
@@ -149,10 +154,28 @@
           if (S.tprev === undefined) S.tprev = cur;
           const edge = cur && !S.tprev; S.tprev = cur;
           if (edge) {
-            if (modal && kind) { KP.PadOK = true; M.n.tbtn++; }
+            if (modal && kind) { if (PF() && kind === 'codex') KP.PadBack = true; else KP.PadOK = true; M.n.tbtn++; }
             else if (!menuLike && !spoof) {
-              KP.PadTip = true; M.n.tbtn++;
-              if (typeof RUN !== 'undefined' && RUN.hub && window.M20 && M20.hub && M20.hub.near) KP.PadY = true;
+              if (PF()) { if (tipUp()) { KP.PadTip = true; M.n.tbtn++; } }
+              else {
+                KP.PadTip = true; M.n.tbtn++;
+                if (typeof RUN !== 'undefined' && RUN.hub && window.M20 && M20.hub && M20.hub.near) KP.PadY = true;
+              }
+            }
+          }
+          if (PF()) {
+            // Circle / B also dismisses a tip during play (the roll still happens if Circle is bound to it)
+            const c1 = down(gp, 1); const ce = c1 && S.cprev === false; S.cprev = c1;
+            if (ce && !menuLike && tipUp()) { KP.PadTip = true; M.n.tcirc = (M.n.tcirc || 0) + 1; }
+            // L1 / R1: roll and weapon swap when no action is bound to them (restores the m21w L1/R1 layout)
+            if (window.M21Y && M21Y.padalias && typeof padBind === 'function') {
+              const used = i => { try { const B = (PADCFG && PADCFG.binds) || {}; for (const k in B) if (k !== 'text' && (B[k] | 0) === i) return true; } catch (e) { } return false; };
+              const l1 = down(gp, 4), r1 = down(gp, 5);
+              const le = l1 && S.l1prev === false, re = r1 && S.r1prev === false; S.l1prev = l1; S.r1prev = r1;
+              if (!menuLike && !spoof) {
+                if (le && !used(4)) { KP.PadRoll = true; M.n.l1 = (M.n.l1 || 0) + 1; }
+                if (re && !used(5)) { KP.Tab = true; M.n.r1 = (M.n.r1 || 0) + 1; }
+              }
             }
           }
         }
@@ -174,9 +197,13 @@
       try {
         if (M.textbtn && typeof G !== 'undefined' && G.inputMode === 'pad' && Array.isArray(parts) && textKind()) {
           let hit = false;
-          const g = (window.M21D && M21D.glyph) ? M21D.glyph('text') : '{R1}';
+          const g = (window.M21D && M21D.glyph) ? M21D.glyph('text') : (PF() ? '{square}' : '{R1}');
           parts = parts.map((p, i) => { if (p === '{cross}' && /^ (NEXT|CHOOSE)/.test(parts[i + 1] || '')) { hit = true; return g; } return p; });
           if (hit) M.n.prompt++;
+        }
+        if (PF() && typeof G !== 'undefined' && G.inputMode === 'pad' && Array.isArray(parts) && parts.length === 2 && parts[0] === '{CREATE}' && parts[1] === ' ok') {
+          const g = (window.M21D && M21D.glyph) ? M21D.glyph('text') : '{square}';
+          parts = [g, '{circle}', ' ok']; M.n.tipglyph = (M.n.tipglyph || 0) + 1;
         }
       } catch (e) { fail('prompt', e); }
       return _pr.call(this, ctx, parts, x, y, col, align);
