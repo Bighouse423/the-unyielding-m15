@@ -53,7 +53,7 @@
     const B = binds();
     const a = PACTS.find(x => x[0] === act); if (!a) return;
     // swap if taken
-    for (const [id] of PACTS) if (id !== act && bound(id, (PACTS.find(x => x[0] === id) || [])[2]) === btn) {
+    for (const [id] of PACTS) if (id !== act && !(window.M21Y && M21Y.padfix && (id === 'text' || act === 'text')) && bound(id, (PACTS.find(x => x[0] === id) || [])[2]) === btn) {
       const cur = bound(act, a[2]);
       if (cur === (PACTS.find(x => x[0] === id)[2])) delete B[id]; else B[id] = cur;
     }
