@@ -149,17 +149,18 @@
         }
         if (!holes.length) return S;
         // drop the green "open" glow and lift the chains into the doorway for each replaced hole
-        let open = {};
+        let open = {}; const chains = [];
         for (let i = 0; i < S.length; i++) {
           const s = S[i]; if (!s) continue;
           for (const h of holes) {
             if (Math.abs(s.x - h.x) > 1e-3 || Math.abs(s.y - h.y) > 1e-3) continue;
             if (s.tex === 'glow_w' && s.tint && s.tint[0] === 110 && s.tint[1] === 255) { S[i] = null; open[h.x + ',' + h.y] = 1; }
-            else if (s.tex === 'm20_chains') { s.z = h.z + 0.62; s.w = 0.85; s.h = 0.85; }
+            else if (s.tex === 'm20_chains') { let tx = cam.x - h.x, ty = cam.y - h.y; const tl = Math.hypot(tx, ty) || 1; s.x = h.x + tx / tl * 0.14; s.y = h.y + ty / tl * 0.14; s.z = h.z + 0.55; s.w = 0.95; s.h = 0.95; s.tint = [255, 120, 90, 0.2]; chains.push(s); S[i] = null; }
           }
         }
         let j = 0; for (let i = 0; i < S.length; i++) if (S[i]) S[j++] = S[i]; S.length = j;
         for (const h of holes) { tile(h.x, h.y); arch(S, cam, h.x, h.y, h.z, h.a, !!open[h.x + ',' + h.y]); M.n.holes++; }
+        for (const c of chains) S.push(c);   // after the arch, so the chains bar the doorway
       } catch (e) { fail('holes', e); }
       return S;
     };
