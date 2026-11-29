@@ -199,6 +199,8 @@ function shadeK(idx, p, d, mr, mg, mb, ar, ag, ab, ik) {
   PIX[idx] = 0xff000000 | (b << 16) | (g << 8) | r; ZB[idx] = d;
 }
 const _l = [0, 0, 0];
+// m21z perf: shading inlined in the hot loops (identical math; avoids a boxed-double call per pixel). Kill: ?inline=0
+let INL = !/[?&](inline|m21z|m21)=0/.test(location.search);
 function renderWorld(cam) {
   hazeVivid();
   // a camera sitting exactly on a cell edge gives a zero-length first step (div by 0 -> whole columns of sky); nudge it
@@ -244,6 +246,14 @@ function renderWorld(cam) {
             if (dec) { const a = dec[((fy * DEC) | 0) * DEC + ((fx * DEC) | 0)]; if (a > 18) { const bc = BLOODC[a]; p = a > 90 ? (0xff000000 | bc) : (p & 0xff000000) | (((((p & 0xff) + (bc & 0xff)) >> 1)) | ((((p >> 8) & 0xff) >> 2) << 8) | (((((p >> 16) & 0xff) + ((bc >> 16) & 0xff)) >> 2) << 16)); } }
             let hk = dist * HZR; if (hk > HZM) hk = HZM; const ik = 1 - hk;
             if (isBlood) shadeK(r * EW + col, p, dist, 1.3 * ik, 1.1 * ik, 1.1 * ik, HZ[0] * hk, HZ[1] * hk, HZ[2] * hk, ik);
+            else if (INL && RK === 1 && (p >>> 24) !== 250) {
+              let lx = (wx * LR) | 0, ly = (wy * LR) | 0; if (lx < 0) lx = 0; if (ly < 0) ly = 0; if (lx >= LW) lx = LW - 1; if (ly >= LHh) ly = LHh - 1;
+              const li = ly * LW + lx, lf = FLK[li];
+              const mr = (LMr[li] + LTr[li] * lf) * ik, mg = (LMg[li] + LTg[li] * lf) * ik, mb = (LMb[li] + LTb[li] * lf) * ik;
+              let R = (p & 255) * mr + HZ[0] * hk, G_ = ((p >> 8) & 255) * mg + HZ[1] * hk, B = ((p >> 16) & 255) * mb + HZ[2] * hk;
+              if (R > 255) R = 255; if (G_ > 255) G_ = 255; if (B > 255) B = 255;
+              const ix = r * EW + col; PIX[ix] = 0xff000000 | (B << 16) | (G_ << 8) | R; ZB[ix] = dist;
+            }
             else { lightAt(wx, wy, _l); shadeK(r * EW + col, p, dist, _l[0] * ik, _l[1] * ik, _l[2] * ik, HZ[0] * hk, HZ[1] * hk, HZ[2] * hk, ik); }
           }
         }
@@ -348,6 +358,11 @@ function drawFace(col, r0, r1, d, hor, eye, def, u, wint, key, hx, hy, side, zb 
     let ao = 1; const hz = z - zb; if (hz < 0.5) ao = 0.58 + 0.42 * (hz < 0 ? 0 : hz * 2);
     const tz = zt - z; if (zt < 50 && tz < 0.35) ao *= 0.8 + 0.2 * (tz / 0.35);
     if (ao < 1) { let rr = r, cc = col; if (window.M20M && M20M.hdfix && typeof RK === 'number' && RK > 1) { rr = (r / RK) | 0; cc = (col / RK) | 0; } const da = ((rr + cc) & 1) ? 0.03 : 0; ao += da; shadeK(r * EW + col, p, d, lr * ao, lg * ao, lb * ao, ar, ag, ab, ik); }
+    else if (INL && (p >>> 24) !== 250) {
+      let R = (p & 255) * lr + ar, G_ = ((p >> 8) & 255) * lg + ag, B = ((p >> 16) & 255) * lb + ab;
+      if (R > 255) R = 255; if (G_ > 255) G_ = 255; if (B > 255) B = 255;
+      const ix = r * EW + col; PIX[ix] = 0xff000000 | (B << 16) | (G_ << 8) | R; ZB[ix] = d;
+    }
     else shadeK(r * EW + col, p, d, lr, lg, lb, ar, ag, ab, ik);
   }
 }

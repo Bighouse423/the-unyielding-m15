@@ -45,10 +45,13 @@
     EDG[name] = out; return out;
   }
   // ---------- the overlay layer + the hand/arm mask ----------
-  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return { c, x: c.getContext('2d', { willReadFrequently: true }) }; };
+  // m21z perf: these layers are never read back, so keep them GPU-side (no per-frame upload). Kill: ?vmgpu=0
+  const VMGPU = !/[?&](vmgpu|m21z|m21)=0/.test(location.search);
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return { c, x: c.getContext('2d', { willReadFrequently: !VMGPU }) }; };
   let LY = null, MK = null, MD = null, active = false, base = null, lastT = 0, fdt = 0;
   const VX = [];   // overlay particles: {x,y,vx,vy,t,life,c,sz,g,sig}
-  const lay = (ctx) => { const x = LY.x; if (ctx && ctx.getTransform) x.setTransform(ctx.getTransform()); else x.setTransform(1, 0, 0, 1, 0, 0); return x; };
+  let used = false;   // m21z perf: nothing drawn into the layer this frame -> its cut + composite are no-ops, skip them (?vmgpu=0 restores)
+  const lay = (ctx) => { used = true; const x = LY.x; if (ctx && ctx.getTransform) x.setTransform(ctx.getTransform()); else x.setTransform(1, 0, 0, 1, 0, 0); return x; };
   const OFFS = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
   const _arm = drawArm3; drawArm3 = function (ctx, img, w, sx, sy) { _arm(ctx, img, w, sx, sy); if (active && ctx === base) { MK.x.setTransform(1, 0, 0, 1, 0, 0); _arm(MK.x, img, w, sx, sy); } };
   const _h3 = drawH3D; drawH3D = function (ctx, name, X, Y, R, S, alpha = 1, op) { _h3(ctx, name, X, Y, R, S, alpha, op); if (active && ctx === base) { MK.x.setTransform(1, 0, 0, 1, 0, 0); _h3(MK.x, name, X, Y, R, S, 1, null); } };
@@ -60,7 +63,7 @@
     LY.x.setTransform(1, 0, 0, 1, 0, 0); LY.x.globalCompositeOperation = 'source-over'; LY.x.globalAlpha = 1; LY.x.clearRect(0, 0, W, H);
     MK.x.setTransform(1, 0, 0, 1, 0, 0); MK.x.globalCompositeOperation = 'source-over'; MK.x.globalAlpha = 1; MK.x.clearRect(0, 0, W, H);
     MK.x.imageSmoothingEnabled = ctx.imageSmoothingEnabled !== false;   // the mask matches how the hands are rasterised (crisp in game)
-    active = true; base = ctx;
+    active = true; base = ctx; used = false;
     try { _dvm(ctx, cam); } finally { active = false; }
     // particles (screen space, drawn into the layer)
     const x = LY.x; x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'lighter';
@@ -71,6 +74,8 @@
       if (q.sig) { sigil(x, q.x, q.y, q.sz * (0.7 + 0.3 * k), q.c, q.t * 4, 1); continue; }
       x.fillStyle = (q.c2 && ((q.t * 30) | 0) & 1) ? q.c2 : q.c; const s = q.sz || 1; x.fillRect(Math.round(q.x), Math.round(q.y), s, s);
     }
+    if (VX.length) used = true;
+    if (VMGPU && !used) return;
     // cut the hands/arms out of the layer, then add it on top
     MD.x.setTransform(1, 0, 0, 1, 0, 0); MD.x.globalCompositeOperation = 'copy'; MD.x.drawImage(MK.c, 0, 0); MD.x.globalCompositeOperation = 'source-over'; for (let i = 1; i < OFFS.length; i++) MD.x.drawImage(MK.c, OFFS[i][0], OFFS[i][1]);   // 1px dilation of the hand mask
     x.globalAlpha = 1; x.globalCompositeOperation = 'destination-out'; x.drawImage(MD.c, 0, 0); x.globalCompositeOperation = 'source-over';

@@ -36,6 +36,20 @@ function tfCondTint(c) {
   x.drawImage(a, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = c; x.fillRect(0, 0, cv.width, cv.height); return (TF_COND.tint[c] = cv);
 }
 function tfDrawCond(ctx, str, px, y, col, shadow) {
+  if (typeof TXC !== 'undefined' && TXC.on && ctx.globalAlpha === 1 && ctx.globalCompositeOperation === 'source-over' && str.length && str.length < 90 && (px | 0) === px && (y | 0) === y) {   // m21z: cached like text()
+    const m = ctx.getTransform(); if (!m.b && !m.c && m.a === 1 && m.d === 1 && (m.e | 0) === m.e && (m.f | 0) === m.f) {
+      const key = '\u0002' + str + '\u0001' + col + '\u0001' + shadow; let c = TXC.m.get(key);
+      if (c) { TXC.m.delete(key); TXC.m.set(key, c); TXC.hit++; }
+      else {
+        c = document.createElement('canvas'); c.width = str.length * 6 + 2; c.height = 10; const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false;
+        const d2 = (fc, ox, oy) => { for (let i = 0; i < str.length; i++) { const k = str.charCodeAt(i) - 32; if (k <= 0 || k > 95) continue; cx.drawImage(fc, k * 6, 0, 6, 8, 1 + i * 6 + ox, 1 + oy, 6, 8); } };
+        if (shadow) { const sf = tfCondTint(shadow); d2(sf, 1, 1); d2(sf, -1, 0); d2(sf, 0, -1); }
+        d2(tfCondTint(col), 0, 0);
+        TXC.m.set(key, c); TXC.miss++; if (TXC.m.size > 500) TXC.m.delete(TXC.m.keys().next().value);
+      }
+      ctx.drawImage(c, px - 1, y - 1); return;
+    }
+  }
   const draw = (fc, ox, oy) => { for (let i = 0; i < str.length; i++) { const k = str.charCodeAt(i) - 32; if (k <= 0 || k > 95) continue; ctx.drawImage(fc, k * 6, 0, 6, 8, px + i * 6 + ox, y + oy, 6, 8); } };
   if (shadow) { const sf = tfCondTint(shadow); draw(sf, 1, 1); draw(sf, -1, 0); draw(sf, 0, -1); }
   draw(tfCondTint(col), 0, 0);
