@@ -82,7 +82,7 @@
       const _t = text;
       text = function (c, str, x, y, col, align, sc, sh) {
         try {
-          if (M.textfix && x === W - 6 && align === 'right' && typeof str === 'string' && /^(SECRETS|KILLS) /.test(str)) {
+          if (M.textfix && !(window.M21ZT && M21ZT.on) && x === W - 6 && align === 'right' && typeof str === 'string' && /^(SECRETS|KILLS) /.test(str)) {
             const k = (window.M21C && M21C.hudK) ? M21C.hudK() : 1, avail = (W - 6 - 384) * 1;
             const eff = str.length * 8 * (sc || 1);
             if (eff > avail) { sc = (sc || 1) * avail / eff; M.n.hud++; }
