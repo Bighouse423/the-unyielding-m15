@@ -20,6 +20,7 @@
   function fail(t, e) { if (M.err.length < 20) M.err.push(t + ': ' + (e && e.message ? e.message : e)); }
   M.st = () => ({ on: M.on, k: Object.assign({}, M.k), n: Object.assign({}, M.n), err: M.err.slice(0, 5), crypt: (window.M20 && M20.CRYPT && M20.CRYPT.ent) || null });
   if (off) return;
+  const keep = (from, to) => { try { for (const kk of Object.keys(from)) to[kk] = from[kk]; } catch (e) { } return to; };   // carry other modules' hook marks (_m21p ...)
   const censer = () => { try { return !!(window.M20P && M20P.current && (M20P.current() || {}).k === 'censer'); } catch (e) { return false; } };
 
   // ---------- censer: one look (chain lash + censer head; HUD slot) ----------
@@ -37,6 +38,7 @@
       catch (e) { fail('lash', e); }
       finally { restore(); if (L) WFX.lash = L; }
     };
+    keep(_dl, drawLash);
   }
   // the idle coil: the same chain (drawCord picks the cord by P.wpn.whip; the censer head is drawn after it by m20p's WFX.coil hook)
   if (M.k.censer && typeof drawCord === 'function') {
@@ -46,6 +48,7 @@
       const w = P.wpn.whip, nm = P.mods.m20net; P.wpn.whip = 'chain'; P.mods.m20net = 0;
       try { return _dc.apply(this, arguments); } catch (e) { fail('cord', e); } finally { P.wpn.whip = w; P.mods.m20net = nm; }
     };
+    keep(_dc, drawCord);
   }
   let hudImg = null;
   function censerIcon() {
@@ -71,6 +74,7 @@
       try { if (censer() && P.off !== 'shield') { const ic = censerIcon(); if (ic) { prev = Engine.imgs.vm_lwhip_fire; Engine.imgs.vm_lwhip_fire = ic; M.n.hud++; } } } catch (e) { fail('hud', e); }
       try { return _dh.apply(this, arguments); } finally { if (prev) Engine.imgs.vm_lwhip_fire = prev; }
     };
+    keep(_dh, drawHUD);
   }
 
   // ---------- crypt stair beside the altar ----------
@@ -94,6 +98,7 @@
   if (M.k.crypt && typeof enterHub === 'function') {
     const _eh = enterHub;
     enterHub = function () { const r = _eh.apply(this, arguments); try { moveCrypt(); } catch (e) { fail('crypt', e); } return r; };
+    keep(_eh, enterHub);
     // m21y's late placement (cryptfix) can set the stair after enterHub: catch it on the next frames too
     if (window.M9 && M9.on) M9.on('tick', () => { try { const C = window.M20 && M20.CRYPT; if (C && C.ent && !C.ent.m26) moveCrypt(); } catch (e) { fail('crypt t', e); } });
     // the first-time banner said "Behind the altar"
