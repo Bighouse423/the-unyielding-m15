@@ -159,6 +159,9 @@
         if (!M.seedbox || !G || G.state !== 'results' || !RUN) return false;
         const pw = 98, rx = ((typeof hud !== 'undefined' && hud.width) ? hud.width : 480) - 6 - pw, py = 46;
         const s = String((RUN.seed >>> 0) % 1000000000);
+        if (window.M21ZT && M21ZT.on && typeof text === 'function') {   // m21zt: under the BEST RUN panel (252..458 x 84..194), not on top of its VICTORIES row
+          text(ctx, 'SEED', 458 - 4 - s.length * 8 - 8, 198, '#a08898', 'right'); text(ctx, s, 458 - 4, 198, '#c8b8e0', 'right'); return true;
+        }
         ctx.fillStyle = 'rgba(16,0,28,0.9)'; ctx.fillRect(rx + 4, py + 132, pw - 8, 12);
         if (typeof text === 'function') text(ctx, s, rx + pw / 2, py + 136, '#c8b8e0', 'center');
         return true;

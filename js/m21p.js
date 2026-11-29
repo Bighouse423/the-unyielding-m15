@@ -14,6 +14,7 @@
   M.st = () => ({ on: M.on, hudtxt: M.hudtxt, n: Object.assign({}, M.n), err: M.err.slice() });
   M.tidy = function (str) {
     if (typeof str !== 'string') return str;
+    if (window.M21ZT && M21ZT.on) return str;   // m21zt: one compact 'n/m' format (HUD counter, HP, MP) at whole-pixel scale
     if (/^(SECRETS|KILLS) \d+\//.test(str)) return str.replace(/(\d+)\/(\d+)/, '$1 / $2');
     if (/^\d+\/\d+$/.test(str)) return str.replace('/', ' / ');
     return str;

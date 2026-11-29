@@ -556,7 +556,7 @@
       if (G.state !== 'play') return S;
       if (!Engine.tex.m20_oath) art();
       const t = G.time || 0, gl = (x, y, z, w, h, al, c) => S.push({ tex: 'glow_w', x, y, z, w, h, add: true, alpha: al, lit: false, tint: [c[0], c[1], c[2], 1] });
-      if (RUN.hub && !FL.cur && CRYPT.ent && Engine.tex.m20_hole) { const E = CRYPT.ent; S.push({ tex: 'm20_hole', x: E.x, y: E.y, z: E.z - 0.02, w: 1.5, h: 0.55, lit: true }); gl(E.x, E.y, E.z + 0.12, 1.4, 0.55, 0.3 + 0.1 * Math.sin(t * 3), [255, 210, 120]); gl(E.x, E.y, E.z + 0.2, 0.55, 2.2, 0.22 + 0.08 * Math.sin(t * 2), [255, 200, 110]); }
+      if (RUN.hub && !FL.cur && CRYPT.ent && Engine.tex.m20_hole && !(window.M21Z && M21Z.active && M21Z.active())) { const E = CRYPT.ent; S.push({ tex: 'm20_hole', x: E.x, y: E.y, z: E.z - 0.02, w: 1.5, h: 0.55, lit: true }); gl(E.x, E.y, E.z + 0.12, 1.4, 0.55, 0.3 + 0.1 * Math.sin(t * 3), [255, 210, 120]); gl(E.x, E.y, E.z + 0.2, 0.55, 2.2, 0.22 + 0.08 * Math.sin(t * 2), [255, 200, 110]); }
       if (!FL.cur) return S;
       const O = OATH.cur;
       if (O && O.id === FL.cur && Engine.tex.m20_oath) { const D = OATHS[O.k], c = O.broken ? [120, 110, 120] : O.sworn ? D.t : [180, 120, 255]; S.push({ tex: 'm20_oath', x: O.x, y: O.y, z: O.z, w: 0.62, h: 1.05, lit: true }); gl(O.x, O.y, O.z + 1.05, 0.55 + 0.06 * Math.sin(t * 9), 0.75 + 0.1 * Math.sin(t * 7), O.broken ? 0.2 : 0.75, c); gl(O.x, O.y, O.z + 0.9, 1.6, 1.4, O.broken ? 0.06 : 0.22, c); }

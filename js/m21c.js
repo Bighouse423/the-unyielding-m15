@@ -121,7 +121,7 @@
         if (s > 1 && _text) {
           tRestore = text;
           text = function (c, str, x, y, col, align, sc, shadow) {
-            const sc2 = (sc == null || sc === 1) ? (s > 1.3 ? 1.25 : 1.15) : sc;
+            const sc2 = (window.M21ZT && M21ZT.on) ? sc : ((sc == null || sc === 1) ? (s > 1.3 ? 1.25 : 1.15) : sc);   // m21zt: whole-pixel text only
             return _text(c, str, x, y, col, align, sc2, shadow);
           };
         }
@@ -155,7 +155,7 @@
         if (M.hudscale) {
           const k = M.hudK();
           if (k > 1 && (window.OPT && OPT.open || G.paused || G.state === 'title' || G.state === 'altar' || G.state === 'pick' || G.state === 'results')) {
-            if (sc2 <= 1) sc2 = k > 1.3 ? 1.25 : 1.15;
+            if (sc2 <= 1 && !(window.M21ZT && M21ZT.on)) sc2 = k > 1.3 ? 1.25 : 1.15;
           }
         }
       } catch (e) { }
