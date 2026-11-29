@@ -119,7 +119,11 @@
   function hookPad() {
     if (!M.textbtn || typeof pollPad !== 'function' || pollPad._m21x) return;
     const _pp = pollPad;
-    pollPad = function (rdt) {
+    // m26b: if a later script re-wrapped pollPad (dropping the _m21x mark) this hook gets installed twice;
+    // the two layers share M.pad and keep re-locking each other, so gameplay buttons/look go dead (sticks still move).
+    // An inner m21x layer now passes straight through. Kill: ?m26pad=0 or ?m26b=0
+    const FIX26 = !/[?&](m26pad|m26b)=0(&|$)/.test(location.search);
+    const inner = function (rdt) {
       let spoof = false, gp = null, modal = false, kind = null, menuLike = false;
       try {
         gp = rawPad(); kind = textKind();
@@ -185,6 +189,11 @@
         }
       } catch (e) { fail('pad-post', e); }
       return ret;
+    };
+    pollPad = function (rdt) {
+      if (FIX26 && M._padDepth > 0) { M.n.padpass = (M.n.padpass || 0) + 1; return _pp.apply(this, arguments); }
+      M._padDepth = (M._padDepth || 0) + 1;
+      try { return inner.apply(this, arguments); } finally { M._padDepth--; }
     };
     pollPad._m21x = 1;
     window.addEventListener('keyup', e => { if (e.code === 'Space') M.kmask = null; }, true);

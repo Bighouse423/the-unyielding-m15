@@ -315,7 +315,10 @@
         if (isLock) {
           const e = solidD(s.x, s.y, 1, 0), w = solidD(s.x, s.y, -1, 0);
           const n = solidD(s.x, s.y, 0, 1), s_ = solidD(s.x, s.y, 0, -1);
-          if (yaw === 0 || yaw === Math.PI) {
+          // m26b: a sealed descent sits in open floor (no wall within 1.4) -> the old code shoved the chains 99 tiles away,
+          // so they never drew. Free-standing chains now stay put and face the camera, like the arch they bar. Kill: ?m26chain=0 / ?m26b=0
+          if (Math.min(e, w, n, s_) >= 99 && !/[?&](m26chain|m26b)=0(&|$)/.test(location.search)) { yaw = cam.ang; if (window.M20M) M20M.n.free = (M20M.n.free || 0) + 1; }
+          else if (yaw === 0 || yaw === Math.PI) {
             if (e <= w) wx = qn(s.x + e - 0.05); else wx = qn(s.x - w + 0.05);
           } else {
             if (n <= s_) wy = qn(s.y + n - 0.05); else wy = qn(s.y - s_ + 0.05);
