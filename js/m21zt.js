@@ -17,6 +17,7 @@
   const _t = text;
   const isInt = v => Math.abs(v - Math.round(v)) < 1e-6;
   function cond(ctx, str, x, y, col, align, sh) {
+    if (window.M23T && str.indexOf(' / ') > 0) str = str.replace(/(\d) \/ (\d)/g, '$1/$2');   // m23 one counter format
     const lw = str.length * 6;
     let px = align === 'center' ? Math.round(x - lw / 2) : align === 'right' ? Math.round(x - lw) : Math.round(x);
     const cw = (ctx.canvas && ctx.canvas.width) || W;
@@ -58,6 +59,8 @@
       // s < 1: keep roughly the width the caller laid out for
       const want = str.length * 8 * s;
       if (str.length * 8 <= want * 1.12 + 3 || typeof tfDrawCond !== 'function') return _t(ctx, str, x, y, col, align, 1, sh);
+      // m23: a centred prompt sub-line under a 300px plate reads in the normal font whenever it fits (Kill: ?m23small=0)
+      if (window.M23 && M23.k.small && align === 'center' && x === W / 2 && s >= 0.75 && str.length * 8 <= 288) return _t(ctx, str, x, y, col, align, 1, sh);
       return cond(ctx, str, x, y, col, align, sh);
     } catch (e) { fail('text', e); return _t.apply(this, arguments); }
   };

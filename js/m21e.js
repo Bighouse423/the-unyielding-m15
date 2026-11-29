@@ -50,7 +50,9 @@
       M.js = dt;
       buf.push(dt); if (buf.length > 90) buf.shift();
       if (buf.length >= 20) {
-        const s = buf.slice().sort((a, b) => a - b);
+        // m23: same p95 from a reused typed scratch (no per-frame array + comparator garbage)
+        if (!M._sc || M._sc.length < buf.length) M._sc = new Float64Array(96);
+        const s = M._sc.subarray(0, buf.length); for (let i = 0; i < buf.length; i++) s[i] = buf[i]; s.sort();
         M.p95 = s[Math.floor(s.length * 0.95)] || dt;
       }
       return r;

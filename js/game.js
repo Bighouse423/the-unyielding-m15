@@ -35,7 +35,9 @@ function fontTint(col) {
 }
 const TXC = { on: !/[?&](txtcache|m21z|m21)=0/.test(location.search), m: new Map(), hit: 0, miss: 0 };
 function text(ctx, str, x, y, col = '#fff', align = 'left', sc = 1, shadow = '#1a0612') {
-  str = String(str); const w = str.length * 8 * sc;
+  str = String(str);
+  if (window.M23T && str.indexOf(' / ') > 0) str = str.replace(/(\d) \/ (\d)/g, '$1/$2').replace(/(\d\/\d+) {2,}\(/, '$1 (');   // m23: counters read "12/35" everywhere. Kill: ?m23slash=0
+  const w = str.length * 8 * sc;
   let px = align === 'center' ? Math.round(x - w / 2) : align === 'right' ? Math.round(x - w) : Math.round(x);
   y = Math.round(y);
   // m21z perf: whole-string bitmap cache (one drawImage instead of 4 per glyph), only where it is pixel-identical. Kill: ?txtcache=0
