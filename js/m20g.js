@@ -38,33 +38,42 @@
   // ----- 5. title / victory songs: decoded only when they can play (title screen; victory from stage 10 on) -----
   try {
     if (M.titlelean && typeof SFX !== 'undefined' && window.M15TH && M15TH.on) {
-      const TR = 'trk:unyielding', VT = 'trk:unyielding_victory';
-      const META = { [TR]: { vol: 0.62, xf: 0.9, b64: 'unyielding', files: ['title_unyielding.m4a', 'title_unyielding.mp3'] }, [VT]: { vol: 0.70, xf: 1.8, b64: 'victory', files: ['title_unyielding_victory.m4a', 'title_unyielding_victory.mp3'] } };
+      const titleTrk = () => (window.MENUTHEME && MENUTHEME.on) ? 'trk:menutheme' : 'trk:unyielding';
+      const VT = 'trk:unyielding_victory';
+      const META = {
+        'trk:unyielding': { vol: 0.62, xf: 0.9, b64: 'unyielding', files: ['title_unyielding.m4a', 'title_unyielding.mp3'] },
+        'trk:menutheme': { vol: (window.MENUTHEME && MENUTHEME.vol) || 0.60, xf: (window.MENUTHEME && MENUTHEME.loop && MENUTHEME.loop.xf) || 1.692, b64: null, files: ['title_menutheme.m4a', 'title_menutheme.mp3'] },
+        [VT]: { vol: 0.70, xf: 1.8, b64: 'victory', files: ['title_unyielding_victory.m4a', 'title_unyielding_victory.mp3'] }
+      };
       const busy = {};
-      const bytes = n => { const m = META[n], A = window.M15TH_AUDIO; if (A && A[m.b64]) { const bin = atob(A[m.b64]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return Promise.resolve(u.buffer); }
+      const bytes = n => { const m = META[n], A = window.M15TH_AUDIO; if (A && m && m.b64 && A[m.b64]) { const bin = atob(A[m.b64]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return Promise.resolve(u.buffer); }
         const tryF = k => fetch('audio/' + m.files[k]).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(e => { if (k + 1 < m.files.length) return tryF(k + 1); throw e; }); return tryF(0); };
       const load = n => { if (SFX.buf[n] || busy[n] || !SFX.ctx) return; busy[n] = 1;
         bytes(n).then(ab => new Promise((ok, no) => SFX.ctx.decodeAudioData(ab, ok, no))).then(b => { busy[n] = 0; if (!want(n)) return; SFX.buf[n] = b; SFX.fileVol[n] = META[n].vol; SFX.fileXF[n] = META[n].xf; M.n.tLoad++;
-          if (n === TR && typeof G !== 'undefined' && G.state === 'title') try { SFX.fileMusic(false); } catch (e) { } }).catch(e => { busy[n] = 0; ER('tload', e); }); };
+          if (n === titleTrk() && typeof G !== 'undefined' && G.state === 'title') try { SFX.fileMusic(false); } catch (e) { } }).catch(e => { busy[n] = 0; ER('tload', e); }); };
       const inRun = () => typeof G !== 'undefined' && typeof RUN !== 'undefined' && RUN.on && G.state !== 'title';
-      const want = n => { if (typeof G === 'undefined') return true; if (!inRun()) return true;   // title / menus: keep both
+      const want = n => { if (typeof G === 'undefined') return n === titleTrk() || n === VT; if (!inRun()) return n === titleTrk() || n === VT;
         if (n === VT) return (RUN.stage | 0) >= 10 || SFX.stageKey === 'victory' || G.state === 'victory'; return false; };
       let seen = false;
       const tick = () => {
         try {
           if (!SFX.ctx) return;
-          if (SFX.buf[TR]) seen = true; if (!seen) return;   // m15th's first decode still in flight
+          const TR = titleTrk();
+          if (SFX.buf[TR]) seen = true; if (!seen) return;   // first decode of the active title theme still in flight
           const playing = SFX.fm && SFX.fm.name;
           for (const n of [TR, VT]) {
             if (want(n)) { load(n); continue; }
             if (SFX.buf[n] && playing !== n) {
-              if (n === TR) try { const X = window.M19 && M19.xf; if (X && X.ixBuf) X.ixBuf('ix_theme'); } catch (e) { }   // keep the 9 s bridge slice
+              if (n === 'trk:unyielding') try { const X = window.M19 && M19.xf; if (X && X.ixBuf) X.ixBuf('ix_theme'); } catch (e) { }   // keep the 9 s bridge slice
               delete SFX.buf[n]; M.n.tRel++;
             }
           }
+          const other = TR === 'trk:menutheme' ? 'trk:unyielding' : 'trk:menutheme';
+          if (SFX.buf[other] && playing !== other) { delete SFX.buf[other]; M.n.tRel++; }
         } catch (e) { ER('ttick', e); }
       };
       M.titleTick = tick; setInterval(tick, 1000);
+    
     }
   } catch (e) { ER('titlelean', e); }
 })();

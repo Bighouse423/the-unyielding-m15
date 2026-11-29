@@ -14,7 +14,7 @@
   const bare = (n) => (n || '').replace(/^trk:(m16_)?/, '');
   const isIx = (n) => !!(n && n.indexOf('trk:m19_ix_') === 0);
   const STINGS = { boss_st: 1, lich_st: 1, mini_st: 1 };
-  const BARS = { unyielding: 1.8, unyielding_victory: 1.8, bighouse: 1.8 };
+  const BARS = { unyielding: 1.8, unyielding_victory: 1.8, bighouse: 1.8, menutheme: 3.384 };
   function barOf(name) {
     const k = bare(name);
     if (window.M16_SEGS && M16_SEGS[k]) return M16_SEGS[k][5];
@@ -49,14 +49,14 @@
     if (STINGS[T]) return 'sting';
     if (STINGS[F] && !STINGS[T]) {
       if (T === 'unyielding_victory') return 'victory';
-      if (T === 'unyielding') return 'title';
+      if (T === 'unyielding' || T === 'menutheme') return 'title';
       if (T === 'results') return 'results';
       return 'fight';
     }
     const fam = (s) => s.replace(/c$/, '');
     if (F && T && F !== T && fam(F) === fam(T) && !STINGS[F] && !STINGS[T]) return /c$/.test(T) ? 'combat' : 'explore';
     if (T === 'unyielding_victory') return 'victory';
-    if (T === 'unyielding') return 'title';
+    if (T === 'unyielding' || T === 'menutheme') return 'title';
     if (T === 'results') return 'results';
     if (T === 'hub' || T === 'bighouse') return 'hub';
     if (T === 'chapel') return 'chapel';
