@@ -33,10 +33,26 @@ function fontTint(col) {
   const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
   FONTC[col] = c; return c;
 }
+const TXC = { on: !/[?&](txtcache|m21z|m21)=0/.test(location.search), m: new Map(), hit: 0, miss: 0 };
 function text(ctx, str, x, y, col = '#fff', align = 'left', sc = 1, shadow = '#1a0612') {
   str = String(str); const w = str.length * 8 * sc;
   let px = align === 'center' ? Math.round(x - w / 2) : align === 'right' ? Math.round(x - w) : Math.round(x);
   y = Math.round(y);
+  // m21z perf: whole-string bitmap cache (one drawImage instead of 4 per glyph), only where it is pixel-identical. Kill: ?txtcache=0
+  if (TXC.on && ctx.globalAlpha === 1 && ctx.globalCompositeOperation === 'source-over' && (sc === 1 || ctx.imageSmoothingEnabled === false) && (sc | 0) === sc && str.length && str.length < 90) {
+    const m = ctx.getTransform(); if (!m.b && !m.c && m.a === 1 && m.d === 1 && (m.e | 0) === m.e && (m.f | 0) === m.f) {
+      const key = str + '\u0001' + col + '\u0001' + sc + '\u0001' + shadow; let c = TXC.m.get(key);
+      if (c) { TXC.m.delete(key); TXC.m.set(key, c); TXC.hit++; }
+      else {
+        c = document.createElement('canvas'); c.width = w + sc + 1; c.height = 8 * sc + sc + 1; const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false;
+        const d2 = (fc, ox, oy) => { for (let i = 0; i < str.length; i++) { const k = str.charCodeAt(i) - 32; if (k <= 0 || k > 95) continue; cx.drawImage(fc, k * 8, 0, 8, 8, 1 + i * 8 * sc + ox, 1 + oy, 8 * sc, 8 * sc); } };
+        if (shadow) { const sf = fontTint(shadow); d2(sf, sc, sc); d2(sf, -1, 0); d2(sf, 0, -1); }
+        d2(fontTint(col), 0, 0);
+        TXC.m.set(key, c); TXC.miss++; if (TXC.m.size > 500) TXC.m.delete(TXC.m.keys().next().value);
+      }
+      ctx.drawImage(c, px - 1, y - 1); return w;
+    }
+  }
   const draw = (fc, ox, oy) => { for (let i = 0; i < str.length; i++) { const k = str.charCodeAt(i) - 32; if (k <= 0 || k > 95) continue; ctx.drawImage(fc, k * 8, 0, 8, 8, px + i * 8 * sc + ox, y + oy, 8 * sc, 8 * sc); } };
   if (shadow) { const sf = fontTint(shadow); draw(sf, sc, sc); draw(sf, -1, 0); draw(sf, 0, -1); }
   draw(fontTint(col), 0, 0);
