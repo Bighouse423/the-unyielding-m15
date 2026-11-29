@@ -207,7 +207,7 @@
         put(c.hglow, ART[c.k].glow && ART[c.k].glow.img, ART[c.k].glow && ART[c.k].glow.tex);
       }
 
-      const hideSword = c.kind === 'whip' && P.off === 'whip' && !P.pistol;
+      const hideSword = c.kind === 'whip' && P.off === 'whip' && !P.pistol && !(window.M26 && M26.k && M26.k.sword);   // m26: the sword stays in the right hand (?m26sword=0 = old hide)
       const _dr = hideSword ? drawRot : null;
       const _wfx = hideSword && typeof wpnFX === 'function' ? wpnFX : null;
       const _sb = hideSword && typeof stormBlade === 'function' ? stormBlade : null;
