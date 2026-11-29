@@ -132,7 +132,7 @@
       if (d && typeof text === 'function') {
         const a = Math.min(1, TIPS.t * 5) * (c.out ? 1 - c.out : 1);
         if (a <= 0) return;
-        const bw = 300, bh = 46, x = Math.round(240 - bw / 2), y = Math.round(270 - 94 + (1 - Math.min(1, TIPS.t * 5)) * 8);
+        const bw = 300, bh = 46, x = Math.round(240 - bw / 2), y = window.M23 && M23.k.tip ? M23.tipY(bh, TIPS.t) : Math.round(270 - 94 + (1 - Math.min(1, TIPS.t * 5)) * 8);   // m23: top, clear of the hands
         ctx.save(); ctx.globalAlpha = a;
         ctx.fillStyle = 'rgba(14,2,24,0.86)'; ctx.fillRect(x, y, bw, bh);
         ctx.fillStyle = '#c060ff'; ctx.fillRect(x, y, bw, 1); ctx.fillRect(x, y + bh - 1, bw, 1);

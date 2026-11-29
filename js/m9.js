@@ -771,8 +771,9 @@
     for (const b of bats) { const x = ((b.x + t * b.s) % (W + 40)) - 20, y = b.y + Math.sin(t * 2 + b.p) * 6, f = Math.sin(t * 14 + b.p) > 0;
       ctx.fillStyle = '#12061a'; ctx.fillRect(Math.round(x) - 1, Math.round(y), 3, 2); ctx.fillRect(Math.round(x) - (f ? 5 : 4), Math.round(y) - (f ? 2 : 0), 4, 1); ctx.fillRect(Math.round(x) + 2, Math.round(y) - (f ? 2 : 0), 4, 1); }
     for (let i = 0; i < 18; i++) { const y = H - ((t * (10 + i % 6 * 4) + i * 37) % (H + 20)), x = 200 + (i * 53) % 280 + Math.sin(t + i) * 4; ctx.fillStyle = i % 3 ? 'rgba(140,255,170,0.55)' : 'rgba(200,140,255,0.6)'; ctx.fillRect(Math.round(x), Math.round(y), 1, 2); }
-    if (G.inputMode === 'pad') promptRow(ctx, ['{square}', ' CODEX'], 6, 16, '#c8b8e0', 'left'); else text(ctx, 'C  CODEX', 6, 16, '#c8b8e0', 'left');
-    const n = ACH.count(); if (n) text(ctx, n + '/' + ACH.list.length + ' FEATS', W - 6, H - 10, '#80c0a0', 'right');
+    const i23 = window.M23 && M23.k.title;   // m23: corner hints sit inside the gold trim, clear of the label and the menu footer
+    if (G.inputMode === 'pad') promptRow(ctx, ['{square}', ' CODEX'], i23 ? 10 : 6, i23 ? 20 : 16, '#c8b8e0', 'left'); else text(ctx, 'C  CODEX', i23 ? 10 : 6, i23 ? 20 : 16, '#c8b8e0', 'left');
+    const n = ACH.count(); if (n) text(ctx, n + '/' + ACH.list.length + ' FEATS', i23 ? W - 10 : W - 6, i23 ? H - 28 : H - 10, '#80c0a0', 'right');
     return true;
   });
   // pad square on the title opens the codex

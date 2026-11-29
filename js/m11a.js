@@ -268,6 +268,11 @@
       if (barOn && pr.y < 40) pr.y = 40 + (i % 3) * 9;
       const base = d.big ? 2 : 1, pop = d.t < 0.06 ? 1.8 : d.t < 0.12 ? 1.3 : 1, sc = base * pop;
       ctx.globalAlpha = Math.min(1, (life - d.t) * 4);
+      if (window.M23 && M23.k.dmg && d.t < 0.12) {   // m23: one crisp pop - a single whole size up for the first frames, then the normal size (was 1.8x/1.3x steps that the whole-pixel text rounded to 4x->3x->2x jumps). Kill: ?m23dmg=0
+        const s = d.txt, q = d.t < 0.07 ? base + 1 : base;
+        text(ctx, s, Math.round(pr.x - s.length * 4 * q), Math.round(pr.y - 4 - 4 * q), d.t < 0.05 ? '#ffffff' : d.col, 'left', q, d.kill ? '#b00018' : d.big ? '#3a0008' : '#1a0612');
+        ctx.globalAlpha = 1; continue;
+      }
       const s = d.txt, w = s.length * 8 * sc, x = Math.round(pr.x - w / 2), y = Math.round(pr.y - 4 - 4 * sc);
       ctx.save(); ctx.translate(x, y); ctx.scale(sc / base, sc / base);
       text(ctx, s, 0, 0, d.t < 0.05 ? '#ffffff' : d.col, 'left', base, d.kill ? '#b00018' : d.big ? '#3a0008' : '#1a0612');

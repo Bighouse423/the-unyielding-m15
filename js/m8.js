@@ -419,7 +419,7 @@
     const c = T.cur; if (!c) return; const d = DEF[c.id];
     const a = Math.min(1, T.t * 5) * (c.out ? 1 - c.out : 1); if (a <= 0) return;
     const pad = G.inputMode === 'pad', body = (pad && d.pad ? d.pad : d.kb)();
-    const bw = 300, bh = 46, x = Math.round(W / 2 - bw / 2), y = Math.round(H - 94 + (1 - Math.min(1, T.t * 5)) * 8);
+    const bw = 300, bh = 46, x = Math.round(W / 2 - bw / 2), y = window.M23 && M23.k.tip ? M23.tipY(bh, T.t) : Math.round(H - 94 + (1 - Math.min(1, T.t * 5)) * 8);   // m23: top, clear of the hands
     ctx.save(); ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(14,2,24,0.86)'; ctx.fillRect(x, y, bw, bh);
     ctx.fillStyle = '#c060ff'; ctx.fillRect(x, y, bw, 1); ctx.fillRect(x, y + bh - 1, bw, 1); ctx.fillStyle = '#f0c040'; ctx.fillRect(x, y, 2, bh);
