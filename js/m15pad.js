@@ -84,7 +84,7 @@
     const r = _dt.apply(this, arguments);
     try {
       hintT += 1 / 60;
-      if (!PAD.connected && navigator.getGamepads && hintT > 1.5 && !optOpen()) {
+      if (!PAD.connected && navigator.getGamepads && hintT > 1.5 && !optOpen() && !(window.M23 && M23.k.title && window.M20 && G.state === 'title')) {   // m23: m20fix already draws this hint on a plate; the second faint copy 1px lower doubled the letters
         const a = 0.45 + 0.25 * Math.sin(G.t * 2.4);
         ctx.save(); ctx.globalAlpha = a; text(ctx, 'CONTROLLER? PRESS ANY BUTTON', W - 6, 4, '#c8b8e0', 'right'); ctx.restore();
       }

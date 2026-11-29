@@ -201,7 +201,8 @@
       if (!ctx || typeof text !== 'function') return;
       // inset so the gold title-trim corners cannot cover the words
       const hud = !!(window.M21X && M21X.textfix) && typeof G !== 'undefined' && G.state !== 'title';   // m21x: in play the tag sits under the STAGE plate, not on it
-      const x = hud ? 8 : 18, y = hud ? 24 : 14, label = 'TEST BUILD: ALL UNLOCKED';
+      const t23 = !hud && window.M23 && M23.k.title;   // m23: on the title it sits bottom-left inside the trim, clear of the top-left label + codex hint
+      const x = hud ? 8 : 18, y = hud ? 24 : t23 ? H - 28 : 14, label = 'TEST BUILD: ALL UNLOCKED';
       if (ctx.fillRect) { ctx.save(); ctx.globalAlpha = 0.82; ctx.fillStyle = '#14081c'; ctx.fillRect(x - 4, y - 3, 172, 11); ctx.restore(); }
       text(ctx, label, x, y, '#80ffb0', 'left');
     } catch (e) { }

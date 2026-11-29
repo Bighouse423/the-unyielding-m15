@@ -157,10 +157,11 @@
         // readable "press a button" hint: dark plate + gold
         if (typeof PAD !== 'undefined' && !PAD.connected && navigator.getGamepads && G.state === 'title') {
           const s = 'CONTROLLER? PRESS ANY BUTTON', w = s.length * 8 + 10;
-          ctx.fillStyle = 'rgba(8,0,14,0.92)'; ctx.fillRect(W - w - 2, 1, w, 12);
-          ctx.fillStyle = 'rgba(240,192,64,0.8)'; ctx.fillRect(W - w - 2, 12, w, 1);
+          const i23 = window.M23 && M23.k.title ? 7 : 0;   // m23: plate sits inside the gold trim instead of on it
+          ctx.fillStyle = 'rgba(8,0,14,0.92)'; ctx.fillRect(W - w - 2 - i23, 1 + i23, w, 12);
+          ctx.fillStyle = 'rgba(240,192,64,0.8)'; ctx.fillRect(W - w - 2 - i23, 12 + i23, w, 1);
           const a = 0.75 + 0.25 * Math.sin((G.t || 0) * 2.4);
-          ctx.save(); ctx.globalAlpha = a; text(ctx, s, W - 6, 3, '#ffe080', 'right'); ctx.restore();
+          ctx.save(); ctx.globalAlpha = a; text(ctx, s, W - 6 - i23, 3 + i23, '#ffe080', 'right'); ctx.restore();
         }
       } catch (e) { M20.fail('title', e); }
       return r;

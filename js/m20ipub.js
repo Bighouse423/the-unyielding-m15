@@ -8,7 +8,7 @@
   const Q = location.search;
   const tryOn = !/[?&](m21w|m21|try)=0/.test(Q) && (/[?&]tryall=1/.test(Q) || /[?&]try_(hitstop|style|buffer|assist|daily|mutators|ascension)=1/.test(Q));
   const all = /[?&]unlockall=1/.test(Q);
-  const NS = tryOn ? (all ? 'tub_m22_try_all:' : 'tub_m22_try:') : (all ? 'tub_m22_all:' : 'tub_m22:');
+  const NS = tryOn ? (all ? 'tub_m23_try_all:' : 'tub_m23_try:') : (all ? 'tub_m23_all:' : 'tub_m23:');
   let ls = null; try { ls = window.localStorage; } catch (e) { return; }
   if (!ls) return;
   // m21y: carry controller + key/option settings (tu_pad, tu_settings) into this build's fresh save namespace.
