@@ -83,9 +83,10 @@
       if (A && !(r.x1 < A.x0 || r.x0 > A.x1 || r.y1 < A.y0 || r.y0 > A.y1)) return null;
       if (LEVEL.start && inBox(r, LEVEL.start.x, LEVEL.start.y, 6)) return null;
       const foes = G.enemies.filter(e => e.alive && !e.d.boss && !e.elite && !isMini(e) && !e.eliteRoom && !e.ambush && !e.hidden && inBox(r, e.x, e.y, 0));
-      return foes.length >= 3 ? { r, foes: foes.slice(0, 8) } : null;
+      const cap = (window.M33H && M33H.evCap) ? M33H.evCap(st, 8) : 8;   // m33 hook (inert without m33)
+      return foes.length >= 3 ? { r, foes: foes.slice(0, cap) } : null;
     }).filter(Boolean);
-    const want = st >= 5 ? 2 : 1, out = [];
+    const want = (window.M33H && M33H.evWant) ? M33H.evWant(st, st >= 5 ? 2 : 1) : (st >= 5 ? 2 : 1), out = [];   // m33 hook
     const path = ok.filter(o => o.r.kind === 'path'), side = ok.filter(o => o.r.kind !== 'path');
     const take = arr => { if (!arr.length) return; const i = (R() * arr.length) | 0; out.push(arr.splice(i, 1)[0]); };
     take(path.length ? path : side); if (want > 1) take(side.length ? side : path);
@@ -115,6 +116,7 @@
       if (ev.st === 'done' || ev.key !== M.key || onSide()) continue;
       if (ev.st === 'armed') {
         const bossUp = G.boss && G.boss.awake;
+        if (bossUp && window.M33H && M33H.evDissolve && M33H.evDissolve(ev)) { ev.held = []; ev.st = 'done'; inc('ev_dissolve'); continue; }   // m33 hook
         if (bossUp) { for (const e of ev.held) release(ev, e, true); ev.held = []; ev.st = 'done'; inc('ev_quiet'); continue; }
         const b = ev.box;
         if (!inHall() && P.x > b[0] && P.x < b[2] && P.y > b[1] && P.y < b[3] && Math.abs(floorAt(P.x, P.y) - P.z) < 0.4) {

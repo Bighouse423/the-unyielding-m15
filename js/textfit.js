@@ -71,6 +71,7 @@ function tfDrawLine(ctx, l, px, y, col, sc, adv, shadow) { if (adv === 8) _text0
 function tfRec(s, x0, y0, x1, y1, ctx, how) { if (TF.log && ctx.canvas && ctx.canvas.width === W) TF.log.push({ s, x0, y0, x1, y1, how, box: TF.box ? TF.box.slice() : null }); }
 text = function (ctx, str, x, y, col = '#fff', align = 'left', sc = 1, shadow = '#1a0612') {
   str = String(str);
+  if (window.TXHOOK) str = TXHOOK(str);   // m33 pad prompt words (inert unless m33 sets it)
   const cw = ctx.canvas ? ctx.canvas.width : W, chh = ctx.canvas ? ctx.canvas.height : H;
   const bx0 = TF.box ? TF.box[0] : TF.M, bx1 = TF.box ? TF.box[1] : cw - TF.M;
   const w0 = str.length * 8 * sc;
@@ -92,6 +93,7 @@ text = function (ctx, str, x, y, col = '#fff', align = 'left', sc = 1, shadow = 
 };
 // paragraph: wrap to maxW, shrink if it still doesn't fit maxH, '..' as a last resort. Returns the height used.
 function fitBlock(ctx, str, x, y, maxW, maxH, col = '#fff', align = 'center', sc = 1, lh = 9) {
+  if (window.TXHOOK && typeof str === 'string') str = TXHOOK(str);   // m33 (inert unless set)
   const maxLines = Math.max(1, Math.floor((maxH + (lh - 8 * sc)) / (lh)));
   let L = tfLayout(str, maxW, sc, maxLines, true); const step = L.adv === 6 ? Math.max(8, lh - 1) : lh * L.sc / sc;
   const n2 = Math.max(1, Math.floor((maxH + 1) / step)); if (L.length > n2) L = tfLayout(str, maxW, 1, n2, true);
