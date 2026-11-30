@@ -232,7 +232,7 @@
   const KEYS = [['sword', 'SWORD'], ['off', 'OFFHAND'], ['roll', 'ROLL'], ['jump', 'JUMP'], ['shield', 'SHIELD'], ['side', 'SIDEARM'], ['swap', 'SWAP']];
   const kn = id => { if (window.M15PAD && M15PAD.btnName && G.inputMode === 'pad' && PAD.connected) return M15PAD.btnName(id); try { const a = OPT.ACTS.find(q => q[0] === id); return String(OPT.keyName(OPT.bindOf(a))).replace(/^KEY/, '').slice(0, 5); } catch (e) { return '?'; } };
   function drawPause(ctx, rdt) {
-    if (!(G.paused && G.state === 'play' && !(window.OPT && OPT.open) && RUN.on && !RUN.hub) || G.pmPage === 'pad') return false;
+    if (!(G.paused && G.state === 'play' && !(window.OPT && OPT.open) && RUN.on && !RUN.hub) || G.pmPage === 'pad' || G.pmHide) return false;
     const fx0 = W / 2 - 132, fx1 = W / 2 + 132;
     fxTick(Math.min(0.05, rdt || 0.016), 'ember', [0, 24, W, 236]);
     fxDraw(ctx, 'ember', [[0, 24, fx0 - 2, 236], [fx1 + 2, 24, W, 236]]);
