@@ -66,7 +66,7 @@
     if (!HL.on) return; HL.on = false; inc('hallEnd_' + why);
     try { if (HL.keep) { P.hasPistol = HL.keep.hasPistol; } } catch (e) { }
     try { if (!forceHall) { SAVE.m31 = Object.assign({}, SAVE.m31 || {}, { hall: 1 }); if (typeof writeSave === 'function') writeSave(); } } catch (e) { fail('hallsave', e); }
-    try { if (HL.dummy) { HL.dummy.alive = false; HL.dummy.hidden = true; } G.enemies = []; G.kills = 0; G.time = 0; G.killFlash = 0; } catch (e) { }
+    try { if (HL.dummy) { HL.dummy.alive = false; HL.dummy.hidden = true; } G.enemies = []; G.kills = 0; G.time = 0; G.killFlash = 0; G.combo = 0; G.comboT = 0; G.comboPop = 0; } catch (e) { }
     if (typeof HL.lh === 'function') HL.lh(); else if (typeof newRun === 'function') newRun();
   }
   M.startHall = startHall; M.endHall = endHall;
