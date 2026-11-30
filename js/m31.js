@@ -45,7 +45,7 @@
   function spawnDummy() {
     const a = P.ang; let x = P.x + Math.cos(a) * 4, y = P.y + Math.sin(a) * 4;
     if (SOLID[(y | 0) * MW + (x | 0)]) { x = P.x; y = P.y - 3; }
-    const e = makeEnemy('skeleton', x, y); e.m31dummy = true; e.hp = e.maxhp = 99999; e.noShards = true;
+    const e = makeEnemy('skeleton', x, y); e.m31dummy = true; e.summoned = true; e.hp = e.maxhp = 99999; e.noShards = true;
     e.d = Object.assign({}, e.d, { dmg: 4, speed: (e.d.speed || 1) * 0.7, windup: Math.max(0.9, e.d.windup || 0.6), recover: Math.max(1.0, e.d.recover || 0.6) });
     e.awake = true; G.enemies.push(e); return e;
   }
@@ -66,7 +66,7 @@
     if (!HL.on) return; HL.on = false; inc('hallEnd_' + why);
     try { if (HL.keep) { P.hasPistol = HL.keep.hasPistol; } } catch (e) { }
     try { if (!forceHall) { SAVE.m31 = Object.assign({}, SAVE.m31 || {}, { hall: 1 }); if (typeof writeSave === 'function') writeSave(); } } catch (e) { fail('hallsave', e); }
-    try { if (HL.dummy) { HL.dummy.alive = false; HL.dummy.hidden = true; } G.enemies = []; } catch (e) { }
+    try { if (HL.dummy) { HL.dummy.alive = false; HL.dummy.hidden = true; } G.enemies = []; G.kills = 0; G.time = 0; G.killFlash = 0; } catch (e) { }
     if (typeof HL.lh === 'function') HL.lh(); else if (typeof newRun === 'function') newRun();
   }
   M.startHall = startHall; M.endHall = endHall;

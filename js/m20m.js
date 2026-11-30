@@ -259,10 +259,11 @@
               warmSFX();
               const n0 = G.particles.length, sb = G.screenBlood.length, px = P.x, py = P.y, ang = P.ang;
               const holdE = G.enemies.slice(), holdT = (G.toasts && G.toasts.slice()) || [];
+              const pwk = !/[?&]pwkill=0/.test(location.search), holdK = G.kills, holdKF = G.killFlash; // m31: prewarm kill must not count (kill: ?pwkill=0)
               try {
                 P.x = -80; P.y = -80;
                 const e = makeEnemy('skeleton', -79, -80);
-                e.awake = true; e.hp = e.maxhp = 20; e.hidden = true; e.noShards = 1;
+                e.awake = true; e.hp = e.maxhp = 20; e.hidden = true; e.noShards = 1; if (pwk) { e.summoned = true; e.m20pw = 1; }
                 startFinisher(e);
                 if (typeof updateFinisher === 'function') {
                   for (let i = 0; i < 24; i++) { updateFinisher(0.05); if (typeof updateParticles === 'function') updateParticles(0.05); }
@@ -270,7 +271,7 @@
               } catch (e2) { fail('pwfx2', e2); }
               G.finisher = null; G.slow = 0; G.hitstop = 0; G.zoom = 0; G.shake = 0;
               P.x = px; P.y = py; P.ang = ang;
-              G.enemies = holdE; if (G.toasts) G.toasts.length = 0;
+              G.enemies = holdE; if (G.toasts) G.toasts.length = 0; if (pwk) { G.kills = holdK; G.killFlash = holdKF; }
               if (G.particles.length > n0) G.particles.length = n0;
               if (G.screenBlood && G.screenBlood.length > sb) G.screenBlood.length = sb;
             }
