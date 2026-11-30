@@ -1,6 +1,8 @@
 // ===== THE UNYIELDING — raycast engine (heights, sky, lightmap, decals, billboards) =====
 'use strict';
 const W = 480, H = 270;
+// m29perf (t323u/t325u): big-sprite texel-row cache + tighter light shafts. ?m29perf=0 / ?m29sprc=0 / ?m29shaft=0 restore the old loops.
+const M29P = (() => { const q = (typeof location !== 'undefined' && location.search) || ''; const off = n => new RegExp('[?&]' + n + '=0(&|$)').test(q); const all = off('m29') || off('m29perf'); return { sprc: !all && !off('m29sprc'), shaft: !all && !off('m29shaft'), n: { hit: 0, miss: 0, shaftpx: 0 } }; })();
 let PROJ = 300;                // focal length in pixels (~77deg hfov)
 const LR = 4;                  // lightmap texels per cell
 const DEC = 16;                // decal texels per world unit
@@ -428,6 +430,7 @@ function drawSprite(cam, s) {
   if (simpleCols) { // texel column per screen column, computed once
     for (let c = x0; c < x1; c++) { const u = (c + 0.5 - cx) / sw + 0.5; COLTX[c] = (u < 0 || u >= 1) ? -1 : (su0 + (flip ? 1 - u : u) * suw) | 0; }
   }
+  const useC = M29P.sprc && simpleCols && sh > svh * 1.5; let cTy = -1, cTag = 0;
   for (let r = y0; r < y1; r++) {
     const v = (r + 0.5 - yTop) / sh;
     if (!s.rot && (v < 0 || v >= 1)) continue;
@@ -461,6 +464,35 @@ function drawSprite(cam, s) {
         const lo = Math.floor((A - U0) / DU) - 1, hi = Math.ceil((B - U0) / DU) + 2;
         if (lo > cs) cs = lo; if (hi < ce) ce = hi;
       }
+    }
+    if (useC) {   // m29perf: magnified sprite -> each texel of this texel row is transformed once, then reused across the screen rows it covers (pixel-identical)
+      if (tyRow !== cTy) { cTy = tyRow; cTag = ++SPC_TAG; if (cTag > 2e9) { SPC_TAG = cTag = 1; SPC_T.fill(0); } }
+      for (let c = cs; c < ce; c++) {
+        if (c >= ka && c < kb) { c = kb - 1; continue; }
+        const idx = rowBase + c;
+        if (ZB[idx] <= depth) continue;
+        let R, G, B, aa;
+        if (SPC_T[c] === cTag) { aa = SPC_A[c]; if (aa < 0) continue; R = SPC_R[c]; G = SPC_G[c]; B = SPC_B[c]; }
+        else {
+          SPC_T[c] = cTag;
+          const tx = COLTX[c]; if (tx < 0) { SPC_A[c] = -1; continue; }
+          const ti = tyRow + tx;
+          const p = td[ti]; const a = p >>> 24;
+          if (a < amin) { SPC_A[c] = -1; continue; }
+          R = p & 255; G = (p >> 8) & 255; B = (p >> 16) & 255;
+          const o = a === 251 ? 12 : a === 250 ? 6 : a === 252 ? 18 : a === 253 ? 24 : 0;
+          if (mask && o !== 12 && mask[ti] < bl) { const m = mask[ti]; const k = m < bl * 0.45 ? 0.82 : 0.55; const wet = ((ti * 7) % 13 === 0) ? 70 : 0; R = R + (150 + m * 70 + wet - R) * k; G = G * (1 - k) + (4 + wet * 0.5) * k; B = B * (1 - k) + (16 + wet * 0.4) * k; }
+          R = R * CK[o] + CK[o + 3]; G = G * CK[o + 1] + CK[o + 4]; B = B * CK[o + 2] + CK[o + 5];
+          aa = a >= 250 ? alpha : alpha * (a / 255);
+          SPC_R[c] = R; SPC_G[c] = G; SPC_B[c] = B; SPC_A[c] = aa;
+        }
+        if (add) { const q = PIX[idx]; R = (q & 255) + R * aa; G = ((q >> 8) & 255) + G * aa; B = ((q >> 16) & 255) + B * aa; }
+        else if (aa < 0.99) { const q = PIX[idx]; R = (q & 255) * (1 - aa) + R * aa; G = ((q >> 8) & 255) * (1 - aa) + G * aa; B = ((q >> 16) & 255) * (1 - aa) + B * aa; }
+        else ZB[idx] = depth;
+        if (R > 255) R = 255; if (G > 255) G = 255; if (B > 255) B = 255; if (R < 0) R = 0; if (G < 0) G = 0; if (B < 0) B = 0;
+        PIX[idx] = 0xff000000 | (B << 16) | (G << 8) | R;
+      }
+      continue;
     }
     for (let c = cs; c < ce; c++) {
       if (c >= ka && c < kb) { c = kb - 1; continue; }
@@ -497,6 +529,7 @@ function drawSprite(cam, s) {
   }
 }
 const SPR_CK = new Float32Array(30), COLTX = new Int32Array(W * 2);
+const SPC_T = new Int32Array(W * 2), SPC_R = new Float32Array(W * 2), SPC_G = new Float32Array(W * 2), SPC_B = new Float32Array(W * 2), SPC_A = new Float32Array(W * 2); let SPC_TAG = 1;
 const OCC = []; let OCC_N = 0; for (let i = 0; i < 4; i++) OCC.push([0, 0, 0, 0]);
 const CORE = {}, SPANS = {};
 // per texel row: first/last column with alpha >= 4 (the lowest alpha any sprite draws)
@@ -578,6 +611,33 @@ function drawShaft(cam, s, t) {
   const x0 = Math.max(0, Math.floor(cx - sw)), x1 = Math.min(EW, Math.ceil(cx + sw));
   const y0 = Math.max(0, Math.floor(yTop)), y1 = Math.min(EH, Math.ceil(yBot));
   const shim = 0.75 + 0.25 * Math.sin(t * 1.7 + s.ph);
+  if (M29P.shaft) {   // m29perf: only the columns the beam can touch (|u| < 1/1.6), sin band stepped by rotation instead of per pixel
+    const ph0 = t * 0.8 + s.ph, du = 1 / sw, cd = Math.cos(9 * du), sd = Math.sin(9 * du), base = s.i * shim;
+    for (let r = y0; r < y1; r++) {
+      const v = (r - yTop) / (yBot - yTop);
+      const slant = s.slant * v * sw;
+      const vk = (1 - v) * 0.6 + 0.4, kr = vk * base;
+      const cc = cx + slant; let ca = Math.max(x0, Math.floor(cc - sw / 1.6) - 1), cb = Math.min(x1, Math.ceil(cc + sw / 1.6) + 1);
+      if (cb <= ca) continue;
+      let u = (ca - cc) * du; let sn = Math.sin(u * 9 + ph0), cs = Math.cos(u * 9 + ph0);
+      const rb = r * EW;
+      for (let c = ca; c < cb; c++, u += du) {
+        const idx = rb + c;
+        if (ZB[idx] > depth) {
+          const e = 1 - Math.abs(u) * 1.6;
+          if (e > 0) {
+            const k = e * e * kr * (0.7 + 0.3 * sn);
+            const q = PIX[idx];
+            let R = (q & 255) + s.c[0] * k, G = ((q >> 8) & 255) + s.c[1] * k, B = ((q >> 16) & 255) + s.c[2] * k;
+            if (R > 255) R = 255; if (G > 255) G = 255; if (B > 255) B = 255;
+            PIX[idx] = 0xff000000 | (B << 16) | (G << 8) | R;
+          }
+        }
+        const ns = sn * cd + cs * sd; cs = cs * cd - sn * sd; sn = ns;
+      }
+    }
+    return;
+  }
   for (let r = y0; r < y1; r++) {
     const v = (r - yTop) / (yBot - yTop);
     const slant = s.slant * v * sw;   // light comes in at an angle

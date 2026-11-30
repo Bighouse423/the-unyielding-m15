@@ -2147,7 +2147,7 @@ function render(rdt) {
   if (G.state === 'altar') drawAltar(hctx);
   if (G.state === 'results') drawResults(hctx);
   if (!G.paused) G.pmA = 0;
-  if (G.paused && G.state === 'play' && !(window.OPT && OPT.open)) {
+  if (G.paused && G.state === 'play' && !(window.OPT && OPT.open) && !G.pmHide) {
     G.pmA = Math.min(1, (G.pmA || 0) + rdt * 7); hctx.save(); hctx.globalAlpha = 0.25 + 0.75 * G.pmA;   // M8: quick fade-in
     hctx.fillStyle = 'rgba(16,0,28,0.7)'; hctx.fillRect(0, 0, W, H);
     const pad = G.inputMode === 'pad';

@@ -439,7 +439,8 @@
       text(c, 'NEW WEAPON', W / 2, y + 9, '#c8a0ff', 'center', 1);
       text(c, I.name, W / 2, y + 22, '#ffe080', 'center', 1.2);
       const L = wrap(I.desc || '', 48).slice(0, 4); L.forEach((l, i) => text(c, l, W / 2, y + 42 + i * 10, '#e8dcff', 'center', 0.72));
-      text(c, 'SWAP replaces your ' + (I.slot === 'whip' ? 'whip' : 'sword') + '. Registered at the Altar either way.', W / 2, y + 88 + Math.max(0, L.length - 3) * 10, '#a090b0', 'center', 0.62);
+      if (window.M29 && M29.k && M29.k.card) { const yy = y + 86 + Math.max(0, L.length - 3) * 10; text(c, 'SWAP replaces your ' + (I.slot === 'whip' ? 'whip' : 'sword') + '.', W / 2, yy, '#a090b0', 'center', 0.62); text(c, 'Registered at the Altar either way.', W / 2, yy + 9, '#a090b0', 'center', 0.62); }
+      else text(c, 'SWAP replaces your ' + (I.slot === 'whip' ? 'whip' : 'sword') + '. Registered at the Altar either way.', W / 2, y + 88 + Math.max(0, L.length - 3) * 10, '#a090b0', 'center', 0.62);
       const bw = 110, bh = 22, by = y + h - 50, b0 = [W / 2 - bw - 8 | 0, by, bw, bh], b1 = [W / 2 + 8 | 0, by, bw, bh]; M.swapBox = [b0, b1];
       [[b0, 'SWAP', '#80ffb0'], [b1, 'KEEP', '#ffb0a0']].forEach(([b, lb, col], i) => {
         const sel = q.sel === i; c.fillStyle = sel ? 'rgba(160,80,255,0.55)' : 'rgba(60,30,80,0.8)'; c.fillRect(b[0], b[1], b[2], b[3]);
