@@ -236,7 +236,8 @@
         break;
       }
       case 'net': spawn({ kind: 'net', key: k, x: h.x, y: h.y, z: P.z + 1.1, dx: f.x, dy: f.y, sp: 14, range: 10, phase: 'out', dmg: 32, col: S.col, rgb: S.rgb, tex: wtex('net'), size: 0.9, nr: 0.3 }); break;
-      case 'censer': spawn({ kind: 'comet', key: k, x: h.x, y: h.y, z0: P.z + 1.1, z: P.z + 1.1, dx: f.x, dy: f.y, sp: 10, range: 9, dmg: 28, col: S.col, rgb: S.rgb }); break;
+      case 'censer': if (window.M27 && M27.k && M27.k.holy) { spawn({ kind: 'serpent', holy: 1, key: k, x: h.x, y: h.y, z: floorAt(P.x, P.y) + 0.25, dx: f.x, dy: f.y, sp: 9, range: 8, dmg: 22, src: 'whip', col: '#c8ffb0', rgb: [170, 255, 150], w: 0.7, maxHits: 99, ph: rand(0, 6) }); if (M27.n) M27.n.holyc2 = (M27.n.holyc2 || 0) + 1; break; }
+      spawn({ kind: 'comet', key: k, x: h.x, y: h.y, z0: P.z + 1.1, z: P.z + 1.1, dx: f.x, dy: f.y, sp: 10, range: 9, dmg: 28, col: S.col, rgb: S.rgb }); break;
     }
   }
   function rayFoes(range, rad, max) {
@@ -279,7 +280,7 @@
     const q = low() ? 0.5 : 1;
     if (Math.random() < dt * 40 * q) {
       const st2 = p.style, c = p.rgb;
-      if (st2 === 'fire' || p.kind === 'serpent') P_({ k: 'ember', x: p.x + rand(-0.3, 0.3), y: p.y + rand(-0.3, 0.3), z: p.z + rand(-0.2, 0.3), vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), vz: rand(0.6, 1.8), size: 0.05, col: RGB(255, rand(120, 200) | 0, 40), life: rand(0.4, 0.8) });
+      if (st2 === 'fire' || p.kind === 'serpent') P_({ k: 'ember', x: p.x + rand(-0.3, 0.3), y: p.y + rand(-0.3, 0.3), z: p.z + rand(-0.2, 0.3), vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), vz: rand(0.6, 1.8), size: 0.05, col: p.holy ? (Math.random() < 0.4 ? RGB(255, 245, rand(170, 220) | 0) : RGB(rand(110, 190) | 0, 255, rand(120, 170) | 0)) : RGB(255, rand(120, 200) | 0, 40), life: rand(0.4, 0.8) });
       else if (st2 === 'void') P_({ k: 'mote', x: p.x + rand(-0.5, 0.5), y: p.y + rand(-0.5, 0.5), z: p.z + rand(-0.4, 0.4), vx: -p.dx * 2, vy: -p.dy * 2, vz: rand(-0.2, 0.4), size: 0.05, col: RGB(150, 80, 255), life: 0.5 });
       else if (st2 === 'skull') P_({ k: 'ember', x: p.x, y: p.y, z: p.z + 0.2, vx: rand(-0.4, 0.4), vy: rand(-0.4, 0.4), vz: rand(0.5, 1.2), size: 0.05, col: RGB(140, 255, 90), life: 0.6 });
       else P_({ k: 'spark', x: p.x + rand(-0.2, 0.2), y: p.y + rand(-0.2, 0.2), z: p.z + rand(-0.2, 0.2), vx: -p.dx, vy: -p.dy, vz: rand(-0.3, 0.6), size: 0.03, col: RGB(c[0], c[1], c[2]), life: 0.35 });
@@ -525,7 +526,7 @@
           S.push({ tex: 'glow_w', x: p.x, y: p.y, z: p.z - 0.6, w: 1.5, h: 1.3, add: true, alpha: 0.5, lit: false, shadow: false, tint: [140, 255, 90, 1] });
         } else if (p.kind === 'beam' || p.kind === 'serpent') {
           S.push({ tex: 'glow_w', x: p.x, y: p.y, z: p.z - p.w * 0.7, w: p.w * 2.2, h: p.w * 1.5, add: true, alpha: 0.5, lit: false, shadow: false, tint: [p.rgb[0], p.rgb[1], p.rgb[2], 1] });
-          if (p.kind === 'serpent' || p.style === 'fire') for (let i = 0; i < 3; i++) { const f = ((G.t * 14 + i * 1.3) | 0) % 4; S.push({ tex: 'flame' + f, x: p.x - p.dx * i * 0.35, y: p.y - p.dy * i * 0.35, z: p.z - 0.25, w: 0.4 - i * 0.08, h: 0.7 - i * 0.14, lit: false, glow: 0.4, shadow: false }); }
+          if (p.kind === 'serpent' || p.style === 'fire') for (let i = 0; i < 3; i++) { const f = ((G.t * 14 + i * 1.3) | 0) % 4; S.push({ tex: (p.holy && Engine.tex.gflame0 ? 'gflame' : 'flame') + f, x: p.x - p.dx * i * 0.35, y: p.y - p.dy * i * 0.35, z: p.z - 0.25, w: 0.4 - i * 0.08, h: 0.7 - i * 0.14, lit: false, glow: 0.4, shadow: false }); }
         } else if (p.kind === 'comet') {
           const f = ((G.t * 14) | 0) % 4;
           S.push({ tex: 'gflame' + f, x: p.x, y: p.y, z: p.z - 0.2, w: 0.45, h: 0.7, lit: false, glow: 0.5, shadow: false });
@@ -609,7 +610,7 @@
             const tr = p.tr, n = tr.length / 3; for (const ph of [0, Math.PI]) { let prev = null; for (let i = 0; i < n; i++) { const a = i * 0.9 + p.t * 20 + ph, r = 0.18 * (i / n); const pr = project(cam, tr[i * 3] - p.dy * Math.cos(a) * r, tr[i * 3 + 1] + p.dx * Math.cos(a) * r, tr[i * 3 + 2] + Math.sin(a) * r); if (!pr) { prev = null; continue; } if (prev) { ctx.globalAlpha = i / n; ctx.strokeStyle = '#90f0ff'; ctx.lineWidth = Math.max(1, Math.min(4, pr.s * 0.02)); ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(pr.x, pr.y); ctx.stroke(); } prev = pr; } }
           } else if (p.key === 'voidhal') ribbon(ctx, cam, p, 0.9, 'rgba(110,40,220,0.7)', 'rgba(220,170,255,0.9)');
           else ribbon(ctx, cam, p, 0.25, css(p.rgb, 0.8), '#ffffff');
-        } else if (p.kind === 'serpent') { ribbon(ctx, cam, p, 0.35, 'rgba(255,80,10,0.9)', 'rgba(255,220,100,1)'); }
+        } else if (p.kind === 'serpent') { if (p.holy) ribbon(ctx, cam, p, 0.35, 'rgba(70,255,120,0.85)', 'rgba(255,250,205,1)'); else ribbon(ctx, cam, p, 0.35, 'rgba(255,80,10,0.9)', 'rgba(255,220,100,1)'); }
         else if (p.kind === 'comet') { ribbon(ctx, cam, p, 0.3, 'rgba(60,255,110,0.8)', 'rgba(220,255,200,1)'); }
         else if (p.kind === 'bolt') bolt(ctx, cam, p);
         else if (p.kind === 'wave') {

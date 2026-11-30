@@ -345,12 +345,15 @@
     const ox = Math.floor(P.x) - (CW >> 1), oy = Math.floor(P.y) - (CHh >> 1);
     ctx.save(); const A0 = ctx.globalAlpha; ctx.globalAlpha = 0.82 * A0; ctx.fillStyle = 'rgba(12,2,24,0.72)'; ctx.fillRect(X0 - 1, Y0 - 1, bw + 2, bh + 2);
     ctx.strokeStyle = '#5a3a8a'; ctx.lineWidth = 1; ctx.strokeRect(X0 - 1.5, Y0 - 1.5, bw + 3, bh + 3);
+    const B27 = !!(window.M27 && M27.k && M27.k.qual && typeof Path2D === 'function'), BP = B27 ? { '#7a62b0': new Path2D(), '#2f7a56': new Path2D(), '#2a1a48': new Path2D() } : null;   // m27 (?m27qual=0): one fill per colour (cells never overlap: same pixels)
     for (let cy = 0; cy < CHh; cy++) for (let cx = 0; cx < CW; cx++) {
       const x = ox + cx, y = oy + cy; if (x < 0 || y < 0 || x >= MW || y >= MH) continue; const i = y * MW + x; if (!EXP[i]) continue;
-      if (SOLID[i]) { let edge = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (y + b) * MW + x + a; if (x + a >= 0 && y + b >= 0 && x + a < MW && y + b < MH && EXP[j] && !SOLID[j]) edge = true; } if (!edge) continue; ctx.fillStyle = '#7a62b0'; }
-      else { let fr_ = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (y + b) * MW + x + a; if (x + a >= 0 && y + b >= 0 && x + a < MW && y + b < MH && !EXP[j] && !SOLID[j]) fr_ = true; } ctx.fillStyle = fr_ ? '#2f7a56' : '#2a1a48'; }
-      ctx.fillRect(X0 + cx * PX, Y0 + cy * PX, PX, PX);
+      let col;
+      if (SOLID[i]) { let edge = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (y + b) * MW + x + a; if (x + a >= 0 && y + b >= 0 && x + a < MW && y + b < MH && EXP[j] && !SOLID[j]) edge = true; } if (!edge) continue; col = '#7a62b0'; }
+      else { let fr_ = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (y + b) * MW + x + a; if (x + a >= 0 && y + b >= 0 && x + a < MW && y + b < MH && !EXP[j] && !SOLID[j]) fr_ = true; } col = fr_ ? '#2f7a56' : '#2a1a48'; }
+      if (BP) BP[col].rect(X0 + cx * PX, Y0 + cy * PX, PX, PX); else { ctx.fillStyle = col; ctx.fillRect(X0 + cx * PX, Y0 + cy * PX, PX, PX); }
     }
+    if (BP) for (const c in BP) { ctx.fillStyle = c; ctx.fill(BP[c]); }
     // gate + checkpoint (only once seen)
     const pulse = 0.6 + 0.4 * Math.sin(G.t * 4);
     if (g && gateKnown) {

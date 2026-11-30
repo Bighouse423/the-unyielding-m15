@@ -21,7 +21,7 @@
   M.st = () => ({ on: M.on, k: Object.assign({}, M.k), n: Object.assign({}, M.n), err: M.err.slice(0, 5), crypt: (window.M20 && M20.CRYPT && M20.CRYPT.ent) || null });
   if (off) return;
   const keep = (from, to) => { try { for (const kk of Object.keys(from)) to[kk] = from[kk]; } catch (e) { } return to; };   // carry other modules' hook marks (_m21p ...)
-  const censer = () => { try { return !!(window.M20P && M20P.current && (M20P.current() || {}).k === 'censer'); } catch (e) { return false; } };
+  const censer = () => { try { if (window.M27 && M27.cen && M27.k && M27.k.censer && M20P && M20P.ready) return M27.cen(); return !!(window.M20P && M20P.current && (M20P.current() || {}).k === 'censer'); } catch (e) { return false; } };   // m27: also with a forged unique in the right hand (?m27censer=0 = old)
 
   // ---------- censer: one look (chain lash + censer head; HUD slot) ----------
   if (M.k.censer && typeof drawLash === 'function') {

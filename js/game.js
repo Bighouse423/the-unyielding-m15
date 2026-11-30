@@ -1771,7 +1771,8 @@ function drawLash(ctx, cam, S, hx, hy, wt, tgt, coil) {
   }
 }
 function drawCord(ctx, pts, th) {
-  const pass = (col, grow, dy) => { ctx.fillStyle = col; for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.2)); for (let k = 0; k < n; k++) { const x = lerp(p[0], q[0], k / n), y = lerp(p[1], q[1], k / n); const tt = (th[i] || th) + grow; ctx.fillRect(Math.round(x - tt / 2), Math.round(y - tt / 2 + dy), Math.max(1, Math.round(tt)), grow < 0 ? 1 : Math.max(1, Math.round(tt))); } } };
+  const B27 = !!(window.M27 && M27.k && M27.k.qual);   // m27 (?m27qual=0): one path fill per colour instead of ~300 fillRects (same whole-pixel rects, same pixels)
+  const pass = (col, grow, dy) => { ctx.fillStyle = col; if (B27) ctx.beginPath(); for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.2)); for (let k = 0; k < n; k++) { const x = lerp(p[0], q[0], k / n), y = lerp(p[1], q[1], k / n); const tt = (th[i] || th) + grow; if (B27) ctx.rect(Math.round(x - tt / 2), Math.round(y - tt / 2 + dy), Math.max(1, Math.round(tt)), grow < 0 ? 1 : Math.max(1, Math.round(tt))); else ctx.fillRect(Math.round(x - tt / 2), Math.round(y - tt / 2 + dy), Math.max(1, Math.round(tt)), grow < 0 ? 1 : Math.max(1, Math.round(tt))); } } if (B27) ctx.fill(); };
   if (P.wpn && P.wpn.whip === 'fire') { pass('#2a0806', 2, 0); pass('#a02810', 0, 0); pass('#ff8a30', -1.5, -0.5); fireCord(ctx, pts, 0.6); return; }
   if (P.wpn && P.wpn.whip === 'chain') { chainCord(ctx, pts, 0); return; }
   if (P.wpn && P.wpn.whip === 'blood') { pass('#1a0206', 2, 0); pass('#7a0818', 0, 0); pass('#ff3050', -1.5, -0.5); return; }
@@ -1883,12 +1884,18 @@ function drawHUD(ctx, cam, rdt) {
   ctx.globalAlpha = 1;
   // red damage flash + low hp vignette
   const fk = window.OPT ? OPT.flashK() : 1;
-  if (G.flashR > 0 && fk > 0) { ctx.fillStyle = `rgba(220,0,20,${Math.min(0.24, G.flashR * 0.55) * fk})`; ctx.fillRect(0, 0, W, H); } // M8c: capped + softer
+  const m27w = window.M27 && M27.k && M27.k.wash;   // m27 (?m27wash=0): steady damage = red EDGE vignette; only the first hit after a calm spell pulses the whole screen, briefly
+  if (m27w) { const fr = G.flashR || 0, tn = G.time || 0, W27 = M27.w || (M27.w = { prev: 0, last: -9, calm: true });
+    if (fr > W27.prev + 0.05) { W27.calm = tn - W27.last > 1.2; W27.last = tn; } W27.prev = fr;
+    if (fr > 0 && fk > 0) {
+      if (W27.calm) { ctx.fillStyle = `rgba(220,0,20,${Math.min(0.14, fr * 0.32) * fk})`; ctx.fillRect(0, 0, W, H); }
+      const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.36, W / 2, H / 2, W * 0.62); g.addColorStop(0, 'rgba(220,0,20,0)'); g.addColorStop(1, `rgba(220,0,20,${Math.min(0.5, fr * 1.1) * fk})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); } }
+  else if (G.flashR > 0 && fk > 0) { ctx.fillStyle = `rgba(220,0,20,${Math.min(0.24, G.flashR * 0.55) * fk})`; ctx.fillRect(0, 0, W, H); } // M8c: capped + softer
   if (G.flashG > 0 && fk > 0) { ctx.fillStyle = `rgba(255,230,150,${G.flashG * 0.6 * fk})`; ctx.fillRect(0, 0, W, H); }
   if (P.webT > 0 && Engine.imgs.web) { ctx.save(); ctx.globalAlpha = Math.min(1, P.webT / 0.6) * 0.55; const wi = Engine.imgs.web; ctx.drawImage(wi, -20, -16, 170, 170); ctx.drawImage(wi, W - 150, H - 150, 170, 170); ctx.globalAlpha *= 0.6; ctx.drawImage(wi, W - 140, -30, 150, 150); ctx.restore(); }
   if (P.poisonT > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.85); g.addColorStop(0, 'rgba(60,200,40,0)'); g.addColorStop(1, `rgba(60,200,40,${Math.min(0.35, P.poisonT * 0.25)})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   const lowHp = P.hp / P.maxhp;
-  if (lowHp < 0.35) { const a = (0.35 - lowHp) * 1.6 * (0.6 + 0.4 * Math.sin(t * 6)); const g = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 280); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(200,0,20,${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  if (lowHp < 0.35) { const a = Math.min(m27w ? 0.42 : 9, (0.35 - lowHp) * 1.6 * (0.6 + 0.4 * Math.sin(t * 6))); const g = ctx.createRadialGradient(W / 2, H / 2, m27w ? H * 0.4 : 60, W / 2, H / 2, 280); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(200,0,20,${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   // crosshair / hook prompt
   const hk = hookInAim();
   if (hk) {
