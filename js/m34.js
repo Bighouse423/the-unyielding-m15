@@ -569,3 +569,41 @@
     return true;
   }, 300, 100);
 })();
+
+// ===== m34b: CENSER HEAD, ONE BELL ("the censer fliar still has two bells or whatever it is on the end of it", Nov 30 ET) =====
+// Rollback: the m34 pin 03cde223c721d6589d31f1a8aa3f81be292f7f42 stays live; ?m34censer=0 brings back the old head art in this build.
+// What it was: every state already draws exactly ONE head per frame (m29 removed the duplicate coil draw), but the head art itself
+// has a small bell-shaped spout/knob bolted on its upper-left shoulder (tip pixels x0-4, y12-21), so it read as a little bell next to the big one.
+// Fix: erase that knob from the censer-head image (and fade its green halo), close the pot outline. Only the head changes:
+// handle, hand pose, chain, Censer Comet, numbers are untouched. Edited in place so every user of the head (whip, Comet, HUD slot) matches.
+(function () {
+  const on = !/[?&]m34censer=0(?:&|$)/.test(location.search);
+  const M = window.M34B = { on, done: false, n: { knob: 0, glow: 0 }, err: [] };
+  if (!on) return;
+  const KNOB = { 12: 3, 13: 3, 14: 4, 15: 4, 16: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4 };   // row -> last knob column
+  const OUT = [0x16, 0x06, 0x22];
+  function fixTex(A) { try { if (A && A.tex && A.img) { const x = A.img.getContext('2d'); A.tex.d = new Uint32Array(x.getImageData(0, 0, A.img.width, A.img.height).data.buffer); } } catch (e) { M.err.push('tex: ' + e.message); } }
+  function apply() {
+    const A = window.M20P && M20P.ready && M20P.art && M20P.art.censer; if (!A || !A.tip || !A.tip.img) return false;
+    const tc = A.tip.img; if (tc.width !== 42 || tc.height !== 53 || !tc.getContext) { M.err.push('size'); return true; }   // not the art this was made for: leave it
+    const tx = tc.getContext('2d'), td = tx.getImageData(0, 0, 42, 53), d = td.data;
+    const P = (x, y) => (y * 42 + x) * 4;
+    if (d[P(1, 15) + 3] < 20) { M.err.push('noknob'); return true; }   // already clean
+    for (const y in KNOB) for (let x = 0; x <= KNOB[y]; x++) { d[P(x, +y) + 3] = 0; M.n.knob++; }
+    for (let y = 16; y < 22; y++) { const i = P(5, y); d[i] = OUT[0]; d[i + 1] = OUT[1]; d[i + 2] = OUT[2]; d[i + 3] = 255; }
+    tx.putImageData(td, 0, 0); fixTex(A.tip);
+    const gc = A.tipglow && A.tipglow.img;
+    if (gc && gc.getContext && gc.width === 42 && gc.height === 53) {
+      const op = []; for (let y = 0; y < 53; y++) for (let x = 0; x < 42; x++) if (d[P(x, y) + 3] > 20) op.push(x, y);
+      const gx = gc.getContext('2d'), gd = gx.getImageData(0, 0, 42, 53), g = gd.data;
+      for (let y = 6; y < 28; y++) for (let x = 0; x < 12; x++) {
+        const ax = x - 1, ay = y - 1; let best = 1e9;   // the glow is drawn 1px up-left of the head
+        for (let i = 0; i < op.length; i += 2) { const dx = ax - op[i], dy = ay - op[i + 1], q = dx * dx + dy * dy; if (q < best) best = q; }
+        const k = Math.max(0, Math.min(1, 1 - (Math.sqrt(best) - 1.5) / 3)); const j = P(x, y) + 3; if (k < 1) { g[j] = Math.round(g[j] * k); M.n.glow++; }
+      }
+      gx.putImageData(gd, 0, 0); fixTex(A.tipglow);
+    }
+    M.done = true; return true;
+  }
+  let t = 0; const iv = setInterval(() => { try { if (apply() || ++t > 600) clearInterval(iv); } catch (e) { M.err.push(e.message); clearInterval(iv); } }, 25);
+})();
