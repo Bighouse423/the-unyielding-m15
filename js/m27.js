@@ -14,11 +14,15 @@
 //   ?m27holy=0    (t307u) holy Censer Flail: golden-white / green holy glow OVERLAY along the chain + handle (art and hand poses untouched),
 //                 and its charged special becomes HOLY FLAMES = the Fire Serpent mechanic recoloured holy (22 per foe, range 8, pierces;
 //                 the censer's own 4.5 s cooldown kept) instead of the single-target Censer Comet (28).
+//   ?m27scourge=0 (t308u) the Retiarius Net-Trident becomes SERAPH'S SCOURGE: same slot, unlock, price and save id (m20nettrident /
+//                 mods.m20net, so old saves holding the trident get the Scourge). Looks: the holy chain censer, head 1.5x, stronger gold-white
+//                 holy glow (overlay; hand poses untouched). Lash keeps the snare (shown as BOUND). Charge SERAPH FLAMES = the holy-flame
+//                 wave upgraded: 28 per foe (censer 22), 1.4 wide (0.7), range 11 (8), ending in a 2.2-radius holy burst (18).
 //   ?m27=0        everything off
 (function () {
   const q = location.search, off = /[?&]m27=0(&|$)/.test(q);
   const k = n => !off && !new RegExp('[?&]m27' + n + '=0(&|$)').test(q);
-  const M = window.M27 = { on: !off, k: { diff: k('diff'), wash: k('wash'), qual: k('qual'), tips: k('tips'), photo: k('photo'), censer: k('censer'), holy: k('holy') },
+  const M = window.M27 = { on: !off, k: { diff: k('diff'), wash: k('wash'), qual: k('qual'), tips: k('tips'), photo: k('photo'), censer: k('censer'), holy: k('holy'), scourge: k('scourge') },
     n: { cdvm: 0, ctip: 0, cicon: 0, diff: 0, held: 0, released: 0, signs: 0, photo: 0, qlow: 0, qwhy: '' }, err: [], lastBusy: -99, lastTip: -99 };
   const fail = (w, e) => { if (M.err.length < 12) M.err.push(w + ': ' + (e && e.message || e)); };
   M.st = () => ({ on: M.on, k: M.k, n: M.n, err: M.err.slice(), build: typeof BUILD !== 'undefined' ? BUILD : '' });
@@ -263,4 +267,73 @@
     M.hHooked = 1; return true;
   }
   { let tries = 0; const iv = setInterval(() => { try { if (hookHoly() || ++tries > 600) clearInterval(iv); } catch (e) { fail('holy-hook', e); clearInterval(iv); } }, 100); }
+
+  // ---------- 7) SERAPH'S SCOURGE replaces the Net-Trident (t308u) ----------
+  M.SCN = "SERAPH'S SCOURGE";
+  M.sc = () => { try { return !!(M.k.scourge && typeof P !== 'undefined' && P && P.mods && P.wpn && P.mods.m20net && P.wpn.whip === 'chain'); } catch (e) { return false; } };
+  function bigTip(ctx, p) {
+    const A = window.M20P && M20P.art && M20P.art.censer; const tip = A && A.tip && A.tip.img, glow = A && A.tipglow && A.tipglow.img;
+    if (!tip || !p) return; const S = 1.5, w = Math.round(tip.width * S), h = Math.round(tip.height * S), x = Math.round(p[0]) - (w >> 1), y = Math.round(p[1]) - Math.round(h * 0.72);
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    if (glow) { ctx.globalAlpha = 0.8; ctx.drawImage(glow, x - 2, y - 2, w + 4, h + 4); ctx.globalAlpha = 1; }
+    ctx.drawImage(tip, x, y, w, h);
+    const t = (typeof G !== 'undefined' && G.t) || 0, a = 0.8 + 0.2 * Math.sin(t * 5);
+    ctx.globalCompositeOperation = 'lighter'; const cx = x + w / 2, cy = y + h * 0.55, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * 1.1);
+    g.addColorStop(0, 'rgba(255,245,190,' + (0.38 * a).toFixed(3) + ')'); g.addColorStop(0.5, 'rgba(255,215,110,' + (0.16 * a).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,200,90,0)');
+    ctx.fillStyle = g; ctx.fillRect(cx - w * 1.1, cy - w * 1.1, w * 2.2, w * 2.2); ctx.restore(); M.n.sctip = (M.n.sctip || 0) + 1;
+  }
+  function scGlow(ctx, pts) { // heavier, gold-white glow along the chain
+    if (!pts || pts.length < 2) return; const t = (typeof G !== 'undefined' && G.t) || 0, a = 0.8 + 0.2 * Math.sin(t * 5);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const path = () => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); };
+    path(); ctx.strokeStyle = 'rgba(255,210,100,' + (0.22 * a).toFixed(3) + ')'; ctx.lineWidth = 14; ctx.stroke();
+    path(); ctx.strokeStyle = 'rgba(255,240,170,' + (0.32 * a).toFixed(3) + ')'; ctx.lineWidth = 6; ctx.stroke();
+    path(); ctx.strokeStyle = 'rgba(255,255,235,' + (0.55 * a).toFixed(3) + ')'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+  }
+  function scIcon() {
+    const E = Engine.imgs, T = Engine.tex, src = E.ic_m20censer; if (!src || !src.width) return false;
+    const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+    const g = x.createRadialGradient(c.width / 2, c.height / 2, 0, c.width / 2, c.height / 2, c.width / 2); g.addColorStop(0, 'rgba(255,235,150,0.55)'); g.addColorStop(1, 'rgba(255,220,120,0)');
+    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0);
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,215,90,0.28)'; x.fillRect(0, 0, c.width, c.height);
+    M.icNetOld = E.ic_m20nettrident; E.ic_m20nettrident = c;
+    const d = x.getImageData(0, 0, c.width, c.height); if (T) T.ic_m20nettrident = { w: c.width, h: c.height, d: new Uint32Array(d.data.buffer) };
+    return true;
+  }
+  function names() {
+    const I = window.M20 && M20.FITEMS && M20.FITEMS.nettrident; if (!I) return false;
+    I.name = M.SCN; I.desc = 'A seraph\'s heavy chain censer. Lashes bind foes in holy chains (45% speed, 1.5 s). Charge: SERAPH FLAMES.';
+    if (typeof ALTAR !== 'undefined' && ALTAR.items) for (const it of ALTAR.items) if (it.id === 'ld_m20nettrident') it.name = 'START: ' + M.SCN;
+    if (typeof UPG !== 'undefined' && UPG) for (const u of UPG) if (u && u.id === 'm20nettrident') { u.name = M.SCN; u.desc = I.desc; M.n.scupg = 1; }
+    if (window.M22C && M22C.WH && M22C.WH.net) Object.assign(M22C.WH.net, { nm: 'SERAPH FLAMES', col: '#ffe9a0', rgb: [255, 235, 160], snd: 'censer_comet', fb: 'fire' });
+    return true;
+  }
+  function hookScourge() {
+    if (!M.k.scourge || M.sHooked) return !!M.sHooked;
+    if (!window.M22C || !window.WFX || typeof drawViewModel !== 'function' || !window.M20P || !M20P.ready || !Engine.imgs.ic_m20censer) return false;
+    if (M.k.censer && !M.cHooked) return false; // be the outer drawViewModel layer
+    if (M.k.holy && !M.hHooked) return false;
+    if (!names()) return false; scIcon();
+    const _dvm = drawViewModel;
+    drawViewModel = function () {
+      if (!M.sc()) return _dvm.apply(this, arguments);
+      const w = P.wpn.whip, mn = P.mods.m20net, mc = P.mods.m20censer;
+      P.wpn.whip = 'fire'; P.mods.m20censer = 1; P.mods.m20net = 0; M._sc = true; M.n.scvm = (M.n.scvm || 0) + 1;
+      try { return _dvm.apply(this, arguments); } finally { P.wpn.whip = w; P.mods.m20net = mn; P.mods.m20censer = mc; M._sc = false; }
+    };
+    for (const x of Object.keys(_dvm)) drawViewModel[x] = _dvm[x];
+    for (const f of ['lash', 'coil']) { const _f = WFX[f]; WFX[f] = function (ctx, pts) { const r = _f.apply(this, arguments); try { if (M._sc && pts && pts.length) { scGlow(ctx, pts); bigTip(ctx, pts[pts.length - 1]); } } catch (e) { fail('sc-' + f, e); } return r; }; }
+    if (typeof drawCoil === 'function') { const _dc = drawCoil; drawCoil = function (ctx, top, hx, hy, cv) { const r = _dc.apply(this, arguments); try { if (M._sc && typeof WFX === 'undefined') bigTip(ctx, [hx + 54, hy + 20]); } catch (e) { } return r; }; for (const x of Object.keys(_dc)) drawCoil[x] = _dc[x]; }
+    if (typeof dmgNum === 'function') { const _dn = dmgNum; dmgNum = function (x, y, z, txt) { if (txt === 'NETTED' && M.k.scourge) { const a = Array.prototype.slice.call(arguments); a[3] = 'BOUND'; a[4] = '#ffe9a0'; return _dn.apply(this, a); } return _dn.apply(this, arguments); }; }
+    if (typeof text === 'function' && window.M12) { // pick card said SWORD / replaces sword for these whip-slot weapons (m12a guesses the slot from the id)
+      const _tx = text; text = function (ctx, str) {
+        const c = M12.card;
+        if (typeof str === 'string' && G.state === 'pick' && c && c.kind === 'WEAPON' && ((c.id === 'm20nettrident' && M.k.scourge) || (c.id === 'm20censer' && M.k.censer))) {
+          M12.card = { kind: 'WEAPON', id: c.id + '_whip' }; M.n.sclbl = (M.n.sclbl || 0) + 1; try { return _tx.apply(this, arguments); } finally { M12.card = c; } }
+        return _tx.apply(this, arguments); };
+    }
+    M.sHooked = 1; return true;
+  }
+  { let tries = 0; const iv = setInterval(() => { try { if (hookScourge() || ++tries > 900) clearInterval(iv); } catch (e) { fail('sc-hook', e); clearInterval(iv); } }, 100); }
 })();

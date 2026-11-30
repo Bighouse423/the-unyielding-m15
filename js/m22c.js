@@ -235,7 +235,8 @@
         else spawn({ kind: 'crack', key: k, x: P.x + f.x * 4, y: P.y + f.y * 4, z: P.z + 1.05, dx: f.x, dy: f.y, life: 0.4, col: S.col, rgb: S.rgb, len: 4 });
         break;
       }
-      case 'net': spawn({ kind: 'net', key: k, x: h.x, y: h.y, z: P.z + 1.1, dx: f.x, dy: f.y, sp: 14, range: 10, phase: 'out', dmg: 32, col: S.col, rgb: S.rgb, tex: wtex('net'), size: 0.9, nr: 0.3 }); break;
+      case 'net': if (window.M27 && M27.k && M27.k.scourge) { spawn({ kind: 'serpent', holy: 1, scourge: 1, big: 1.5, end: 'holyburst', key: k, x: h.x, y: h.y, z: floorAt(P.x, P.y) + 0.25, dx: f.x, dy: f.y, sp: 10, range: 11, dmg: 28, src: 'whip', col: '#ffe9a0', rgb: [255, 235, 160], w: 1.4, maxHits: 99, ph: rand(0, 6) }); if (M27.n) M27.n.scc2 = (M27.n.scc2 || 0) + 1; break; }
+      spawn({ kind: 'net', key: k, x: h.x, y: h.y, z: P.z + 1.1, dx: f.x, dy: f.y, sp: 14, range: 10, phase: 'out', dmg: 32, col: S.col, rgb: S.rgb, tex: wtex('net'), size: 0.9, nr: 0.3 }); break;
       case 'censer': if (window.M27 && M27.k && M27.k.holy) { spawn({ kind: 'serpent', holy: 1, key: k, x: h.x, y: h.y, z: floorAt(P.x, P.y) + 0.25, dx: f.x, dy: f.y, sp: 9, range: 8, dmg: 22, src: 'whip', col: '#c8ffb0', rgb: [170, 255, 150], w: 0.7, maxHits: 99, ph: rand(0, 6) }); if (M27.n) M27.n.holyc2 = (M27.n.holyc2 || 0) + 1; break; }
       spawn({ kind: 'comet', key: k, x: h.x, y: h.y, z0: P.z + 1.1, z: P.z + 1.1, dx: f.x, dy: f.y, sp: 10, range: 9, dmg: 28, col: S.col, rgb: S.rgb }); break;
     }
@@ -250,6 +251,7 @@
     p.on = false; const S = SW[p.key] || WH[p.key];
     if (p.end === 'nova') { aoe(p.x, p.y, 1.5, 10, null, { noHeavy: 1, col: '#ff3040', kb: 3 }, () => heal(2)); fx({ k: 'ring', x: p.x, y: p.y, z: floorAt(p.x, p.y) + 0.1, sz: 3, col: [255, 40, 60], life: 0.4 }); burst(p.x, p.y, p.z, 18, [255, 40, 60], 5, 0.5); if (typeof spray === 'function') spray(p.x, p.y, p.z, 0, 0, 0.5, low() ? 6 : 12, 3, 3.1, 'flesh'); snd('c2_blood_burst', 0.7, 'gib'); cnt('nova'); }
     if (p.end === 'shards') { for (let i = 0; i < 5; i++) { const a = Math.atan2(p.dy, p.dx) + (i - 2) * 0.55; spawn({ kind: 'beam', key: 'frost', x: p.x, y: p.y, z: p.z, dx: Math.cos(a), dy: Math.sin(a), sp: 15, range: 2.5, w: 0.25, maxHits: 1, dmg: 6, col: '#c8f4ff', rgb: [200, 244, 255], style: 'shard', noHeavy: 1 }); } burst(p.x, p.y, p.z, 16, [200, 240, 255], 4, 0.6); snd('c2_ice_shatter', 0.75, 'glint'); cnt('shards'); }
+    if (p.end === 'holyburst') { const n0 = aoe(p.x, p.y, 2.2, 18, null, { noHeavy: 1, src: 'whip', col: p.col, kb: 2 }); fx({ k: 'ring', x: p.x, y: p.y, z: floorAt(p.x, p.y) + 0.1, sz: 4.4, col: [255, 235, 160], life: 0.5 }); burst(p.x, p.y, p.z + 0.3, 26, [255, 240, 180], 6, 0.6, 'ember'); burst(p.x, p.y, p.z + 0.3, 14, [120, 255, 150], 5, 0.5); cnt('holyburst'); }
     if (p.end === 'rift') { spawn({ kind: 'rift', key: 'void', x: p.x, y: p.y, z: floorAt(p.x, p.y), life: 1.05, col: S.col, rgb: S.rgb }); cnt('rift'); }
   }
   function stepBeam(p, dt) {
@@ -526,7 +528,7 @@
           S.push({ tex: 'glow_w', x: p.x, y: p.y, z: p.z - 0.6, w: 1.5, h: 1.3, add: true, alpha: 0.5, lit: false, shadow: false, tint: [140, 255, 90, 1] });
         } else if (p.kind === 'beam' || p.kind === 'serpent') {
           S.push({ tex: 'glow_w', x: p.x, y: p.y, z: p.z - p.w * 0.7, w: p.w * 2.2, h: p.w * 1.5, add: true, alpha: 0.5, lit: false, shadow: false, tint: [p.rgb[0], p.rgb[1], p.rgb[2], 1] });
-          if (p.kind === 'serpent' || p.style === 'fire') for (let i = 0; i < 3; i++) { const f = ((G.t * 14 + i * 1.3) | 0) % 4; S.push({ tex: (p.holy && Engine.tex.gflame0 ? 'gflame' : 'flame') + f, x: p.x - p.dx * i * 0.35, y: p.y - p.dy * i * 0.35, z: p.z - 0.25, w: 0.4 - i * 0.08, h: 0.7 - i * 0.14, lit: false, glow: 0.4, shadow: false }); }
+          if (p.kind === 'serpent' || p.style === 'fire') for (let i = 0; i < 3; i++) { const f = ((G.t * 14 + i * 1.3) | 0) % 4; const bg = p.big || 1; S.push({ tex: (p.holy && Engine.tex.gflame0 ? 'gflame' : 'flame') + f, x: p.x - p.dx * i * 0.35 * bg, y: p.y - p.dy * i * 0.35 * bg, z: p.z - 0.25 * bg, w: (0.4 - i * 0.08) * bg, h: (0.7 - i * 0.14) * bg, lit: false, glow: 0.4, shadow: false }); }
         } else if (p.kind === 'comet') {
           const f = ((G.t * 14) | 0) % 4;
           S.push({ tex: 'gflame' + f, x: p.x, y: p.y, z: p.z - 0.2, w: 0.45, h: 0.7, lit: false, glow: 0.5, shadow: false });
@@ -610,7 +612,7 @@
             const tr = p.tr, n = tr.length / 3; for (const ph of [0, Math.PI]) { let prev = null; for (let i = 0; i < n; i++) { const a = i * 0.9 + p.t * 20 + ph, r = 0.18 * (i / n); const pr = project(cam, tr[i * 3] - p.dy * Math.cos(a) * r, tr[i * 3 + 1] + p.dx * Math.cos(a) * r, tr[i * 3 + 2] + Math.sin(a) * r); if (!pr) { prev = null; continue; } if (prev) { ctx.globalAlpha = i / n; ctx.strokeStyle = '#90f0ff'; ctx.lineWidth = Math.max(1, Math.min(4, pr.s * 0.02)); ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(pr.x, pr.y); ctx.stroke(); } prev = pr; } }
           } else if (p.key === 'voidhal') ribbon(ctx, cam, p, 0.9, 'rgba(110,40,220,0.7)', 'rgba(220,170,255,0.9)');
           else ribbon(ctx, cam, p, 0.25, css(p.rgb, 0.8), '#ffffff');
-        } else if (p.kind === 'serpent') { if (p.holy) ribbon(ctx, cam, p, 0.35, 'rgba(70,255,120,0.85)', 'rgba(255,250,205,1)'); else ribbon(ctx, cam, p, 0.35, 'rgba(255,80,10,0.9)', 'rgba(255,220,100,1)'); }
+        } else if (p.kind === 'serpent') { if (p.scourge) ribbon(ctx, cam, p, 0.6, 'rgba(255,205,80,0.85)', 'rgba(255,255,230,1)'); else if (p.holy) ribbon(ctx, cam, p, 0.35, 'rgba(70,255,120,0.85)', 'rgba(255,250,205,1)'); else ribbon(ctx, cam, p, 0.35, 'rgba(255,80,10,0.9)', 'rgba(255,220,100,1)'); }
         else if (p.kind === 'comet') { ribbon(ctx, cam, p, 0.3, 'rgba(60,255,110,0.8)', 'rgba(220,255,200,1)'); }
         else if (p.kind === 'bolt') bolt(ctx, cam, p);
         else if (p.kind === 'wave') {
