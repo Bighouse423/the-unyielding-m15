@@ -203,6 +203,7 @@ function shadeK(idx, p, d, mr, mg, mb, ar, ag, ab, ik) {
 const _l = [0, 0, 0];
 // m21z perf: shading inlined in the hot loops (identical math; avoids a boxed-double call per pixel). Kill: ?inline=0
 let INL = !/[?&](inline|m21z|m21)=0/.test(location.search);
+const M34V = { w: null, f: null };   // m34: per-cell wall/floor texture overrides, set per level by m34.js (null = engine as before)
 function renderWorld(cam) {
   hazeVivid();
   // a camera sitting exactly on a cell edge gives a zero-length first step (div by 0 -> whole columns of sky); nudge it
@@ -234,7 +235,7 @@ function renderWorld(cam) {
         const ya = hor + (eye - f) * EP / d1, yb = hor + (eye - f) * EP / d0;
         let r0 = Math.max(ytop, Math.ceil(ya - 0.5)), r1 = Math.min(ybot, Math.ceil(yb - 0.5));
         if (r1 > r0) {
-          const ft = FLOORTEX[FT[ci]]; const td = ft.d; const dec = FDEC.get(ci);
+          const ft = (M34V.f && M34V.f[ci]) || FLOORTEX[FT[ci]]; const td = ft.d; const dec = FDEC.get(ci);   // m34: per-cell floor art override (inert unless m34 fills it). Kill: ?m34tex=0
           const isBlood = FT[ci] === 6;
           for (let r = r0; r < r1; r++) {
             let dist = (eye - f) * EP / (r + 0.5 - hor);
@@ -299,7 +300,7 @@ function renderWorld(cam) {
       if (nf > f) {
         const ya = hor - (nf - eye) * EP / d1, yb = hor - (f - eye) * EP / d1;
         const r0 = Math.max(ytop, Math.ceil(ya - 0.5)), r1 = Math.min(ybot, Math.ceil(yb - 0.5));
-        if (r1 > r0) drawFace(col, r0, r1, d1, hor, eye, WALLDEFS[WT[ni]], wallX, wint, key, hx, hy, side, f, nf);
+        if (r1 > r0) drawFace(col, r0, r1, d1, hor, eye, (M34V.w && M34V.w[ni]) || WALLDEFS[WT[ni]], wallX, wint, key, hx, hy, side, f, nf);   // m34: per-cell wall art override (inert)
         ybot = Math.min(ybot, Math.max(ytop, Math.ceil(ya - 0.5)));
       }
       if (solid && FH[ni] > 6) break;
