@@ -86,7 +86,7 @@
   }, 300, 100);
 
   // ---------- 2) FLASHES (through m11's one-frame light queue) ----------
-  const L11 = (x, y, r, c, i, life) => { try { if (window.M11 && typeof M11.light === 'function') { M11.light(x, y, r, c, i, life); inc('fl'); } } catch (e) { } };
+  const L11 = (x, y, r, c, i, life) => { try { const fk = (window.OPT && OPT.flashK) ? OPT.flashK() : 1; if (!(fk > 0)) return; if (window.M11 && typeof M11.light === 'function') { M11.light(x, y, r, c, i * fk, life); inc('fl'); } } catch (e) { } };   // honours SETTINGS > SCREEN FLASHES (off = none, low = 40%)
   if (M.k.flash) {
     poll(() => {
       if (typeof firePistol !== 'function' || typeof fireCrossbow !== 'function' || typeof addBolt !== 'function') return false;
