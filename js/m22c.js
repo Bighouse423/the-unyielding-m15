@@ -220,6 +220,7 @@
         break;
       }
       case 'chain': {
+        if (window.M28 && M28.k && M28.k.holychain) { spawn({ kind: 'serpent', holy: 1, key: k, x: h.x, y: h.y, z: floorAt(P.x, P.y) + 0.25, dx: f.x, dy: f.y, sp: 9, range: 8, dmg: 22, src: 'whip', col: '#fff0b0', rgb: [255, 240, 170], w: 0.7, maxHits: 99, ph: rand(0, 6) }); if (M28.n) M28.n.hchain = (M28.n.hchain || 0) + 1; break; }
         const e = rayFoes(9, 0.5, 1)[0];
         if (e) { hurt(e, 20, { heavy: 1 }, { src: 'whip', col: S.col, kb: 0 }); if (!isBoss(e)) { pull(e, P.x, P.y, 9); stagger(e, 0.45); } burst(e.x, e.y, e.z + e.h * 0.6, 10, [230, 235, 255], 4, 0.4); }
         const d = e ? Math.hypot(e.x - P.x, e.y - P.y) : 9;
@@ -235,9 +236,10 @@
         else spawn({ kind: 'crack', key: k, x: P.x + f.x * 4, y: P.y + f.y * 4, z: P.z + 1.05, dx: f.x, dy: f.y, life: 0.4, col: S.col, rgb: S.rgb, len: 4 });
         break;
       }
+      case 'net': if (window.M27 && M27.k && M27.k.scourge && window.M28 && M28.k && M28.k.scourgespecial && M28.judgment) { M28.judgment({ f, h, rayFoes, hurt, isBoss, stagger, losTo, fx, burst, lite, shake, spawn, cnt, alive }); break; }
       case 'net': if (window.M27 && M27.k && M27.k.scourge) { spawn({ kind: 'serpent', holy: 1, scourge: 1, big: 1.5, end: 'holyburst', key: k, x: h.x, y: h.y, z: floorAt(P.x, P.y) + 0.25, dx: f.x, dy: f.y, sp: 10, range: 11, dmg: 28, src: 'whip', col: '#ffe9a0', rgb: [255, 235, 160], w: 1.4, maxHits: 99, ph: rand(0, 6) }); if (M27.n) M27.n.scc2 = (M27.n.scc2 || 0) + 1; break; }
       spawn({ kind: 'net', key: k, x: h.x, y: h.y, z: P.z + 1.1, dx: f.x, dy: f.y, sp: 14, range: 10, phase: 'out', dmg: 32, col: S.col, rgb: S.rgb, tex: wtex('net'), size: 0.9, nr: 0.3 }); break;
-      case 'censer': if (window.M27 && M27.k && M27.k.holy) { spawn({ kind: 'serpent', holy: 1, key: k, x: h.x, y: h.y, z: floorAt(P.x, P.y) + 0.25, dx: f.x, dy: f.y, sp: 9, range: 8, dmg: 22, src: 'whip', col: '#c8ffb0', rgb: [170, 255, 150], w: 0.7, maxHits: 99, ph: rand(0, 6) }); if (M27.n) M27.n.holyc2 = (M27.n.holyc2 || 0) + 1; break; }
+      case 'censer': if (window.M27 && M27.k && M27.k.holy && !(window.M28 && M28.k && M28.k.comet)) { spawn({ kind: 'serpent', holy: 1, key: k, x: h.x, y: h.y, z: floorAt(P.x, P.y) + 0.25, dx: f.x, dy: f.y, sp: 9, range: 8, dmg: 22, src: 'whip', col: '#c8ffb0', rgb: [170, 255, 150], w: 0.7, maxHits: 99, ph: rand(0, 6) }); if (M27.n) M27.n.holyc2 = (M27.n.holyc2 || 0) + 1; break; }
       spawn({ kind: 'comet', key: k, x: h.x, y: h.y, z0: P.z + 1.1, z: P.z + 1.1, dx: f.x, dy: f.y, sp: 10, range: 9, dmg: 28, col: S.col, rgb: S.rgb }); break;
     }
   }
