@@ -5,6 +5,7 @@
 //   ?m39bal=0    m38 foe/room numbers exactly as m38 shipped them
 //   ?m39floor=0  no Convent of Thorns (no entrance, no art registered); existing floor plans are never changed either way
 //   ?m39hedge=0  the Thorn Abbess fights with the shared floor-boss moves only (no Hedge / Briar Crown)
+//   ?m39tell=0   the Abbess's marks use the plain M14 glow only (no extra rose disc / rim / thorn spike)
 //   ?m39plat=0   platform tops sample as before (no grazing-angle shimmer filter)
 //   ?m39pal=0    no brightening grade
 //   ?m39pace=0   no mid-stage events on stages 8-10
@@ -153,6 +154,30 @@
     e.m39h = e.phase2 ? 9.5 : 12.5; e.m20cd = Math.max(e.m20cd || 0, 1.6);   // she does not stack a shared move on top of it
   }
   M._t = { hedge, crown, regFloor };
+  // the Abbess's marks read as clearly as the gold ones the older bosses use: a pale-rose disc that fills in toward the strike,
+  // a bright rim in the last 0.35 s, and a thorn spike. Purely visual (hit radius, damage, timing untouched); ?m39tell=0 turns it off
+  M.k.tell = M.k.hedge && k('tell', true);
+  poll(() => {
+    if (typeof collectSprites !== 'function' || !window.M14) return false;
+    const _cs = collectSprites;
+    collectSprites = function (cam) {
+      const S = _cs.apply(this, arguments);
+      try {
+        if (!M.k.tell || !S || !S.push || (G.state !== 'play' && G.state !== 'pause') || !M14.marks) return S;
+        const gl = (x, y, z, w, h, al, c) => S.push({ tex: 'glow_w', x, y, z, w, h, add: true, alpha: al, lit: false, tint: [c[0], c[1], c[2], 1] });
+        for (const m of M14.marks) {
+          if (!m.m39 || m.t >= m.delay) continue;
+          const k = Math.max(0, Math.min(1, m.t / m.delay)), fz = floorAt(m.x, m.y) - 0.06, late = m.delay - m.t < 0.35;
+          gl(m.x, m.y, fz, m.r * 1.7, 0.45, 0.4 + 0.35 * k, [255, 170, 205]);
+          if (late) gl(m.x, m.y, fz + 0.02, m.r * 1.9, 0.5, 0.85, [255, 235, 245]);
+          if (k > 0.55) gl(m.x, m.y, fz + 0.6, 0.3, 1.4 * (k - 0.55) / 0.45, 0.45, [255, 150, 190]);
+        }
+      } catch (e) { fail('tell', e); }
+      return S;
+    };
+    for (const p in _cs) if (!(p in collectSprites)) try { collectSprites[p] = _cs[p]; } catch (e) { }   // keep earlier hooks' markers (m21i's _m21i)
+    return true;
+  });
 
   // ---------- 1b) fix: m34's per-cell floor art belongs to the main stage map only ----------
   // M34V.f is sized for the stage it was built on; side floors (FL.enter) swap the map in place but never cleared it,
