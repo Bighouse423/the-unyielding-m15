@@ -210,6 +210,7 @@ function renderWorld(cam) {
   if (Math.abs(cam.x - Math.round(cam.x)) < 1e-4) cam.x += 2e-4; if (Math.abs(cam.y - Math.round(cam.y)) < 1e-4) cam.y += 2e-4;
   const dx = Math.cos(cam.ang), dy = Math.sin(cam.ang);
   const hor = EH / 2 + cam.pitch, eye = cam.eye;
+  const M39PLAT = !!(window.M39 && M39.k && M39.k.plat && M39.platOK);
   const LW = MW * LR, LHh = MH * LR;
   const skyT = Engine.tex.sky;
   // m20: per-texture sky height (128 = the old mapping exactly; 256 = taller skies so looking up doesn't stretch row 0)
@@ -237,6 +238,7 @@ function renderWorld(cam) {
         if (r1 > r0) {
           const ft = (M34V.f && M34V.f[ci]) || FLOORTEX[FT[ci]]; const td = ft.d; const dec = FDEC.get(ci);   // m34: per-cell floor art override (inert unless m34 fills it). Kill: ?m34tex=0
           const isBlood = FT[ci] === 6;
+          const PLATG = M39PLAT && f - P.z > 0.1 && eye - f < 0.5;   // m39: a raised top seen at a grazing angle -> footprint mip (Kill: ?m39plat=0)
           for (let r = r0; r < r1; r++) {
             let dist = (eye - f) * EP / (r + 0.5 - hor);
             if (dist < d0) dist = d0; if (dist > d1) dist = d1;
@@ -245,7 +247,7 @@ function renderWorld(cam) {
             let tu = (fx * 64) | 0, tv = (fy * 64) | 0;
             if (isBlood) { tu = (tu + ((SH.t * 6) | 0)) & 63; tv = (tv + ((Math.sin(SH.t + fx * 6) * 3) | 0)) & 63; }
             let p = td[tv * 64 + tu];
-            if (!isBlood && window.M21B && M21B.floormip && dist > 1.15 && typeof M21B.floorPix === 'function') { const mq = M21B.floorPix(ft, fx, fy, dist); if (mq != null) p = mq; }
+            if (!isBlood && window.M21B && M21B.floormip && (dist > 1.15 || PLATG) && typeof M21B.floorPix === 'function') { const mq = PLATG ? M21B.floorPix(ft, fx, fy, dist, eye - f) : M21B.floorPix(ft, fx, fy, dist); if (mq != null) p = mq; }
             if (dec) { const a = dec[((fy * DEC) | 0) * DEC + ((fx * DEC) | 0)]; if (a > 18) { const bc = BLOODC[a]; p = a > 90 ? (0xff000000 | bc) : (p & 0xff000000) | (((((p & 0xff) + (bc & 0xff)) >> 1)) | ((((p >> 8) & 0xff) >> 2) << 8) | (((((p >> 16) & 0xff) + ((bc >> 16) & 0xff)) >> 2) << 16)); } }
             let hk = dist * HZR; if (hk > HZM) hk = HZM; const ik = 1 - hk;
             if (isBlood) shadeK(r * EW + col, p, dist, 1.3 * ik, 1.1 * ik, 1.1 * ik, HZ[0] * hk, HZ[1] * hk, HZ[2] * hk, ik);
