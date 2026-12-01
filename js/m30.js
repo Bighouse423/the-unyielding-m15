@@ -183,7 +183,7 @@
     try {
       if (typeof G === 'undefined' || G.state !== 'play' || G.paused || !window.M20 || !M20.FL || !M20.FL.cur) return;
       const b = M20.FL.boss; if (!b || !b.alive || A.stung.has(b)) return;
-      if (b.awake && Math.hypot(b.x - P.x, b.y - P.y) < 16) { A.stung.add(b); sting(); }
+      if (b.awake && Math.hypot(b.x - P.x, b.y - P.y) < 16) { A.stung.add(b); M.sting(); }
     } catch (e) { fail('sting', e); }
   }, 150);
   // ---------- 3) chapel arrival text (no stacking) ----------
