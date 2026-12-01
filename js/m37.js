@@ -9,14 +9,15 @@
 //   ?m37read=0 / ?m37gore=0  stage + gore readability (section 6)
 //   ?m37chunks=0 / ?m37flare=0 / ?m37nav=0  smaller+fewer chunks, less wall flare, easier navigation (sections 7-9)
 //   ?m37tight=0  hit-confirm crosshair marker (section 10)
-//   ?m37trim=0     stages 8-10 keep their first layout (m37: like m32's stage 6-7 trim, the shortest of 14 seeded layouts from the
+//   ?m37trim=1     (m38: OFF by default - t372u 'keep the stage lengths the same as they were'; opt in with ?m37trim=1)
+//                  stages 8-10 keep their first layout (m37: like m32's stage 6-7 trim, the shortest of 14 seeded layouts from the
 //                  same generator; foe count padded back to the untrimmed number; bosses, vials, foe types and stats unchanged)
 // Does not touch bosses, vials, difficulty numbers, hand poses, weapon pixels or his music.
 (function () {
   const Q = location.search;
   const off = /[?&]m37=0(&|$)/.test(Q);
   const k = (n, def) => { const m = new RegExp('[?&]m37' + n + '=([01])(&|$)').exec(Q); return off ? false : (m ? m[1] === '1' : def); };
-  const M = window.M37 = { on: !off, k: { aim: k('aim', true), bossres: k('bossres', true), practice: k('practice', true), trim: k('trim', true) }, n: {}, err: [] };
+  const M = window.M37 = { on: !off, k: { aim: k('aim', true), bossres: k('bossres', true), practice: k('practice', true), trim: k('trim', false) }, n: {}, err: [] };
   const fail = (w, e) => { if (M.err.length < 12) M.err.push(w + ': ' + (e && e.message || e)); };
   const inc = w => { M.n[w] = (M.n[w] || 0) + 1; };
   const poll = (f, ms = 200, max = 150) => { let n = 0; const go = () => { let ok = false; try { ok = f(); } catch (e) { fail('poll', e); ok = true; } if (!ok && n++ < max) setTimeout(go, ms); }; go(); };

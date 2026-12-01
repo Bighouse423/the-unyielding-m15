@@ -8,7 +8,7 @@
   const Q = location.search;
   const tryOn = !/[?&](m21w|m21|try)=0/.test(Q) && (/[?&]tryall=1/.test(Q) || /[?&]try_(hitstop|style|buffer|assist|daily|mutators|ascension)=1/.test(Q));
   const all = (/[?&]m35uall=0(&|$)/.test(location.search) ? /[?&]unlockall=1/.test(Q) : /[?&#]unlockall(=(1|true|yes|on|all))?(?=[&#]|$)/i.test(location.search + location.hash)) && !/[?&]unlockall=0/.test(Q);   // m35: tolerant flag (t344u); ?m35uall=0 = old strict check
-  const NS = tryOn ? (all ? 'tub_m37_try_all:' : 'tub_m37_try:') : (all ? 'tub_m37_all:' : 'tub_m37:');
+  const NS = tryOn ? (all ? 'tub_m38_try_all:' : 'tub_m38_try:') : (all ? 'tub_m38_all:' : 'tub_m38:');
   let ls = null; try { ls = window.localStorage; } catch (e) { return; }
   if (!ls) return;
   // m21y: carry controller + key/option settings (tu_pad, tu_settings) into this build's fresh save namespace.
