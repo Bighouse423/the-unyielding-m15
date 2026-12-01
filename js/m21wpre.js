@@ -7,7 +7,7 @@
   if (/[?&]freshsave=0/.test(Q) || /[?&](m21w|m21|try)=0/.test(Q)) return;
   const tryOn = /[?&]tryall=1/.test(Q) || /[?&]try_(hitstop|style|buffer|assist|daily|mutators|ascension)=1/.test(Q);
   if (!tryOn) { window.M21WNS = { on: false, ns: null }; return; }
-  const all = /[?&]unlockall=1/.test(Q) && !/[?&]unlockall=0/.test(Q);
+  const all = (/[?&]m35uall=0(&|$)/.test(location.search) ? /[?&]unlockall=1/.test(Q) : /[?&#]unlockall(=(1|true|yes|on|all))?(?=[&#]|$)/i.test(location.search + location.hash)) && !/[?&]unlockall=0/.test(Q);   // m35: tolerant flag (t344u); ?m35uall=0 = old strict check
   const NS = all ? 'tub_m21y_try_all:' : 'tub_m21y_try:';
   if (window.M20IPUB && M20IPUB.ns) { window.M21WNS = { on: true, ns: M20IPUB.ns, pub: true }; return; }
   let ls = null; try { ls = window.localStorage; } catch (e) { return; }

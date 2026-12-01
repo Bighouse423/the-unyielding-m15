@@ -229,6 +229,7 @@
       }
       case 'fire': spawn({ kind: 'serpent', key: k, x: h.x, y: h.y, z: floorAt(P.x, P.y) + 0.25, dx: f.x, dy: f.y, sp: 9, range: 8, dmg: 22, src: 'whip', col: S.col, rgb: S.rgb, w: 0.7, maxHits: 99, ph: rand(0, 6) }); break;
       case 'blood': {
+        if (window.M35 && M35.on && M35.k && M35.k.blood && typeof M35.blood === 'function') { try { M35.blood({ S, k, f, h, hurt, heal, spawn, fx, burst, lite, shake, alive, losTo, snd, cnt, P_, low }); break; } catch (e35) { err('m35blood', e35); } }   // m35: CRIMSON HARVEST (?m35blood=0 -> tether)
         const L = []; for (const e of G.enemies) { if (!alive(e)) continue; const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy); if (d > 7) continue; const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - P.ang), Math.cos(Math.atan2(dy, dx) - P.ang))); if (da > 0.62 || !losTo(P.x, P.y, e.x, e.y)) continue; L.push([d, e]); }
         L.sort((a, b) => a[0] - b[0]); const tg = L.slice(0, 3).map(q => q[1]);
         let i = 0; for (const e of tg) { hurt(e, 24, { heavy: i === 0 ? 1 : 0 }, { src: 'whip', col: S.col, kb: 0.5 }); if (typeof addBleed === 'function') try { addBleed(e, 3); } catch (er) { } i++; }
