@@ -6,6 +6,12 @@
 //   ?m36hits=0   -> no per-material hit layers / extra per-family death cries
 //   ?m36steps=0  -> old single footstep (not floor-matched)
 //   ?m36mix=0    -> no output limiter (the m36 mix guard that stops clipping when stings + combat stack)
+//   ?m36loud=0   -> m36 samples at their first-pass levels (m36: each sample gain-matched to its family by EBU loudness, reports/m36/loud)
+//   ?m36verb=0   -> no per-stage room reverb on sound effects (the old single cathedral send stays either way)
+//   ?m36duck=0   -> music does not dip under finishers / nova / wrath / player death / big hits taken
+//   ?m36thump=0  -> no sub 'thump' layer under heavy hits, parries, finishers and hits on bosses
+//   ?m36layers=0 -> no dynamic intensity layer (unpitched low rumble + air that swells with combat / boss / low health, under the music)
+//   Music FILES are never edited or replaced; every m36 music change is a gain node around them.
 // PICK SCREEN (t355u, approved)
 //   ?m36keep=0   -> no KEEP MY SETUP option. It only appears when every card on a pick screen would replace a weapon you hold
 //                   (m29's SWAP/KEEP then only went back to the cards = forced swap). Skipping takes nothing, costs nothing, the run goes on.
@@ -16,6 +22,8 @@
 // PACING / BUG
 //   ?m36colo=0   -> old behaviour: a parry-stagger during the Ossuary Colossus' half-health COLLAPSE skipped its reform and left it
 //                   intangible for good (unkillable = the 'stage 3 colossus stall'). m36 lets the collapse finish; nothing else changes.
+// WALLS (t361u)
+//   ?m36walls=0  -> wall windows / banners / statues placed as before (m36: none on corners, run ends, pillars or by doors; spaced out)
 // ICON
 //   ?m36scourgeicon=0 -> Seraph's Scourge keeps the gold-tinted censer icon (t354u: it looked the same as the Censer Flail)
 // Does not touch bosses, vials, difficulty, hand poses or weapon pixels. Saves untouched.
@@ -24,7 +32,7 @@
   const off = /[?&]m36=0(&|$)/.test(Q);
   const k = (n, def) => { const m = new RegExp('[?&]m36' + n + '=([01])(&|$)').exec(Q); return off ? false : (m ? m[1] === '1' : def); };
   const au = k('audio', true);
-  const M = window.M36 = { on: !off, k: { audio: au, stings: au && k('stings', true), hits: au && k('hits', true), steps: au && k('steps', true), mix: au && k('mix', true), scourgeicon: k('scourgeicon', true), keep: k('keep', true), pad: k('pad', true), unlocktxt: k('unlocktxt', true), colo: k('colo', true) },
+  const M = window.M36 = { on: !off, k: { audio: au, stings: au && k('stings', true), hits: au && k('hits', true), steps: au && k('steps', true), mix: au && k('mix', true), loud: au && k('loud', true), verb: au && k('verb', true), duck: au && k('duck', true), thump: au && k('thump', true), layers: au && k('layers', true), scourgeicon: k('scourgeicon', true), keep: k('keep', true), pad: k('pad', true), unlocktxt: k('unlocktxt', true), colo: k('colo', true), walls: k('walls', true) },
     n: { wake: 0, phase: 0, death: 0, mini: 0, hit: 0, death2: 0, step: 0, stepSurf: {} }, loaded: 0, err: [] };
   const fail = (w, e) => { if (M.err.length < 12) M.err.push(w + ': ' + (e && e.message || e)); };
   if (off) return;
@@ -33,6 +41,7 @@
   // ================= AUDIO =================
   if (au && typeof SFX !== 'undefined') (function () {
     const P_ = 'm36_';
+    const LOUD = {"death2_armored":0.692,"death2_beast":0.708,"death2_spirit":0.692,"death2_undead":0.733,"death2_winged":0.724,"hit_bone_1":0.624,"hit_bone_2":0.624,"hit_bone_3":0.562,"hit_ecto_1":0.759,"hit_ecto_2":0.376,"hit_flesh_1":0.394,"hit_flesh_2":0.292,"hit_ichor_1":0.7,"hit_ichor_2":0.716,"hit_ichor_3":1.2,"hit_ichor_4":1.2,"hit_metal_1":0.519,"hit_metal_2":0.437,"hit_stone_1":0.822,"hit_stone_2":1.084,"hit_stone_3":0.776,"hit_stone_4":0.851,"step_bone_1":0.638,"step_bone_2":1.2,"step_bone_3":0.447,"step_bone_4":0.596,"step_carpet_1":0.813,"step_carpet_2":0.582,"step_carpet_3":0.661,"step_carpet_4":0.49,"step_dirt_1":0.785,"step_dirt_2":0.556,"step_dirt_3":0.767,"step_dirt_4":0.804,"step_metal_1":0.955,"step_metal_2":0.733,"step_metal_3":0.447,"step_metal_4":0.871,"step_stone_1":1.189,"step_stone_2":1.072,"step_stone_3":0.861,"step_stone_4":0.966,"step_wet_1":0.923,"step_wet_2":0.543,"step_wet_3":0.716,"step_wet_4":0.804,"step_wood_1":0.923,"step_wood_2":0.966,"step_wood_3":0.7,"step_wood_4":0.881,"sting_death_a":0.724,"sting_death_b":0.776,"sting_death_lich":0.966,"sting_mini_1":0.724,"sting_mini_2":0.708,"sting_mini_3":0.912,"sting_phase_a":0.804,"sting_phase_b":0.776,"sting_phase_c":0.822,"sting_phase_d":0.841,"sting_phase_e":0.841,"sting_wake_alphawolf":0.871,"sting_wake_colossus":0.813,"sting_wake_hellhound":0.785,"sting_wake_lich":0.851,"sting_wake_matriarch":0.955,"sting_wake_minotaur":0.832,"sting_wake_spider":0.871,"sting_wake_uknight":0.977,"sting_wake_vknight":0.923,"sting_wake_witch":0.684};   // reports/m36/loud/loud.py (EBU momentary max, family targets: step -31, hit layer -26, death -18.5, sting -18 LUFS)
     const has = n => !!(SFX.ctx && SFX.buf[P_ + n]);
     const play = (n, vol = 1) => { try { if (!SFX.ctx || SFX.muted || !has(n)) return false; SFX.pv = 1; SFX.playBuf(P_ + n, vol); return true; } catch (e) { fail('play ' + n, e); return false; } };
     const pick = (base, last) => { const L = []; for (let i = 1; i <= 6; i++) if (has(base + '_' + i)) L.push(base + '_' + i); if (!L.length) return null; let c = L[(Math.random() * L.length) | 0]; if (L.length > 1 && c === last) c = L[(L.indexOf(c) + 1) % L.length]; return c; };
@@ -49,7 +58,7 @@
       for (const [name, uri] of Object.entries(D)) {
         try {
           const b64 = uri.slice(uri.indexOf(',') + 1), bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-          const m = meta(name); SFX.sfxMeta[P_ + name] = { fixed: !!m.fixed, duck: m.duck || 0, max: m.max || 0, loop: false }; SFX.fileVol[P_ + name] = m.vol;
+          const m = meta(name); SFX.sfxMeta[P_ + name] = { fixed: !!m.fixed, duck: m.duck || 0, max: m.max || 0, loop: false }; SFX.fileVol[P_ + name] = (M.k.loud && LOUD[name]) || m.vol;
           SFX.ctx.decodeAudioData(u.buffer, b => { SFX.buf[P_ + name] = b; M.loaded++; }, e => fail('decode ' + name, e));
         } catch (e) { fail('dec ' + name, e); }
       }
@@ -186,6 +195,117 @@
       if ((name === 'hit' || name === 'heavy') && M.k.hits && HCTX && this.ctx && !this.muted) { try { hitLayer(name); } catch (e) { fail('hit', e); } }
       return r;
     };
+  })();
+  // ================= MIX POLISH around the untouched music (t359u 'lets make it exceptional') =================
+  if (au && typeof SFX !== 'undefined') (function () {
+    M.n.verb = 0; M.n.duck = 0; M.n.thump = 0; M.lay = { i: 0, g: 0 }; M.verb = { cur: '', send: 0 };
+    const playing = () => typeof G !== 'undefined' && (G.state === 'play' || G.state === 'pick');
+    // ---- per-stage room reverb on SFX (subtle; crossfades between rooms; carpet/wood damp it, wet stone opens it) ----
+    const ROOM = { castle: [1.6, 0.10, 5000], crypt: [1.1, 0.14, 3400], ossuary: [1.4, 0.12, 4000], hub: [2.6, 0.13, 6000], courtyard: [0.7, 0.05, 7500],
+      belfry: [2.0, 0.12, 6000], arena: [1.2, 0.08, 6000], necropolis: [1.8, 0.10, 4500], kennels: [0.9, 0.10, 3400], cathedral: [3.0, 0.15, 6500],
+      throne: [2.4, 0.13, 5500], abyss: [3.0, 0.16, 3000], victory: [2.0, 0.10, 6000] };
+    const SURF = { carpet: 0.55, wood: 0.8, dirt: 0.85, wet: 1.25, metal: 1.1, bone: 1.0, stone: 1.0 };
+    let VB = null; const irs = {};
+    function ir(len) {
+      const c = SFX.ctx, sr = c.sampleRate, L = Math.floor(sr * len), b = c.createBuffer(2, L, sr); let seed = 0x9e3779b9 ^ Math.round(len * 1000);
+      const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return ((seed >>> 0) / 4294967296) * 2 - 1; };   // own RNG: never touches the run stream
+      for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); const pre = Math.floor(sr * 0.012); for (let i = 0; i < L; i++) { const k = i / L; d[i] = i < pre ? 0 : rnd() * Math.pow(1 - k, 2.6) * Math.exp(-k * 1.5); } }
+      return b;
+    }
+    function verbInit() {
+      if (VB || !M.k.verb || !SFX.ctx || !SFX.master || !SFX.out) return; const c = SFX.ctx;
+      try { const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 220; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
+        SFX.master.connect(hp); lp.connect(SFX.out); VB = { hp, lp, cur: null }; } catch (e) { fail('verb', e); }
+    }
+    function verbTick() {
+      if (!VB) return; const c = SFX.ctx, t = c.currentTime;
+      const sk = playing() ? (SFX.stageKey || 'castle') : 'none';
+      const R = ROOM[sk]; let surf = 'stone'; try { if (R && typeof P !== 'undefined' && M.surfAt) surf = M.surfAt(P.x, P.y); } catch (e) { }
+      const want = R ? R[1] * (SURF[surf] || 1) : 0;
+      if (!VB.cur || VB.cur.sk !== sk) {   // room changed: equal-time crossfade to a new convolver
+        if (VB.cur) { const o = VB.cur; o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, 0.5); setTimeout(() => { try { VB.hp.disconnect(o.cv); o.cv.disconnect(); o.g.disconnect(); } catch (e) { } }, 4000); }
+        VB.cur = null;
+        if (R) { const cv = c.createConvolver(); cv.buffer = irs[R[0]] || (irs[R[0]] = ir(R[0])); const g = c.createGain(); g.gain.value = 0; VB.hp.connect(cv); cv.connect(g); g.connect(VB.lp); VB.cur = { sk, cv, g }; M.n.verb++; }
+        VB.lp.frequency.setTargetAtTime(R ? R[2] : 5000, t, 0.5);
+      }
+      if (VB.cur) VB.cur.g.gain.setTargetAtTime(want, t, 0.6);
+      M.verb.cur = sk; M.verb.send = want; M.verb.surf = surf;
+    }
+    // ---- music dips under big moments that had none (stings / intros / boss deaths keep their own deeper duck) ----
+    const BIG = { finisher: [0.55, 0.9], m11_nova: [0.6, 0.8], m11_wrath: [0.6, 0.8], player_death: [0.35, 2.2], m11_xb3: [0.7, 0.5], hurt: [0.8, 0.35] };
+    const _pb = SFX.playBuf;
+    SFX.playBuf = function (name, vol) {
+      const r = _pb.apply(this, arguments);
+      try {
+        const m = this.sfxMeta[name] || {}, t = this.ctx.currentTime, mg = this.musBus && this.musBus.gain, own = M._own;
+        const owner = r && m.duck && m.duck <= 0.5;   // a real stinger duck (intros, boss death, stings: 0.3-0.35); m21k's light 0.76 combat dip is not one
+        if (M.k.duck && mg) {
+          if (owner) M._own = { lvl: m.duck, rel: t + Math.min((r.buffer && r.buffer.duration) || 1, 3) * 0.8 };
+          else if (own && t < own.rel) {   // m21k combat dips used to lift a running sting duck back to 0.76 -> 1; hold the sting duck instead
+            mg.cancelScheduledValues(t); mg.setValueAtTime(mg.value, t); mg.setTargetAtTime(own.lvl, t, 0.03); mg.setTargetAtTime(1, own.rel, 0.5); M.n.hold = (M.n.hold || 0) + 1;
+          } else if (r && BIG[name] && !m.duck) {
+            const d = BIG[name];
+            mg.cancelScheduledValues(t); mg.setValueAtTime(mg.value, t); mg.setTargetAtTime(d[0], t, 0.03); mg.setTargetAtTime(1, t + d[1], 0.35); M.n.duck++;
+          }
+        }
+      } catch (e) { fail('duck', e); }
+      return r;
+    };
+    for (const x of Object.keys(_pb)) SFX.playBuf[x] = _pb[x];
+    // ---- sub thump layer (synth, own voice limit) ----
+    let thT = -1;
+    function thump(v) {
+      const c = SFX.ctx; if (!c || SFX.muted) return; const t = c.currentTime; if (t - thT < 0.06) return; thT = t;
+      try {
+        const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(78, t); o.frequency.exponentialRampToValueAtTime(36, t + 0.16);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42 * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+        o.connect(g); g.connect(SFX.master); o.start(t); o.stop(t + 0.24);
+        const s = c.createBufferSource(); s.buffer = SFX.noise; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const g2 = c.createGain();
+        g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(0.16 * v, t + 0.002); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+        s.connect(f); f.connect(g2); g2.connect(SFX.master); s.start(t, Math.random()); s.stop(t + 0.05); M.n.thump++;
+      } catch (e) { fail('thump', e); }
+    }
+    const TH = { heavy: 1, parry: 0.9, finisher: 1, m11_xb3: 0.8, gib: 0.6 };
+    const _pl = SFX.play;
+    SFX.play = function (name, vol) {
+      const r = _pl.apply(this, arguments);
+      try {
+        if (M.k.thump && this.ctx && !this.muted && typeof name === 'string') {
+          if (TH[name]) thump(TH[name]);
+          else if (name === 'hit' && typeof G !== 'undefined' && G.boss && G.boss.alive && typeof P !== 'undefined' && Math.hypot(G.boss.x - P.x, G.boss.y - P.y) < 3.5) thump(0.55);
+        }
+      } catch (e) { fail('thump', e); }
+      return r;
+    };
+    // ---- dynamic intensity layer: unpitched (never clashes with the key of a song), sits under the music on the music bus ----
+    let LY = null;
+    function layInit() {
+      if (LY || !M.k.layers || !SFX.ctx || !SFX.musBus || !SFX.noise) return; const c = SFX.ctx;
+      try {
+        const g = c.createGain(); g.gain.value = 0; g.connect(SFX.musBus);
+        const s1 = c.createBufferSource(); s1.buffer = SFX.noise; s1.loop = true; s1.playbackRate.value = 0.5; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 95; lp.Q.value = 0.9;
+        const r1 = c.createGain(); r1.gain.value = 1.0; s1.connect(lp); lp.connect(r1); r1.connect(g);
+        const s2 = c.createBufferSource(); s2.buffer = SFX.noise; s2.loop = true; s2.playbackRate.value = 0.8; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 1.4;
+        const r2 = c.createGain(); r2.gain.value = 0.06; s2.connect(bp); bp.connect(r2); r2.connect(g);
+        const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 900; lfo.connect(lg); lg.connect(bp.frequency); lfo.start(); s1.start(); s2.start();
+        LY = { g, lp, cur: 0 };
+      } catch (e) { fail('layers', e); }
+    }
+    function layTick() {
+      if (!LY) return; const c = SFX.ctx, t = c.currentTime;
+      let I = 0;
+      if (playing() && !SFX.muted && SFX.musicOn) {
+        const st = (window.M16 && M16.on && M16.state) || (window.M13E && M13E.state) || '';
+        I = st === 'combat' ? 0.45 : (st === 'fight' || st === 'sting') ? 0.7 : 0;
+        if (!st && G.enemies) { let n = 0; for (const e of G.enemies) if (e.alive && e.awake && Math.hypot(e.x - P.x, e.y - P.y) < 10) n++; I = Math.min(0.6, n * 0.15); }
+        const b = G.boss; if (b && b.alive && b.awake) { I = Math.max(I, 0.7); if (b.maxhp && b.hp < b.maxhp * 0.3) I = 1; }
+        if (typeof P !== 'undefined' && P.maxhp && P.hp > 0 && P.hp < P.maxhp * 0.3) I = Math.min(1, I + 0.2);
+      }
+      const lvl = 0.055 * I;   // ~ -25 dB at full: felt more than heard
+      LY.g.gain.setTargetAtTime(lvl, t, lvl > LY.cur ? 1.6 : 3.2); LY.cur = lvl; LY.lp.frequency.setTargetAtTime(80 + 60 * I, t, 2);
+      M.lay.i = I; M.lay.g = lvl;
+    }
+    setInterval(() => { try { if (SFX.ctx) { verbInit(); layInit(); verbTick(); layTick(); } } catch (e) { fail('polish', e); } }, 250);
   })();
   // ================= SERAPH'S SCOURGE ICON (t354u) =================
   // Own 69x74 pixel icon (same size as the Censer Flail's): winged gold grip, halo, three chain lashes with star weights.
@@ -340,6 +460,68 @@
       M.utxtHooked = 1; return true;
     }
     const id = setInterval(() => { try { if (hook()) clearInterval(id); } catch (e) { fail('utxt-hook', e); clearInterval(id); } }, 200);
+  })();
+  // ================= WALL DECOR PLACEMENT PASS (t361u 'calm down the wall templates ... no windows on the corner of walls') =================
+  // Display only: windows / stained glass / banners / statues / racks stay on the middle of straight wall runs, never on corners, run ends,
+  // pillars or next to doors, gates, secret cracks, signs or hooks, and at least 2 plain cells apart along a run. Nothing is added; a
+  // stripped cell shows its own plain wall texture. SOLID / WT / heights / lights / spawns are never written. Kill ?m36walls=0.
+  if (M.k.walls) (function () {
+    M.walls = { n: 0, kept: 0, cut: 0, why: {} };
+    if (typeof M34V === 'undefined') return;
+    const DECOR = /^(t_window2?|t_banner|l_banner|t_statue|r_glass|b_slit|t_skulls|t_skullcol|a_rack|v_crystal|t_tomb)$/;
+    const DOORISH = /gate|door|cracked|grate|kennel|secret/;
+    let raw = null, cache = null, sig = [];
+    let rev = null, revN = 0;
+    const nameOf = t => { if (!t) return ''; const tx = (typeof Engine !== 'undefined' && Engine.tex) || {}; const ks = Object.keys(tx);
+      if (!rev || revN !== ks.length) { rev = new Map(); for (const kk of ks) rev.set(tx[kk], kk); revN = ks.length; }
+      let s0 = t, n0 = 0, nm = rev.get(t); while (!nm && s0 && n0 < 6) { const nx = s0.m21src || s0.src || s0.base; if (!nx || nx === s0) break; s0 = nx; nm = rev.get(s0); n0++; } return nm || ''; };
+    const plainOf = new Map(); const plain = base => { let p = plainOf.get(base); if (!p) { p = { base, tall: null, m36plain: 1 }; plainOf.set(base, p); } return p; };
+    const active = () => typeof G !== 'undefined' && typeof RUN !== 'undefined' && RUN.on && !(typeof SFX !== 'undefined' && SFX.stageKey === 'hub');
+    function build() {
+      const N = MW * MH, out = new Array(N).fill(null), L = (typeof LEVEL !== 'undefined' && LEVEL) || {};
+      const solid = i => i >= 0 && i < N && SOLID[i] !== 0, open = i => i >= 0 && i < N && SOLID[i] === 0;
+      const tallName = new Map(); const tn = df => { if (!df || !df.tall || !df.tall.t) return ''; let s = tallName.get(df.tall.t); if (s == null) { s = nameOf(df.tall.t); tallName.set(df.tall.t, s); } return s; };
+      const baseName = new Map(); const bn = df => { if (!df || !df.base) return ''; let s = baseName.get(df.base); if (s == null) { s = nameOf(df.base); baseName.set(df.base, s); } return s; };
+      const v34 = (df, d) => { try { if (!d || !window.M34 || !M34.wallVariants || !df || !df.base) return ''; const V = M34.wallVariants(df.base, ''); if (V.glass && d.base === V.glass.base) return 'glass'; if (V.banner && d.base === V.banner.base) return 'banner'; } catch (e) { } return ''; };
+      // feature cells to keep clear of
+      const feat = []; for (let i = 0; i < N; i++) { if (!solid(i)) continue; const df = WALLDEFS[WT[i]]; if (df && DOORISH.test(bn(df) + ' ' + tn(df))) feat.push([i % MW + 0.5, ((i / MW) | 0) + 0.5]); }
+      const pts = a => { const o = []; if (!a) return o; const it = Array.isArray(a) ? a : Object.values(a); for (const q of it) { if (!q) continue; if (Array.isArray(q) && q.length >= 2) o.push([+q[0], +q[1]]); else if (q.x != null) o.push([+q.x, +q.y]); } return o; };
+      for (const k2 of ['doors', 'signs', 'secrets', 'cracks', 'checkpoints', 'hooks']) try { for (const p of pts(L[k2])) feat.push(p); } catch (e) { }
+      const nearFeat = (x, y) => { for (const p of feat) if (Math.abs(p[0] - x) < 2.6 && Math.abs(p[1] - y) < 2.6) return true; return false; };
+      const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+      const kept = new Map();   // i -> face dir
+      let cut = 0, keep = 0; const why = {};
+      const strip = (i, eff, w) => { out[i] = eff.tall ? plain(eff.base) : (WALLDEFS[WT[i]] && WALLDEFS[WT[i]].tall && DECOR.test(tn(WALLDEFS[WT[i]])) ? plain(WALLDEFS[WT[i]].base) : (WALLDEFS[WT[i]] || null)); cut++; why[w] = (why[w] || 0) + 1; };
+      for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
+        const i = y * MW + x; if (!solid(i)) continue;
+        const r = raw && raw[i], base = WALLDEFS[WT[i]], eff = r || base; if (!eff) continue;
+        const tName = eff.tall ? tn(eff) : '', isTall = eff.tall && DECOR.test(tName) && !(eff.tall.span > 0);
+        const kind = isTall ? tName : v34(base, r);
+        if (!kind) { out[i] = r || null; continue; }
+        // exposed faces
+        const fx = []; for (let d = 0; d < 4; d++) if (open(i + DIRS[d][0] + DIRS[d][1] * MW)) fx.push(d);
+        if (fx.length !== 1) { strip(i, eff, fx.length ? 'corner' : 'hidden'); continue; }
+        const d = fx[0], ax = DIRS[(d + 1) % 4], fr = DIRS[d];
+        const runOK = s => { const j = i + ax[0] * s + ax[1] * s * MW; return solid(j) && open(j + fr[0] + fr[1] * MW); };
+        if (!runOK(1) || !runOK(-1)) { strip(i, eff, 'runend'); continue; }
+        if (nearFeat(x + 0.5 + fr[0] * 0.5, y + 0.5 + fr[1] * 0.5)) { strip(i, eff, 'feature'); continue; }
+        let crowd = false; for (let s = -2; s <= 2 && !crowd; s++) { if (!s) continue; const j = i + ax[0] * s + ax[1] * s * MW; if (kept.get(j) === d) crowd = true; }
+        if (crowd) { strip(i, eff, 'spacing'); continue; }
+        kept.set(i, d); keep++; out[i] = r || null;
+      }
+      M.walls.n++; M.walls.kept = keep; M.walls.cut = cut; M.walls.why = why;
+      return out;
+    }
+    try {
+      Object.defineProperty(M34V, 'w', { configurable: true, enumerable: true,
+        set(v) { raw = v; },
+        get() {
+          if (M.walls.bypass || !active() || typeof SOLID === 'undefined' || !SOLID || typeof WALLDEFS === 'undefined') return raw;   // bypass: A/B shots only
+          if (sig[0] !== SOLID || sig[1] !== raw || sig[2] !== WALLDEFS || sig[3] !== WT) { sig = [SOLID, raw, WALLDEFS, WT]; try { cache = build(); } catch (e) { fail('walls', e); cache = null; } }
+          return cache || raw;
+        } });
+      M.wallsHooked = 1;
+    } catch (e) { fail('walls-hook', e); }
   })();
   // ================= COLOSSUS COLLAPSE LATCH FIX =================
   // golem.js: phase 2 sets intangible=true + state 'collapse'; only the collapse case clears it (reform at 1.4 s). The stagger branch
