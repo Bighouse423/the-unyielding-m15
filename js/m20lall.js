@@ -6,7 +6,7 @@
 // Kill switch: omit the flag, or ?unlockall=0.
 (function () {
   const Q = location.search;
-  const on = /[?&]unlockall=1/.test(Q) && !/[?&]unlockall=0/.test(Q);
+  const on = (/[?&]m35uall=0(&|$)/.test(location.search) ? /[?&]unlockall=1/.test(Q) : /[?&#]unlockall(=(1|true|yes|on|all))?(?=[&#]|$)/i.test(location.search + location.hash)) && !/[?&]unlockall=0/.test(Q);   // m35: tolerant flag (t344u); ?m35uall=0 = old strict check
   const tryOn = !/[?&](m21w|m21|try)=0/.test(Q) && (/[?&]tryall=1/.test(Q) || /[?&]try_(hitstop|style|buffer|assist|daily|mutators|ascension)=1/.test(Q));
   const NS = (tryOn ? 'tub_m21y_try_all:' : 'tub_m21y_all:');
   const M = window.M20LALL = { on: on, ns: on ? NS : null, seeded: 0, warp: 1, shards: 0, err: [] };
