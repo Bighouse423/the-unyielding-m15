@@ -36,7 +36,9 @@
     if (!M.nextgoal) return '';
     try {
       const unl = (window.SAVE && SAVE.unl) || {};
-      const shards = ((window.SAVE && SAVE.shards) || 0) + ((typeof RUN !== 'undefined' && (RUN.banked || RUN.shardsRun)) || 0);
+      // m42 (?m42ui=0 = old): once the run is banked (hub.js adds RUN.shardsRun into SAVE.shards and sets RUN.banked) don't count it twice
+      const m42 = !/[?&]m42ui=0(&|$)/.test(location.search), banked = typeof RUN !== 'undefined' && RUN.banked > 0;
+      const shards = ((window.SAVE && SAVE.shards) || 0) + ((m42 && banked) ? 0 : ((typeof RUN !== 'undefined' && (RUN.banked || RUN.shardsRun)) || 0));
       let best = null;
       for (let i = 0; i < GOALS.length; i++) {
         if (unl[GOALS[i].id]) continue;

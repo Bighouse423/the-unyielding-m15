@@ -101,7 +101,12 @@
     if (add.length) { G.enemies.push(...add.slice(0, Math.max(0, 27 - G.enemies.length))); G.totalEnemies = G.enemies.length; }
   }
   // ---------- AI ----------
-  function startAtk(e, k, dur, extra) { if (!e.m20log) e.m20log = {}; e.m20log[k] = (e.m20log[k] | 0) + 1; e.m20a = Object.assign({ k, ph: 'wind', t: 0, dur }, extra || {}); e.state = 'windup'; e.st = 0; }
+  // m42 boss fix (?m42bossfix=0 = old behaviour): a move option named t (the summon's enemy type) used to overwrite the
+  // wind-up timer t -> the boss froze in its wind-up for good. With the fix the type travels as ty and the timer stays a number.
+  const M42BF = window.M42BOSS = { on: !/[?&]m42bossfix=0(&|$)/.test(location.search), n: 0, made: 0 };
+  function startAtk(e, k, dur, extra) { if (!e.m20log) e.m20log = {}; e.m20log[k] = (e.m20log[k] | 0) + 1;
+    let ex = extra || {}; if (M42BF.on && ex.t !== undefined) { ex = Object.assign({}, ex, { ty: ex.t }); delete ex.t; M42BF.n++; }
+    e.m20a = Object.assign({ k, ph: 'wind', t: 0, dur }, ex); e.state = 'windup'; e.st = 0; }
   const _ue = updateEnemy;
   updateEnemy = function (e, dt) { if (e.m20boss) { try { return mini(e, dt); } catch (er) { ER('boss ai', er); return; } } return _ue.apply(this, arguments); };
   function wake(e) {
@@ -191,8 +196,9 @@
       case 'submerge': e.m20sub = { t: 0, tx: P.x, ty: P.y }; e.m20inv = true; e.m20a = null; SFX.play('ghost', 0.9); break;
       case 'summon': {
         const want = Math.min(A.n || 1, (A.cap || 2) - G.enemies.filter(h => h.alive && h.m20pack === e).length);
-        for (let i = 0, made = 0; i < 14 && made < want && G.enemies.length < 32; i++) { const a = rand(0, TAU), r = rand(1.6, 3), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r; if (!free(x, y) || !EDEF[A.t]) continue;
-          const s = makeEnemy(A.t, x, y, { rise: A.t === 'skeleton' }); s.awake = true; s.summoned = true; s.m20pack = e; s.m13sum = e; s.hp = s.maxhp = Math.round(EDEF[A.t].hp * (RUN.cfg.hp || 1) * 0.7); G.enemies.push(s); dust(x, y, floorAt(x, y), 10); made++; }
+        const ST = (M42BF.on && A.ty !== undefined) ? A.ty : A.t;   // m42: the enemy type (old path: A.t, which is the timer by now)
+        for (let i = 0, made = 0; i < 14 && made < want && G.enemies.length < 32; i++) { const a = rand(0, TAU), r = rand(1.6, 3), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r; if (!free(x, y) || !EDEF[ST]) continue;
+          const s = makeEnemy(ST, x, y, { rise: ST === 'skeleton' }); s.awake = true; s.summoned = true; s.m20pack = e; s.m13sum = e; s.hp = s.maxhp = Math.round(EDEF[ST].hp * (RUN.cfg.hp || 1) * 0.7); G.enemies.push(s); dust(x, y, floorAt(x, y), 10); made++; M42BF.made++; }
         SFX.play('stone', 0.8); A.rec = 0.5; break;
       }
     }
