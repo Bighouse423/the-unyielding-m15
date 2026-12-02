@@ -8,6 +8,11 @@
 //   ?m39cfx=0    m39b (t381u/t385u): QUALITY AUTO's low preset cuts weapon FX again (m28 pfx drew the slash/effect layer at tier 0,
 //                far weapon/projectile glows were dropped, and the low flag never cleared). Default: only ambient bloom/halos/haze and
 //                far non-weapon glows are cut; the flag clears after 10 s at 55+ fps.
+//   ?m39bell=0   m39c (t389u "the censer whip still has 2 bells on the end of it"): with a special m20 sword + the censer (m27 combo
+//                path) the head was drawn by m27's WFX.coil hook AND its drawCoil hook (m29's t318u one-head rule only covers the
+//                plain censer). Now one head per frame: drawCoil's hang point, or the lash's moving head while the lash is out.
+//                m39c also: a debug run (?stage=9) whose stage 9 was built before the Convent registered gets its entrance placed late;
+//                debug-only ?stage=9&gofloor=s9c drops straight into the Convent (part of ?m39floor=0).
 //   ?m39tell=0   the Abbess's marks use the plain M14 glow only (no extra rose disc / rim / thorn spike)
 //   ?m39plat=0   platform tops sample as before (no grazing-angle shimmer filter)
 //   ?m39pal=0    no brightening grade
@@ -20,7 +25,7 @@
   const Q = location.search;
   const off = /[?&]m39=0(&|$)/.test(Q);
   const k = (n, d) => { const m = Q.match(new RegExp('[?&]m39' + n + '=([01])(&|$)')); return off ? false : m ? m[1] === '1' : d; };
-  const M = window.M39 = { on: !off, k: { bal: k('bal', true), floor: k('floor', true), hedge: k('hedge', true), plat: k('plat', true), pal: k('pal', true), pace: k('pace', true), sfx: k('sfx', true), fix: k('fix', true), cfx: k('cfx', true) }, st: {}, err: [] };
+  const M = window.M39 = { on: !off, k: { bal: k('bal', true), floor: k('floor', true), hedge: k('hedge', true), plat: k('plat', true), pal: k('pal', true), pace: k('pace', true), sfx: k('sfx', true), fix: k('fix', true), cfx: k('cfx', true), bell: k('bell', true) }, st: {}, err: [] };
   if (off) return;
   const fail = (w, e) => { if (M.err.length < 12) M.err.push(w + ': ' + String(e && e.message || e)); };
   const inc = (n, v) => { M.st[n] = (M.st[n] || 0) + (v === undefined ? 1 : v); };
@@ -119,7 +124,18 @@
     const _pe = FL.placeEntrances; FL.placeEntrances = function () { if (typeof RUN !== 'undefined' && RUN.floors) openIt(RUN.floors); return _pe.apply(this, arguments); };
     try { if (M20.BOSSES && !M20.BOSSES.some(b => b[0] === BOSS)) M20.BOSSES.push([BOSS, 'THE THORN ABBESS', 9, 'She kept the novices in with a hedge of iron briars. I cut my way in. They walked out.']); } catch (e) { fail('ledger', e); }
     try { if (window.ACH && !ACH.list.some(a => a.id === 'm20_thornabbess')) ACH.list.push({ id: 'm20_thornabbess', n: 'PRUNED', d: 'Fell the Thorn Abbess in the Convent of Thorns.' }); } catch (e) { fail('feat', e); }
-    inc('floorReg'); return true;
+    inc('floorReg');
+    // m39c: the debug link (?stage=9) can build stage 9 before the Convent art loads -> its entrance was never placed. Re-place once.
+    try { if (typeof RUN !== 'undefined' && RUN.on && RUN.stage === 9 && !FL.cur && RUN.floors && !(FL.ents || []).some(e => e.id === FID) && LEVEL && LEVEL.kind !== 'hub') { FL.placeEntrances(); inc('lateEnt'); } } catch (e) { fail('lateEnt', e); }
+    // m39c debug-only: ?stage=9&gofloor=s9c drops straight into the Convent (nothing happens without both params)
+    if (window.DEBUGRUN && DEBUGRUN.stage === 9 && /[?&]gofloor=s9c(&|$)/.test(Q)) poll(() => {
+      if (typeof RUN === 'undefined' || !RUN.on || RUN.stage !== 9 || typeof G === 'undefined' || G.state !== 'play') return false;
+      if (FL.cur) return true;
+      if (!(FL.ents || []).some(e => e.id === FID)) { openIt(RUN.floors); FL.placeEntrances(); }
+      const e = (FL.ents || []).find(x => x.id === FID); if (e) e.state = 'open';
+      if (FL.enter(FID)) { inc('gofloor'); return true; } return false;
+    }, 200);
+    return true;
   }
   poll(regFloor, 100);
 
@@ -403,6 +419,27 @@
     } else CF.n.partial++;
     CF.okT = 0; CF.lastClear = performance.now(); inc('cfxClear');
   }
+
+  // ---------- 6) m39c one censer head on the m27 combo path (t389u) ----------
+  if (M.k.bell) poll(() => {
+    if (typeof drawCoil !== 'function' || !window.WFX || typeof WFX.coil !== 'function' || typeof WFX.lash !== 'function' || !window.M27 || !M27.cHooked || typeof M27.combo !== 'function') return false;
+    const B = M.bell = { fid: 0, lashF: -1, inDC: 0 };
+    const cp = (a, b) => { for (const x of Object.keys(a)) if (!(x in b)) b[x] = a[x]; };
+    { const _dvm = drawViewModel; drawViewModel = function () { B.fid++; return _dvm.apply(this, arguments); }; cp(_dvm, drawViewModel); }
+    if (typeof drawVMHD === 'function') { const _hd = drawVMHD; drawVMHD = function () { B.fid++; return _hd.apply(this, arguments); }; cp(_hd, drawVMHD); }
+    { const _l = WFX.lash; WFX.lash = function (ctx, pts) { if (M27._cd && pts && pts.length) B.lashF = B.fid; return _l.apply(this, arguments); }; cp(_l, WFX.lash); }
+    { const _c = WFX.coil; WFX.coil = function () { if (!B.inDC || !M27._cd) return _c.apply(this, arguments);
+        M27._cd = false; inc('bellCoil'); try { return _c.apply(this, arguments); } finally { M27._cd = true; } }; cp(_c, WFX.coil); }
+    const _dc = drawCoil;
+    drawCoil = function () {
+      if (!M27._cd) return _dc.apply(this, arguments);
+      let lashOut = B.lashF === B.fid; try { lashOut = lashOut || !!(typeof P !== 'undefined' && P && P.whip); } catch (e) { }
+      if (lashOut) { M27._cd = false; inc('bellLash'); try { return _dc.apply(this, arguments); } finally { M27._cd = true; } }
+      B.inDC++; try { return _dc.apply(this, arguments); } finally { B.inDC--; }
+    };
+    cp(_dc, drawCoil);
+    inc('bellHooked'); return true;
+  }, 100);
 
   // ---------- frame hook ----------
   let lastT = 0;
