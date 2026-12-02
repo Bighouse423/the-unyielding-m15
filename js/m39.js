@@ -5,6 +5,9 @@
 //   ?m39bal=0    m38 foe/room numbers exactly as m38 shipped them
 //   ?m39floor=0  no Convent of Thorns (no entrance, no art registered); existing floor plans are never changed either way
 //   ?m39hedge=0  the Thorn Abbess fights with the shared floor-boss moves only (no Hedge / Briar Crown)
+//   ?m39cfx=0    m39b (t381u/t385u): QUALITY AUTO's low preset cuts weapon FX again (m28 pfx drew the slash/effect layer at tier 0,
+//                far weapon/projectile glows were dropped, and the low flag never cleared). Default: only ambient bloom/halos/haze and
+//                far non-weapon glows are cut; the flag clears after 10 s at 55+ fps.
 //   ?m39tell=0   the Abbess's marks use the plain M14 glow only (no extra rose disc / rim / thorn spike)
 //   ?m39plat=0   platform tops sample as before (no grazing-angle shimmer filter)
 //   ?m39pal=0    no brightening grade
@@ -17,7 +20,7 @@
   const Q = location.search;
   const off = /[?&]m39=0(&|$)/.test(Q);
   const k = (n, d) => { const m = Q.match(new RegExp('[?&]m39' + n + '=([01])(&|$)')); return off ? false : m ? m[1] === '1' : d; };
-  const M = window.M39 = { on: !off, k: { bal: k('bal', true), floor: k('floor', true), hedge: k('hedge', true), plat: k('plat', true), pal: k('pal', true), pace: k('pace', true), sfx: k('sfx', true), fix: k('fix', true) }, st: {}, err: [] };
+  const M = window.M39 = { on: !off, k: { bal: k('bal', true), floor: k('floor', true), hedge: k('hedge', true), plat: k('plat', true), pal: k('pal', true), pace: k('pace', true), sfx: k('sfx', true), fix: k('fix', true), cfx: k('cfx', true) }, st: {}, err: [] };
   if (off) return;
   const fail = (w, e) => { if (M.err.length < 12) M.err.push(w + ': ' + String(e && e.message || e)); };
   const inc = (n, v) => { M.st[n] = (M.st[n] || 0) + (v === undefined ? 1 : v); };
@@ -162,6 +165,7 @@
     const _cs = collectSprites;
     collectSprites = function (cam) {
       const S = _cs.apply(this, arguments);
+      try { if (M._keepFar) M._keepFar(S); } catch (e) { fail('keep', e); }
       try {
         if (!M.k.tell || !S || !S.push || (G.state !== 'play' && G.state !== 'pause') || !M14.marks) return S;
         const gl = (x, y, z, w, h, al, c) => S.push({ tex: 'glow_w', x, y, z, w, h, add: true, alpha: al, lit: false, tint: [c[0], c[1], c[2], 1] });
@@ -335,9 +339,74 @@
     toast('THE HALL FALLS QUIET', 'They left a tithe behind.', PACE[s].col, 2.2); SND('m38open', 0.8); inc('pacePay');
   }
 
+  // ---------- 5) m39b weapon FX under QUALITY AUTO's low preset (t381u "classic seemed to turn the weapon effects off", t385u "dont lose any quality") ----------
+  const CF = M.cfx = { n: { pfx: 0, keep: 0, clear: 0, partial: 0, trip: 0 }, okT: 0, snap: null, lastClear: -1e9, stop: false };
+  // 5a) m28 pfx ran drawSlashes with GFX.q = 0, which also starved every weapon-FX layer in the chain (m9b/m10b/m11a/m22c/m22w
+  //     read GFX.q). Keep the tier; cut only the ambient gfx.js branch (wide bloom, prop light halos, haze, prop embers) - the one
+  //     reader of LEVEL.props inside drawSlashes - by hiding LEVEL.props for that call.
+  //     m28 hooks from a setInterval, so it can land outside this wrapper (load-timing race seen in HD): rather than toggling its
+  //     switch per call, its pfx switch is taken over for the session and the cut is done here, wherever the layers end up.
+  poll(() => {
+    if (!M.k.cfx) return true; if (typeof drawSlashes !== 'function' || !window.M28 || !M28.k) return false;
+    CF.pfx = !!M28.k.pfx; M28.k.pfx = false;
+    const _ds = drawSlashes;
+    // m20l skipBloom stops refreshing FX.bloom, but m10b still ran its per-pixel lens-streak pass on the stale buffer (a frozen
+    // streak + ~2.5 ms at HD 2X): hide FX.bloom for the call too, so the bloom-derived lens pass goes with the bloom.
+    drawSlashes = function () {
+      let cut = false, sb = false; try { cut = CF.pfx && M.k.cfx && M28.low() && G.state === 'play' && LEVEL && LEVEL.props; sb = M.k.cfx && G.state === 'play' && window.M20L && M20L.skipBloom && typeof FX !== 'undefined' && FX.bloom; } catch (e) { cut = sb = false; }
+      if (!cut && !sb) return _ds.apply(this, arguments);
+      const pr = cut ? LEVEL.props : null, fb = sb ? FX.bloom : null;
+      if (cut) { LEVEL.props = null; CF.n.pfx++; } if (sb) { FX.bloom = null; CF.n.sb = (CF.n.sb || 0) + 1; }
+      try { return _ds.apply(this, arguments); } finally { if (cut) LEVEL.props = pr; if (sb) FX.bloom = fb; }
+    };
+    for (const p in _ds) if (!(p in drawSlashes)) try { drawSlashes[p] = _ds[p]; } catch (e) { }
+    return true;
+  });
+  // 5b) m28 pglow drops additive sprites > 6 tiles away unless .keep: mark the ones at a projectile or a live weapon effect (M11.FX)
+  function keepFar(S) {
+    if (!M.k.cfx || !S || !window.M28 || !M28.k || !M28.k.pglow || !M28.low()) return;
+    const src = []; for (const q of G.projectiles) if (q && q.x != null) src.push(q);
+    if (window.M11 && M11.FX) for (const f of M11.FX) if (f && f.x != null) src.push(f);
+    if (!src.length) return; const px = P.x, py = P.y;
+    for (const v of S) {
+      if (!v || !v.add || v.keep) continue; const dx = v.x - px, dy = v.y - py; if (dx * dx + dy * dy <= 36) continue;
+      for (const q of src) { const ax = v.x - q.x, ay = v.y - q.y; if (ax * ax + ay * ay < 1.44) { v.keep = true; CF.n.keep++; break; } }
+    }
+  }
+  M._keepFar = keepFar;
+  // 5c) the low preset is sticky for the session; clear it after 10 s back at 55+ fps (never on an explicit QUALITY LOW).
+  //     If the preset had pushed an HD player to Classic, only its own flags clear (level stays) so HD does not flip back and forth;
+  //     a re-trip within 60 s of a clear stops clearing for the session.
+  poll(() => {
+    if (!M.k.cfx) return true; if (!window.M27 || typeof M27.lowPreset !== 'function') return false;
+    const _lp = M27.lowPreset;
+    M27.lowPreset = function () {
+      const was = !!M27.low;
+      const snap = { zp: window.M21ZP ? (M21ZP.level | 0) : null, l: window.M20L ? (M20L.level | 0) : 0, fh: !!M27._forceHalf };
+      const r = _lp.apply(this, arguments);
+      if (!was && M27.low) { CF.snap = snap; CF.n.trip++; CF.okT = 0; if (performance.now() - CF.lastClear < 60000) CF.stop = true; }
+      return r;
+    };
+    return true;
+  });
+  function tickCfx(dt) {
+    if (!M.k.cfx || CF.stop || !window.M27 || !M27.low || !M27.n || !M27.n.qlow || !window.M28) return;
+    const S = window.OPT && OPT.S; if (S && S.m20lqual === 'low') return;
+    if ((M28.fps || 0) >= 55) CF.okT += dt; else CF.okT = 0;
+    if (CF.okT < 10) return;
+    const sn = CF.snap || { zp: 0, l: 0, fh: false }, hdWanted = !(S && S.hd === false), dropped = hdWanted && typeof RK !== 'undefined' && RK === 1;
+    M27.low = false; M27.n.qlow = 0; M27._forceHalf = sn.fh;
+    if (!dropped) {
+      if (window.M21ZP && sn.zp != null) M21ZP.level = Math.min(M21ZP.level | 0, sn.zp);
+      if (window.M20L) { M20L.level = Math.min(M20L.level | 0, sn.l); if (M20L.apply) M20L.apply(); }
+      CF.n.clear++;
+    } else CF.n.partial++;
+    CF.okT = 0; CF.lastClear = performance.now(); inc('cfxClear');
+  }
+
   // ---------- frame hook ----------
   let lastT = 0;
-  const TICKS = [fix34, tickAbbess, tickBal, tickPace];
+  const TICKS = [fix34, tickAbbess, tickBal, tickPace, tickCfx];
   M.addTick = f => TICKS.push(f);
   poll(() => {
     if (typeof updatePlayer !== 'function') return false;
