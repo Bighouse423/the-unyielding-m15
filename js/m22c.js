@@ -169,6 +169,7 @@
       case 'fire': beam(k, { dmg: 38, range: 9, w: 1.1, sp: 13, style: 'fire', lane: 1 }); break;
       case 'void': beam(k, { dmg: 42, range: 10, w: 1.2, sp: 12, noHeavy: 1, style: 'void', end: 'rift' }); break;
       case 'great': {
+        if (window.M48 && M48.fire && M48.fire()) break;   // m48: HALLOWED ARCS (?m48holy=0 -> this old BLOOD CROSS)
         for (const s of [-1, 1]) { const a = P.ang + s * 0.16; beam(k, { dmg: 22, range: 8, w: 1.3, sp: 13, noHeavy: 1, dx: Math.cos(a), dy: Math.sin(a), turn: -s * 0.32, style: 'great', reflect: 1 }); }
         break;
       }
