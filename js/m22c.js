@@ -161,7 +161,7 @@
     lite(h.x, h.y, 3.5, S.rgb.map(v => v / 255), 1.2, 0.25);
     switch (k) {
       case 'base': beam(k, { dmg: 18, range: 7, maxHits: 2, w: 0.9, sp: 14 }); break;
-      case 'rapier': beam(k, { dmg: 22, range: 9, w: 0.3, sp: 24, healLeft: 6, style: 'needle' }); break;
+      case 'rapier': if (window.M47 && M47.waltz && M47.waltz()) break; beam(k, { dmg: 22, range: 9, w: 0.3, sp: 24, healLeft: 6, style: 'needle' }); break;   // m47: SANGUINE WALTZ (?m47rapier=0 -> this old needle)
       case 'crimson': beam(k, { dmg: 24, range: 8, w: 1.0, noHeavy: 1, end: 'nova' }); break;
       case 'frost': beam(k, { dmg: 24, range: 8, w: 1.0, end: 'shards' }); break;
       case 'storm': beam(k, { dmg: 30, range: 9, w: 1.0, sp: 18, style: 'storm' }); break;
