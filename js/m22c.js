@@ -175,7 +175,7 @@
       }
       case 'skull': spawn({ kind: 'beam', key: k, x: h.x, y: h.y, z: P.z + 1.0, dx: f.x, dy: f.y, sp: 11, range: 8, w: 0.5, maxHits: 99, dmg: 28, col: S.col, rgb: S.rgb, style: 'skull', tex: skullTex(), execute: 1 }); break;
       case 'spade': if (window.M46 && M46.fire && M46.fire()) break; cone(k, 20, 5, 0.35); break;   // m46: GRAVE LIGHT beam (?m46beam=0 -> this old cone)
-      case 'maul': spawn({ kind: 'wave', key: k, x: P.x, y: P.y, z: floorAt(P.x, P.y), a: P.ang, half: 0.44, r: 0.6, sp: 9, range: 6, dmg: 30, col: S.col, rgb: S.rgb }); break;
+      case 'maul': if (window.M49 && M49.toll && M49.toll()) break; spawn({ kind: 'wave', key: k, x: P.x, y: P.y, z: floorAt(P.x, P.y), a: P.ang, half: 0.44, r: 0.6, sp: 9, range: 6, dmg: 30, col: S.col, rgb: S.rgb }); break;   // m49: CATHEDRAL TOLL look (?m49maul=0 -> this old wave)
       case 'axe': {
         const two = P.relics && (P.relics.m13return || (Array.isArray(P.relics) && P.relics.includes('m13return')));
         if (two) { for (const s of [-1, 1]) { const a = P.ang + s * 0.2; thrown(k, { dmg: 26, ret: 26, range: 6.5, sp: 13, dx: Math.cos(a), dy: Math.sin(a), spin: 16, size: 0.8, twin: s }); } }

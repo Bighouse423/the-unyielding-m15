@@ -87,6 +87,7 @@
     GL = { end: mk(32, [[0, 'rgba(255,245,220,1)'], [0.4, 'rgba(255,140,50,0.8)'], [1, 'rgba(255,60,0,0)']]), muz: mk(22, [[0, 'rgba(255,250,230,1)'], [0.5, 'rgba(255,150,60,0.6)'], [1, 'rgba(255,80,0,0)']]) }; return GL;
   }
   function drawBeam(ctx, cam) {
+    if (window.M49 && M49.drawBeam && M49.drawBeam(ctx, cam)) return;   // m49: beam from the shovel head (?m49beam=0 -> this old origin)
     if (!act || !act.r) return; const r = act.r, k = Math.min(1, act.t / 0.06) * Math.min(1, (C.dur - act.t) / 0.1 + 0.2);
     const hx = W * 0.64, hy = H * 0.80, pts = [{ x: hx, y: hy }];
     for (let d = 1.6; d < r.len; d += 0.8) { const q = project(cam, P.x + r.dx * d, P.y + r.dy * d, r.z); if (q) pts.push(q); }
