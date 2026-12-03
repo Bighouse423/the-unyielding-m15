@@ -2089,13 +2089,27 @@ function drawVMHD(cam, rdt) {
   if (!VMHD) { const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return { c, x: c.getContext('2d', { willReadFrequently: true }) }; }; VMHD = { b: mk(), v: mk() }; }
   const B = VMHD.b, V = VMHD.v;
   ctxLow.setTransform(1, 0, 0, 1, 0, 0);
-  for (const o of [B, V]) { o.x.setTransform(1, 0, 0, 1, 0, 0); o.x.globalAlpha = 1; o.x.globalCompositeOperation = 'copy'; o.x.imageSmoothingEnabled = false; o.x.drawImage(LOWC, 0, 0, W, H); o.x.globalCompositeOperation = 'source-over'; }
-  drawViewModel(V.x, cam); drawVMP(V.x, rdt);
-  V.x.setTransform(1, 0, 0, 1, 0, 0);
-  const bi = B.x.getImageData(0, 0, W, H), vi = V.x.getImageData(0, 0, W, H);
+  const fast = window.M50 && M50.vmhd;
+  const bx = B.x, vx = V.x;
+  for (const x of [bx, vx]) { x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.imageSmoothingEnabled = false; }
+  if (fast) {
+    // m50: one HD->480 downscale, then a 480 copy (m49 downscaled the HD world twice). Same pixels.
+    bx.globalCompositeOperation = 'copy';
+    bx.drawImage(LOWC, 0, 0, W, H);
+    bx.globalCompositeOperation = 'source-over';
+    vx.globalCompositeOperation = 'copy';
+    vx.drawImage(B.c, 0, 0);
+    vx.globalCompositeOperation = 'source-over';
+    if (window.M50 && M50.n) M50.n.vm++;
+  } else {
+    for (const o of [B, V]) { o.x.globalCompositeOperation = 'copy'; o.x.drawImage(LOWC, 0, 0, W, H); o.x.globalCompositeOperation = 'source-over'; }
+  }
+  drawViewModel(vx, cam); drawVMP(vx, rdt);
+  vx.setTransform(1, 0, 0, 1, 0, 0);
+  const bi = bx.getImageData(0, 0, W, H), vi = vx.getImageData(0, 0, W, H);
   const a = new Uint32Array(bi.data.buffer), v = new Uint32Array(vi.data.buffer);
   for (let i = 0; i < a.length; i++) if (a[i] === v[i]) v[i] = 0;
-  V.x.putImageData(vi, 0, 0);
+  vx.putImageData(vi, 0, 0);
   ctxLow.imageSmoothingEnabled = false; ctxLow.globalAlpha = 1; ctxLow.globalCompositeOperation = 'source-over';
   ctxLow.drawImage(V.c, 0, 0, EW, EH);
   ctxLow.setTransform(RK, 0, 0, RK, 0, 0);

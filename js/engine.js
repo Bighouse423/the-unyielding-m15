@@ -203,6 +203,7 @@ function shadeK(idx, p, d, mr, mg, mb, ar, ag, ab, ik) {
 const _l = [0, 0, 0];
 // m21z perf: shading inlined in the hot loops (identical math; avoids a boxed-double call per pixel). Kill: ?inline=0
 let INL = !/[?&](inline|m21z|m21)=0/.test(location.search);
+let LBr = null, LBg = null, LBb = null;   // m50: flicker-baked lightmap (identical to lightAt corners), reused each HD frame
 const M34V = { w: null, f: null };   // m34: per-cell wall/floor texture overrides, set per level by m34.js (null = engine as before)
 function renderWorld(cam) {
   hazeVivid();
@@ -212,6 +213,11 @@ function renderWorld(cam) {
   const hor = EH / 2 + cam.pitch, eye = cam.eye;
   const M39PLAT = !!(window.M39 && M39.k && M39.k.plat && M39.platOK);
   const LW = MW * LR, LHh = MH * LR;
+  if (INL && RK > 1 && window.M50 && M50.inl && LMr) {   // m50: bake LMr+LTr*FLK once per frame (same values lightAt reads 4x per pixel)
+    const N = LW * LHh;
+    if (!LBr || LBr.length !== N) { LBr = new Float32Array(N); LBg = new Float32Array(N); LBb = new Float32Array(N); }
+    for (let i = 0; i < N; i++) { const f = FLK[i]; LBr[i] = LMr[i] + LTr[i] * f; LBg[i] = LMg[i] + LTg[i] * f; LBb[i] = LMb[i] + LTb[i] * f; }
+  }
   const skyT = Engine.tex.sky;
   // m20: per-texture sky height (128 = the old mapping exactly; 256 = taller skies so looking up doesn't stretch row 0)
   const skyH = skyT.h || 128, skyO = skyH + 22, skyM = skyH - 1, OW = OPENW;
@@ -250,12 +256,24 @@ function renderWorld(cam) {
             if (!isBlood && window.M21B && M21B.floormip && (dist > 1.15 || PLATG) && typeof M21B.floorPix === 'function') { const mq = PLATG ? M21B.floorPix(ft, fx, fy, dist, eye - f) : M21B.floorPix(ft, fx, fy, dist); if (mq != null) p = mq; }
             if (dec) { const a = dec[((fy * DEC) | 0) * DEC + ((fx * DEC) | 0)]; if (a > 18) { const bc = BLOODC[a]; p = a > 90 ? (0xff000000 | bc) : (p & 0xff000000) | (((((p & 0xff) + (bc & 0xff)) >> 1)) | ((((p >> 8) & 0xff) >> 2) << 8) | (((((p >> 16) & 0xff) + ((bc >> 16) & 0xff)) >> 2) << 16)); } }
             let hk = dist * HZR; if (hk > HZM) hk = HZM; const ik = 1 - hk;
-            if (isBlood) shadeK(r * EW + col, p, dist, 1.3 * ik, 1.1 * ik, 1.1 * ik, HZ[0] * hk, HZ[1] * hk, HZ[2] * hk, ik);
-            else if (INL && RK === 1 && (p >>> 24) !== 250) {
-              let lx = (wx * LR) | 0, ly = (wy * LR) | 0; if (lx < 0) lx = 0; if (ly < 0) ly = 0; if (lx >= LW) lx = LW - 1; if (ly >= LHh) ly = LHh - 1;
-              const li = ly * LW + lx, lf = FLK[li];
-              const mr = (LMr[li] + LTr[li] * lf) * ik, mg = (LMg[li] + LTg[li] * lf) * ik, mb = (LMb[li] + LTb[li] * lf) * ik;
-              let R = (p & 255) * mr + HZ[0] * hk, G_ = ((p >> 8) & 255) * mg + HZ[1] * hk, B = ((p >> 16) & 255) * mb + HZ[2] * hk;
+            if (isBlood) shadeK(r * EW + col, p, dist, 1.3 * ik, 1.1 * ik, 1.1 * ik, HZ[0] * hk, HZ[1] * hk, HZ[2] * hk, ik);   // blood is already a flat 1.3/1.1/1.1 shade (no lightmap); keep m49 path
+            else if (INL && (RK === 1 || (window.M50 && M50.inl)) && (p >>> 24) !== 250) {   // m50: inlined lightAt+shadeK in HD. Uses m20m bilinear when lmap is on (same look). ?m50=0 -> Classic-only INL, as before
+              let lr, lg, lb;
+              if (RK > 1 && window.M20M && M20M.lmap) {
+                let fx = wx * LR, fy = wy * LR, x0 = Math.floor(fx), y0 = Math.floor(fy); const tx = fx - x0, ty = fy - y0;
+                if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x0 >= LW) x0 = LW - 1; if (y0 >= LHh) y0 = LHh - 1;
+                let x1 = x0 + 1, y1 = y0 + 1; if (x1 >= LW) x1 = LW - 1; if (y1 >= LHh) y1 = LHh - 1;
+                const i00 = y0 * LW + x0, i10 = y0 * LW + x1, i01 = y1 * LW + x0, i11 = y1 * LW + x1;
+                const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+                lr = LBr[i00] * w00 + LBr[i10] * w10 + LBr[i01] * w01 + LBr[i11] * w11;
+                lg = LBg[i00] * w00 + LBg[i10] * w10 + LBg[i01] * w01 + LBg[i11] * w11;
+                lb = LBb[i00] * w00 + LBb[i10] * w10 + LBb[i01] * w01 + LBb[i11] * w11;
+              } else {
+                let lx = (wx * LR) | 0, ly = (wy * LR) | 0; if (lx < 0) lx = 0; if (ly < 0) ly = 0; if (lx >= LW) lx = LW - 1; if (ly >= LHh) ly = LHh - 1;
+                const li = ly * LW + lx, lf = FLK[li];
+                lr = LMr[li] + LTr[li] * lf; lg = LMg[li] + LTg[li] * lf; lb = LMb[li] + LTb[li] * lf;
+              }
+              let R = (p & 255) * (lr * ik) + HZ[0] * hk, G_ = ((p >> 8) & 255) * (lg * ik) + HZ[1] * hk, B = ((p >> 16) & 255) * (lb * ik) + HZ[2] * hk;
               if (R > 255) R = 255; if (G_ > 255) G_ = 255; if (B > 255) B = 255;
               const ix = r * EW + col; PIX[ix] = 0xff000000 | (B << 16) | (G_ << 8) | R; ZB[ix] = dist;
             }
@@ -273,13 +291,34 @@ function renderWorld(cam) {
             for (let r = r0; r < r1; r++) { let v = ((r - hor) / RK + skyO) | 0; if (v < 0) v = 0; if (v > skyM) v = skyM; PIX[r * EW + col] = skyT.d[v * 512 + skyU]; ZB[r * EW + col] = 1e9; }
           } else {
             const td = CEILTEX[CT[ci]].d;
+            const inlC = INL && RK > 1 && window.M50 && M50.inl;   // m50: inlined ceiling lighting in HD only. ?m50=0 -> lightAt+shadePix, as before
             for (let r = r0; r < r1; r++) {
               let dist = (c - eye) * EP / (hor - (r + 0.5));
               if (dist < d0) dist = d0; if (dist > d1) dist = d1;
               const wx = cam.x + rdx * dist, wy = cam.y + rdy * dist;
               const tu = ((wx - Math.floor(wx)) * 64) | 0, tv = ((wy - Math.floor(wy)) * 64) | 0;
-              lightAt(wx, wy, _l);
-              shadePix(r * EW + col, td[tv * 64 + tu], dist, _l[0] * 0.9, _l[1] * 0.9, _l[2] * 0.95);
+              const p = td[tv * 64 + tu];
+              if (inlC && (p >>> 24) !== 250) {
+                let hk = dist * HZR; if (hk > HZM) hk = HZM; const ik = 1 - hk;
+                let lr, lg, lb;
+                if (window.M20M && M20M.lmap) {
+                  let fx = wx * LR, fy = wy * LR, x0 = Math.floor(fx), y0 = Math.floor(fy); const tx = fx - x0, ty = fy - y0;
+                  if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x0 >= LW) x0 = LW - 1; if (y0 >= LHh) y0 = LHh - 1;
+                  let x1 = x0 + 1, y1 = y0 + 1; if (x1 >= LW) x1 = LW - 1; if (y1 >= LHh) y1 = LHh - 1;
+                  const i00 = y0 * LW + x0, i10 = y0 * LW + x1, i01 = y1 * LW + x0, i11 = y1 * LW + x1;
+                  const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+                  lr = LBr[i00] * w00 + LBr[i10] * w10 + LBr[i01] * w01 + LBr[i11] * w11;
+                  lg = LBg[i00] * w00 + LBg[i10] * w10 + LBg[i01] * w01 + LBg[i11] * w11;
+                  lb = LBb[i00] * w00 + LBb[i10] * w10 + LBb[i01] * w01 + LBb[i11] * w11;
+                } else {
+                  let lx = (wx * LR) | 0, ly = (wy * LR) | 0; if (lx < 0) lx = 0; if (ly < 0) ly = 0; if (lx >= LW) lx = LW - 1; if (ly >= LHh) ly = LHh - 1;
+                  const li = ly * LW + lx, lf = FLK[li];
+                  lr = LMr[li] + LTr[li] * lf; lg = LMg[li] + LTg[li] * lf; lb = LMb[li] + LTb[li] * lf;
+                }
+                let R = (p & 255) * (lr * 0.9 * ik) + HZ[0] * hk, G_ = ((p >> 8) & 255) * (lg * 0.9 * ik) + HZ[1] * hk, B = ((p >> 16) & 255) * (lb * 0.95 * ik) + HZ[2] * hk;
+                if (R > 255) R = 255; if (G_ > 255) G_ = 255; if (B > 255) B = 255;
+                const ix = r * EW + col; PIX[ix] = 0xff000000 | (B << 16) | (G_ << 8) | R; ZB[ix] = dist;
+              } else { lightAt(wx, wy, _l); shadePix(r * EW + col, p, dist, _l[0] * 0.9, _l[1] * 0.9, _l[2] * 0.95); }
             }
           }
         }
