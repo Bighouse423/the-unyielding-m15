@@ -173,7 +173,7 @@
         break;
       }
       case 'skull': spawn({ kind: 'beam', key: k, x: h.x, y: h.y, z: P.z + 1.0, dx: f.x, dy: f.y, sp: 11, range: 8, w: 0.5, maxHits: 99, dmg: 28, col: S.col, rgb: S.rgb, style: 'skull', tex: skullTex(), execute: 1 }); break;
-      case 'spade': cone(k, 20, 5, 0.35); break;
+      case 'spade': if (window.M46 && M46.fire && M46.fire()) break; cone(k, 20, 5, 0.35); break;   // m46: GRAVE LIGHT beam (?m46beam=0 -> this old cone)
       case 'maul': spawn({ kind: 'wave', key: k, x: P.x, y: P.y, z: floorAt(P.x, P.y), a: P.ang, half: 0.44, r: 0.6, sp: 9, range: 6, dmg: 30, col: S.col, rgb: S.rgb }); break;
       case 'axe': {
         const two = P.relics && (P.relics.m13return || (Array.isArray(P.relics) && P.relics.includes('m13return')));
