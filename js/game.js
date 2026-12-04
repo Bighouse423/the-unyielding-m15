@@ -1909,9 +1909,9 @@ function drawHUD(ctx, cam, rdt) {
   // damage numbers
   const barOn = !!(G.boss && G.boss.awake && (G.boss.alive || (G.boss.deathType === 'boss' && !G.boss.burst)));
   for (let i = G.dmgNums.length - 1; i >= 0; i--) {
-    const d = G.dmgNums[i]; d.t += rdt; if (d.t > 0.9) { G.dmgNums.splice(i, 1); continue; }
-    const pr = project(cam, d.x, d.y, d.z + d.t * 0.6); if (!pr) continue; if (barOn && pr.y < 40) pr.y = 40 + (i % 3) * 9; // M8c: keep clear of the boss bar
-    const sc = d.t < 0.08 ? 2 : 1; ctx.globalAlpha = Math.min(1, (0.9 - d.t) * 4);
+    const d = G.dmgNums[i]; d.t += rdt; const dlife = (window.M51 && M51.dmgLife) ? M51.dmgLife(d) : 0.9; if (d.t > dlife) { G.dmgNums.splice(i, 1); continue; }
+    const pr = project(cam, d.x, d.y, d.z + d.t * 0.6); if (!pr) continue; const dmin = (window.M51 && M51.dmgMinY) ? M51.dmgMinY(d, barOn) : (barOn ? 40 : 0); if (barOn && pr.y < (dmin || 40)) pr.y = (dmin || 40) + (i % 3) * 9; // M8c + m51
+    const sc = (window.M51 && M51.dmgSc) ? M51.dmgSc(d) : (d.t < 0.08 ? 2 : 1); ctx.globalAlpha = Math.min(1, (dlife - d.t) * 4);
     text(ctx, d.txt, pr.x, pr.y - 4, d.col, 'center', sc);
     ctx.globalAlpha = 1;
   }
@@ -1978,7 +1978,8 @@ function drawHUD(ctx, cam, rdt) {
     const pop = Math.max(0, G.comboPop || 0); G.comboPop = pop - rdt * 6;
     const sc = pop > 0.5 ? 2 : 1; const a = Math.min(1, G.comboT * 2); ctx.globalAlpha = a;
     const cc = G.combo >= 15 ? '#ff40ff' : G.combo >= 8 ? '#ff4050' : '#ffd040';
-    text(ctx, G.combo + ' HITS', W - 10, 52, cc, 'right', sc); text(ctx, G.combo >= 15 ? 'MERCILESS' : G.combo >= 8 ? 'BRUTAL' : 'CHAIN', W - 10, 52 + 9 * sc + 2, '#f0e0ff', 'right');
+    const cy = (window.M51 && M51.comboY) ? M51.comboY(sc) : 52, csc = (window.M51 && M51.comboSc) ? M51.comboSc(sc) : sc;
+    text(ctx, G.combo + ' HITS', W - 10, cy, cc, 'right', csc); text(ctx, G.combo >= 15 ? 'MERCILESS' : G.combo >= 8 ? 'BRUTAL' : 'CHAIN', W - 10, cy + 9 * csc + 2, '#f0e0ff', 'right');
     ctx.globalAlpha = 1;
   }
   if (RUN.on && G.state !== 'pick' && G.state !== 'results') { drawElitePlates(ctx, cam); drawRunHUD(ctx); }
