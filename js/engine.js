@@ -205,6 +205,7 @@ const _l = [0, 0, 0];
 let INL = !/[?&](inline|m21z|m21)=0/.test(location.search);
 let LBr = null, LBg = null, LBb = null;   // m50: flicker-baked lightmap (identical to lightAt corners), reused each HD frame
 const M34V = { w: null, f: null };
+let M54F = !/[?&](m54|m54hd)=0(&|$)/.test(location.search);   // m54: hoisted per-span invariants in the floor / ceiling loops (identical output). Kill: ?m54hd=0
 let M53B = false;   // m53: sample 64x128 / 64x96 wall bases over their full height (2 m / 1.5 m repeat) instead of the top 64 rows every metre. Set by m53.js; ?m53gates=0 leaves it off   // m34: per-cell wall/floor texture overrides, set per level by m34.js (null = engine as before)
 function renderWorld(cam) {
   hazeVivid();
@@ -245,6 +246,7 @@ function renderWorld(cam) {
         if (r1 > r0) {
           const ft = (M34V.f && M34V.f[ci]) || FLOORTEX[FT[ci]]; const td = ft.d; const dec = FDEC.get(ci);   // m34: per-cell floor art override (inert unless m34 fills it). Kill: ?m34tex=0
           const isBlood = FT[ci] === 6;
+          const f54 = M54F, mip54 = !isBlood && !!(window.M21B && M21B.floormip && typeof M21B.floorPix === 'function'), lm54 = RK > 1 && !!(window.M20M && M20M.lmap), inl54 = INL && (RK === 1 || !!(window.M50 && M50.inl));   // m54: per-span invariants (were re-read per pixel). ?m54hd=0 -> as m53
           const PLATG = M39PLAT && f - P.z > 0.1 && eye - f < 0.5;   // m39: a raised top seen at a grazing angle -> footprint mip (Kill: ?m39plat=0)
           for (let r = r0; r < r1; r++) {
             let dist = (eye - f) * EP / (r + 0.5 - hor);
@@ -254,13 +256,13 @@ function renderWorld(cam) {
             let tu = (fx * 64) | 0, tv = (fy * 64) | 0;
             if (isBlood) { tu = (tu + ((SH.t * 6) | 0)) & 63; tv = (tv + ((Math.sin(SH.t + fx * 6) * 3) | 0)) & 63; }
             let p = td[tv * 64 + tu];
-            if (!isBlood && window.M21B && M21B.floormip && (dist > 1.15 || PLATG) && typeof M21B.floorPix === 'function') { const mq = PLATG ? M21B.floorPix(ft, fx, fy, dist, eye - f) : M21B.floorPix(ft, fx, fy, dist); if (mq != null) p = mq; }
+            if (f54 ? (mip54 && (dist > 1.15 || PLATG)) : (!isBlood && window.M21B && M21B.floormip && (dist > 1.15 || PLATG) && typeof M21B.floorPix === 'function')) { const mq = PLATG ? M21B.floorPix(ft, fx, fy, dist, eye - f) : M21B.floorPix(ft, fx, fy, dist); if (mq != null) p = mq; }
             if (dec) { const a = dec[((fy * DEC) | 0) * DEC + ((fx * DEC) | 0)]; if (a > 18) { const bc = BLOODC[a]; p = a > 90 ? (0xff000000 | bc) : (p & 0xff000000) | (((((p & 0xff) + (bc & 0xff)) >> 1)) | ((((p >> 8) & 0xff) >> 2) << 8) | (((((p >> 16) & 0xff) + ((bc >> 16) & 0xff)) >> 2) << 16)); } }
             let hk = dist * HZR; if (hk > HZM) hk = HZM; const ik = 1 - hk;
             if (isBlood) shadeK(r * EW + col, p, dist, 1.3 * ik, 1.1 * ik, 1.1 * ik, HZ[0] * hk, HZ[1] * hk, HZ[2] * hk, ik);   // blood is already a flat 1.3/1.1/1.1 shade (no lightmap); keep m49 path
-            else if (INL && (RK === 1 || (window.M50 && M50.inl)) && (p >>> 24) !== 250) {   // m50: inlined lightAt+shadeK in HD. Uses m20m bilinear when lmap is on (same look). ?m50=0 -> Classic-only INL, as before
+            else if ((f54 ? inl54 : (INL && (RK === 1 || (window.M50 && M50.inl)))) && (p >>> 24) !== 250) {   // m50: inlined lightAt+shadeK in HD. Uses m20m bilinear when lmap is on (same look). ?m50=0 -> Classic-only INL, as before
               let lr, lg, lb;
-              if (RK > 1 && window.M20M && M20M.lmap) {
+              if (f54 ? lm54 : (RK > 1 && window.M20M && M20M.lmap)) {
                 let fx = wx * LR, fy = wy * LR, x0 = Math.floor(fx), y0 = Math.floor(fy); const tx = fx - x0, ty = fy - y0;
                 if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x0 >= LW) x0 = LW - 1; if (y0 >= LHh) y0 = LHh - 1;
                 let x1 = x0 + 1, y1 = y0 + 1; if (x1 >= LW) x1 = LW - 1; if (y1 >= LHh) y1 = LHh - 1;
@@ -292,7 +294,7 @@ function renderWorld(cam) {
             for (let r = r0; r < r1; r++) { let v = ((r - hor) / RK + skyO) | 0; if (v < 0) v = 0; if (v > skyM) v = skyM; PIX[r * EW + col] = skyT.d[v * 512 + skyU]; ZB[r * EW + col] = 1e9; }
           } else {
             const td = CEILTEX[CT[ci]].d;
-            const inlC = INL && RK > 1 && window.M50 && M50.inl;   // m50: inlined ceiling lighting in HD only. ?m50=0 -> lightAt+shadePix, as before
+            const inlC = INL && RK > 1 && window.M50 && M50.inl; const lmC54 = M54F && !!(window.M20M && M20M.lmap);   // m50: inlined ceiling lighting in HD only. ?m50=0 -> lightAt+shadePix, as before
             for (let r = r0; r < r1; r++) {
               let dist = (c - eye) * EP / (hor - (r + 0.5));
               if (dist < d0) dist = d0; if (dist > d1) dist = d1;
@@ -302,7 +304,7 @@ function renderWorld(cam) {
               if (inlC && (p >>> 24) !== 250) {
                 let hk = dist * HZR; if (hk > HZM) hk = HZM; const ik = 1 - hk;
                 let lr, lg, lb;
-                if (window.M20M && M20M.lmap) {
+                if (M54F ? lmC54 : (window.M20M && M20M.lmap)) {
                   let fx = wx * LR, fy = wy * LR, x0 = Math.floor(fx), y0 = Math.floor(fy); const tx = fx - x0, ty = fy - y0;
                   if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x0 >= LW) x0 = LW - 1; if (y0 >= LHh) y0 = LHh - 1;
                   let x1 = x0 + 1, y1 = y0 + 1; if (x1 >= LW) x1 = LW - 1; if (y1 >= LHh) y1 = LHh - 1;
@@ -389,6 +391,7 @@ function drawFace(col, r0, r1, d, hor, eye, def, u, wint, key, hx, hy, side, zb 
     tallU = Math.max(0, Math.min(tall.t.w - 1, (uu * tall.t.w) | 0));
   }
   const dec = key >= 0 ? WDEC.get(key) : null; const du = (u * DEC) | 0;
+  const hdfix54 = M54F && RK > 1 && !!(window.M20M && M20M.hdfix);   // m54: hoisted out of the pixel loop
   for (let r = r0; r < r1; r++) {
     const z = eye + (hor - (r + 0.5)) * d / EP;
     let p;
@@ -404,7 +407,7 @@ function drawFace(col, r0, r1, d, hor, eye, def, u, wint, key, hx, hy, side, zb 
     // v2.3 contact shadow at the wall foot + soft falloff toward the top of tall walls
     let ao = 1; const hz = z - zb; if (hz < 0.5) ao = 0.58 + 0.42 * (hz < 0 ? 0 : hz * 2);
     const tz = zt - z; if (zt < 50 && tz < 0.35) ao *= 0.8 + 0.2 * (tz / 0.35);
-    if (ao < 1) { let rr = r, cc = col; if (window.M20M && M20M.hdfix && typeof RK === 'number' && RK > 1) { rr = (r / RK) | 0; cc = (col / RK) | 0; } const da = ((rr + cc) & 1) ? 0.03 : 0; ao += da; shadeK(r * EW + col, p, d, lr * ao, lg * ao, lb * ao, ar, ag, ab, ik); }
+    if (ao < 1) { let rr = r, cc = col; if (M54F ? hdfix54 : (window.M20M && M20M.hdfix && typeof RK === 'number' && RK > 1)) { rr = (r / RK) | 0; cc = (col / RK) | 0; } const da = ((rr + cc) & 1) ? 0.03 : 0; ao += da; shadeK(r * EW + col, p, d, lr * ao, lg * ao, lb * ao, ar, ag, ab, ik); }
     else if (INL && (p >>> 24) !== 250) {
       let R = (p & 255) * lr + ar, G_ = ((p >> 8) & 255) * lg + ag, B = ((p >> 16) & 255) * lb + ab;
       if (R > 255) R = 255; if (G_ > 255) G_ = 255; if (B > 255) B = 255;
