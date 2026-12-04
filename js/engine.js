@@ -204,7 +204,8 @@ const _l = [0, 0, 0];
 // m21z perf: shading inlined in the hot loops (identical math; avoids a boxed-double call per pixel). Kill: ?inline=0
 let INL = !/[?&](inline|m21z|m21)=0/.test(location.search);
 let LBr = null, LBg = null, LBb = null;   // m50: flicker-baked lightmap (identical to lightAt corners), reused each HD frame
-const M34V = { w: null, f: null };   // m34: per-cell wall/floor texture overrides, set per level by m34.js (null = engine as before)
+const M34V = { w: null, f: null };
+let M53B = false;   // m53: sample 64x128 / 64x96 wall bases over their full height (2 m / 1.5 m repeat) instead of the top 64 rows every metre. Set by m53.js; ?m53gates=0 leaves it off   // m34: per-cell wall/floor texture overrides, set per level by m34.js (null = engine as before)
 function renderWorld(cam) {
   hazeVivid();
   // a camera sitting exactly on a cell edge gives a zero-length first step (div by 0 -> whole columns of sky); nudge it
@@ -378,6 +379,7 @@ function drawFace(col, r0, r1, d, hor, eye, def, u, wint, key, hx, hy, side, zb 
   const lr = _l[0] * sideK * ik, lg = _l[1] * sideK * ik, lb = _l[2] * sideK * ik;
   const ar = HZ[0] * hk, ag = HZ[1] * hk, ab = HZ[2] * hk;
   const base = def.base; const bd = base.d;
+  const bh64 = !M53B || base.h === 64 || !base.h || base.w !== 64, bper = bh64 ? 1 : 64 / base.h, bhm = bh64 ? 63.99 : base.h - 0.01;
   const tu = (u * 64) | 0;
   const tall = def.tall;
   let tallU = 0;
@@ -395,7 +397,8 @@ function drawFace(col, r0, r1, d, hor, eye, def, u, wint, key, hx, hy, side, zb 
       const tv = Math.min(tall.t.h - 1, (tf * tall.t.h) | 0);
       p = tall.t.d[tv * tall.t.w + tallU];
     } else {
-      let fz = z - Math.floor(z); const tv = ((1 - fz) * 63.99) | 0; p = bd[tv * 64 + tu];
+      if (bh64) { let fz = z - Math.floor(z); const tv = ((1 - fz) * 63.99) | 0; p = bd[tv * 64 + tu]; }
+      else { const zz = z * bper; const fz = zz - Math.floor(zz); const tv = ((1 - fz) * bhm) | 0; p = bd[tv * 64 + tu]; }   // m53
     }
     if (dec) { const row = ((WZ0 - z) * DEC) | 0; if (row >= 0 && row < 128) { const a = dec[row * DEC + du]; if (a > 20) { const bc = BLOODC[a]; p = 0xff000000 | (a > 100 ? bc : ((((p & 0xff) + (bc & 0xff)) >> 1) | ((((p >> 8) & 0xff) >> 2) << 8) | (((((p >> 16) & 0xff) + ((bc >> 16) & 0xff)) >> 2) << 16))); } } }
     // v2.3 contact shadow at the wall foot + soft falloff toward the top of tall walls
