@@ -205,6 +205,7 @@ const _l = [0, 0, 0];
 let INL = !/[?&](inline|m21z|m21)=0/.test(location.search);
 let LBr = null, LBg = null, LBb = null;   // m50: flicker-baked lightmap (identical to lightAt corners), reused each HD frame
 const M34V = { w: null, f: null };
+let M56F = !/[?&](m56|m56perf)=0(&|$)/.test(location.search);   // m56: inline m35 floor-mip fast path (same result). Kill: ?m56perf=0
 let M54F = !/[?&](m54|m54hd)=0(&|$)/.test(location.search);   // m54: hoisted per-span invariants in the floor / ceiling loops (identical output). Kill: ?m54hd=0
 let M53B = false;   // m53: sample 64x128 / 64x96 wall bases over their full height (2 m / 1.5 m repeat) instead of the top 64 rows every metre. Set by m53.js; ?m53gates=0 leaves it off   // m34: per-cell wall/floor texture overrides, set per level by m34.js (null = engine as before)
 function renderWorld(cam) {
@@ -246,7 +247,7 @@ function renderWorld(cam) {
         if (r1 > r0) {
           const ft = (M34V.f && M34V.f[ci]) || FLOORTEX[FT[ci]]; const td = ft.d; const dec = FDEC.get(ci);   // m34: per-cell floor art override (inert unless m34 fills it). Kill: ?m34tex=0
           const isBlood = FT[ci] === 6;
-          const f54 = M54F, mip54 = !isBlood && !!(window.M21B && M21B.floormip && typeof M21B.floorPix === 'function'), lm54 = RK > 1 && !!(window.M20M && M20M.lmap), inl54 = INL && (RK === 1 || !!(window.M50 && M50.inl));   // m54: per-span invariants (were re-read per pixel). ?m54hd=0 -> as m53
+          const fp56 = M56F && !!(window.M35 && M35.floorOld && M35.k && M35.k.floor), f54 = M54F, mip54 = !isBlood && !!(window.M21B && M21B.floormip && typeof M21B.floorPix === 'function'), lm54 = RK > 1 && !!(window.M20M && M20M.lmap), inl54 = INL && (RK === 1 || !!(window.M50 && M50.inl));   // m54: per-span invariants (were re-read per pixel). ?m54hd=0 -> as m53
           const PLATG = M39PLAT && f - P.z > 0.1 && eye - f < 0.5;   // m39: a raised top seen at a grazing angle -> footprint mip (Kill: ?m39plat=0)
           for (let r = r0; r < r1; r++) {
             let dist = (eye - f) * EP / (r + 0.5 - hor);
@@ -256,7 +257,7 @@ function renderWorld(cam) {
             let tu = (fx * 64) | 0, tv = (fy * 64) | 0;
             if (isBlood) { tu = (tu + ((SH.t * 6) | 0)) & 63; tv = (tv + ((Math.sin(SH.t + fx * 6) * 3) | 0)) & 63; }
             let p = td[tv * 64 + tu];
-            if (f54 ? (mip54 && (dist > 1.15 || PLATG)) : (!isBlood && window.M21B && M21B.floormip && (dist > 1.15 || PLATG) && typeof M21B.floorPix === 'function')) { const mq = PLATG ? M21B.floorPix(ft, fx, fy, dist, eye - f) : M21B.floorPix(ft, fx, fy, dist); if (mq != null) p = mq; }
+            if (f54 ? (mip54 && (dist > 1.15 || PLATG)) : (!isBlood && window.M21B && M21B.floormip && (dist > 1.15 || PLATG) && typeof M21B.floorPix === 'function')) { let mq; if (fp56 && !PLATG && ft && ft._m21m1 && M21B.floormip) { const mip = dist > 2.8 ? ft._m21m2 : ft._m21m1; if (mip) { const s5 = mip.w; let x5 = (fx * s5) | 0, y5 = (fy * s5) | 0; if (x5 < 0) x5 = 0; if (y5 < 0) y5 = 0; if (x5 >= s5) x5 = s5 - 1; if (y5 >= s5) y5 = s5 - 1; mq = mip.d[y5 * s5 + x5]; } else mq = M21B.floorPix(ft, fx, fy, dist); } else mq = PLATG ? M21B.floorPix(ft, fx, fy, dist, eye - f) : M21B.floorPix(ft, fx, fy, dist); if (mq != null) p = mq; }
             if (dec) { const a = dec[((fy * DEC) | 0) * DEC + ((fx * DEC) | 0)]; if (a > 18) { const bc = BLOODC[a]; p = a > 90 ? (0xff000000 | bc) : (p & 0xff000000) | (((((p & 0xff) + (bc & 0xff)) >> 1)) | ((((p >> 8) & 0xff) >> 2) << 8) | (((((p >> 16) & 0xff) + ((bc >> 16) & 0xff)) >> 2) << 16)); } }
             let hk = dist * HZR; if (hk > HZM) hk = HZM; const ik = 1 - hk;
             if (isBlood) shadeK(r * EW + col, p, dist, 1.3 * ik, 1.1 * ik, 1.1 * ik, HZ[0] * hk, HZ[1] * hk, HZ[2] * hk, ik);   // blood is already a flat 1.3/1.1/1.1 shade (no lightmap); keep m49 path
