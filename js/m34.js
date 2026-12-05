@@ -123,7 +123,7 @@
           if (pool) for (const p of pool) { if (!p.on || n >= cap || !(p.x > 0)) continue; if (Math.abs(p.x - P.x) + Math.abs(p.y - P.y) > 16) continue; n++; L11(p.x, p.y, p.kind === 'beam' ? 3.2 : 2.6, spcCol(p), 0.55, 0.02); }
           for (const p of G.projectiles) {
             if (n >= cap) break; if (p.dead || !(p.life > 0)) continue; if (Math.abs(p.x - P.x) + Math.abs(p.y - P.y) > 14) continue;
-            const c = p.type === 'fireball' ? (p.spr ? [0.75, 0.45, 1.0] : [1.0, 0.45, 0.12]) : p.type === 'wisp' ? [0.4, 1.0, 0.8] : p.type === 'bloodwave' ? [1.0, 0.15, 0.25] : null;
+            const c = p.type === 'fireball' ? (p.spr ? [0.75, 0.45, 1.0] : [1.0, 0.45, 0.12]) : p.type === 'wisp' ? [0.4, 1.0, 0.8] : p.type === 'bloodwave' ? (p.m57g ? [1.0, 0.8, 0.35] : [1.0, 0.15, 0.25]) : null;
             if (!c) continue; n++; L11(p.x, p.y, 2.4, c, 0.5, 0.02);
           }
         } catch (e) { fail('mov', e); }

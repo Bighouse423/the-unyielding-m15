@@ -91,7 +91,7 @@
       try {
         if (G.projectiles) for (const p of G.projectiles) {
           if (p.dead) continue;
-          S.push({ tex: 'glow_w', x: p.x, y: p.y, z: p.z - 0.1, w: p.type === 'bloodwave' ? 1.7 : 0.7, h: p.type === 'bloodwave' ? 0.7 : 0.7, add: true, alpha: 0.55, lit: false, tint: p.type === 'bloodwave' ? [255, 40, 70, 1] : [255, 210, 80, 1], dep2: 0.02 });
+          S.push({ tex: 'glow_w', x: p.x, y: p.y, z: p.z - 0.1, w: p.type === 'bloodwave' ? 1.7 : 0.7, h: p.type === 'bloodwave' ? 0.7 : 0.7, add: true, alpha: 0.55, lit: false, tint: p.type === 'bloodwave' ? (p.m57g ? [255, 210, 90, 1] : [255, 40, 70, 1]) : [255, 210, 80, 1], dep2: 0.02 });
         }
       } catch (e) {}
       return S;
