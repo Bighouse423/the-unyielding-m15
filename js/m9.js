@@ -623,6 +623,7 @@
 (function () {
   const UI = M9.ui, S = () => SAVE.m9;
   const TABS = ['RECORD', 'FEATS', 'LORE', 'GARB', 'TRIALS', 'STORY'].concat(/[?&]m11=0/.test(location.search) ? [] : ['ARMORY'], ['CREDITS']);   // m11: ARMORY tab (drawn by m11d)
+  M9.TABS = TABS;   // m58: read-only view of the tab list
   const PX = 20, PY = 8, PW = W - 40, PH = H - 16, CY = PY + 42, VIS = 14, RH = 13;
   M9.openCodex = function (tab, from) {
     UI.kind = 'codex'; UI.tab = typeof tab === 'number' ? tab : Math.max(0, TABS.indexOf(tab || 'RECORD')); UI.sel = 0; UI.top = 0; UI.t = 0; UI.then = null;
@@ -722,6 +723,7 @@
       fitBlock(ctx, 'Replay the scenes you have earned.', cx + 300, CY + 4, 200, 20, '#a090b0', 'center', 1, 10);
     } else if (T === 'ARMORY') {
       if (M9.armoryDraw) M9.armoryDraw(ctx, L, drawRows, { cx, cw, CY, PX, PW, PY, PH, VIS, RH, sel: UI.sel });
+    } else if (T === 'CREDITS' && window.M58 && M58.k && M58.k.credits && M58.codexCredits) { M58.codexCredits(ctx, CY, PY, PH);   // m58: real credits + ENTER rolls them (?m58credits=0 -> old page)
     } else if (T === 'CREDITS') {
       let y = CY + 2; const C = (s, c, sc = 1) => { text(ctx, s, W / 2, y, c, 'center', sc); y += sc === 2 ? 20 : 12; };
       C('THE UNYIELDING', '#ff4060', 2); y += 2;
