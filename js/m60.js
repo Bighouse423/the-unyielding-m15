@@ -5,12 +5,14 @@
 //   ?m60look=0  -> no lighting/edge pass   (sub: ?m60edge=0 ?m60rim=0 ?m60grade=0 ?m60bloom=0)
 //   ?m60hit=0   -> no extra hit FX
 //   ?m60anim=0  -> no extra animation (enemy breathing/lean/anticipation/flinch/death weight, weapon smears, follow-through)
+//   ?m60smear=1 -> m60c: re-enable the m60b per-weapon swing trails (off by default per t502u; comparison only)
 //   ?m60gmode=mul -> A/B only: old two-composite multiply grade instead of the zero-cost vignette-blit grade
 // m60b perf: HD edge/rim run on the 2x grid; grade rides the existing FX.vig blit; smears are 2 strokes.
 (function () {
   const Q = location.search, z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q);
   const off = z('m60');
   const M = window.M60 = { on: !off, k: { fall: !off && !z('m60fall'), look: !off && !z('m60look'), hit: !off && !z('m60hit'), anim: !off && !z('m60anim') }, n: {}, err: [], hooks: {} };
+  M.k.smear = !off && /[?&]m60smear=1(&|$)/.test(Q);   // m60c (t502u): swing trails OFF unless ?m60smear=1 (comparison only)
   M.k.edge = M.k.look && !z('m60edge'); M.k.rim = M.k.look && !z('m60rim'); M.k.grade = M.k.look && !z('m60grade'); M.k.bloom = M.k.look && !z('m60bloom');
   const fail = (t, e) => { if (M.err.length < 20) M.err.push(t + ': ' + (e && e.message || e)); };
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };
@@ -346,7 +348,7 @@
         if (live && ctx) {
           if (M.k.grade && M.gmode === 'mul') drawGrade(ctx);
           if (M.imp > 0) { if (M.k.hit) drawImpact(ctx); M.imp -= Math.max(dt, 0.016); }
-          if (M.k.anim && G.state === 'play') drawSmear(ctx);
+          if (M.k.smear && G.state === 'play') drawSmear(ctx);   // m60c: off by default (t502u)
         }
       } catch (e) { fail('grade', e); M.k.grade = false; }
       return _ds.apply(this, arguments);
