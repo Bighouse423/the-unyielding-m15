@@ -157,13 +157,14 @@
       _dr.apply(this, arguments);
       try {
         if (!ctx || (RUN && RUN.resT) < 0.35) return;
+        if (RUN && RUN.winScreen && !/[?&]m59winfix=0(&|$)/.test(location.search)) return;   // m59: nothing draws over the VICTORY screen (it has its own choices)
         const W = ctx.canvas.width, H = ctx.canvas.height;
         // sit between the relic row (~204) and the m15c prompts (y=244)
-        if (M.nextgoal) {
+        if (M.nextgoal && !(window.M59 && M59.on && (RUN.m59r || (RUN.m59d && M59.k.daily)))) {   // m59: the rush / daily line takes this row
           const ng = nextGoal();
           if (ng) text(ctx, ng, W / 2, 226, '#ffe080', 'center');
         }
-        if (M.retry && RUN.resT > 1.2) text(ctx, 'R  RETRY NOW', W / 2, 256, '#ffd0a0', 'center');
+        if (M.retry && RUN.resT > 1.2 && !(RUN.m12daily && window.M59 && M59.on)) text(ctx, 'R  RETRY NOW', W / 2, 256, '#ffd0a0', 'center');   // m59: the Daily Descent tag owns this row
       } catch (e) { fail('res', e); }
     };
     drawResults._m21g = 1;
@@ -171,7 +172,7 @@
       const _ri = resultsInput;
       resultsInput = function (rdt) {
         try {
-          if (M.retry && RUN && RUN.resT > 0.5 && (KP.KeyR || KP.PadRestart)) { doRetry(); return; }
+          if (M.retry && RUN && RUN.resT > 0.5 && !(RUN.winScreen && !/[?&]m59winfix=0(&|$)/.test(location.search)) && (KP.KeyR || KP.PadRestart)) { doRetry(); return; }
         } catch (e) { fail('ri', e); }
         return _ri.apply(this, arguments);
       };

@@ -114,7 +114,7 @@
   // resultsInput "again" from a daily run starts a normal run (the seeded stream is gone); results show the tag
   const fmt = s => { s = s | 0; return ((s / 60) | 0) + ':' + pad(s % 60); };
   if (window.M8DRAW) M8DRAW.push(function (ctx) {
-    if (G.state === 'results' && RUN.m12daily) { text(ctx, 'DAILY DESCENT  ' + RUN.m12daily, W / 2, 258, '#ffe080', 'center'); return true; }
+    if (G.state === 'results' && RUN.m12daily && !(RUN.winScreen && !/[?&]m59winfix=0(&|$)/.test(location.search))) { text(ctx, 'DAILY DESCENT  ' + RUN.m12daily, W / 2, 258, '#ffe080', 'center'); return true; }
     if (!(F.hist && G.state === 'title')) return false;
     const h = loadH();
     ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(8,2,14,0.95)'; ctx.fillRect(40, 18, 400, 234); ctx.fillStyle = '#e0b850'; ctx.fillRect(40, 18, 400, 1); ctx.fillRect(40, 251, 400, 1);
