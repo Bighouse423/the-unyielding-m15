@@ -1199,9 +1199,10 @@ function updateProjectiles(dt) {
     p.life -= dt; if (p.life <= 0) { p.dead = true; continue; }
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
     const c = cellAt(p.x, p.y);
-    if (c < 0 || SOLID[c] || FH[c] > p.z) { p.dead = true; sparks(p.x, p.y, p.z, 12, p.type === 'bloodwave' ? RGB(255, 40, 60) : RGB(255, 150, 40)); if (p.type === 'bloodwave') { paintFloor(p.x, p.y, 0.4, 200); wallSplatNear(p.x, p.y, 0.6); } continue; }
+    if (c < 0 || SOLID[c] || FH[c] > p.z) { p.dead = true; sparks(p.x, p.y, p.z, 12, p.type === 'bloodwave' ? RGB(255, 40, 60) : RGB(255, 150, 40)); if (p.type === 'bloodwave' && !p.m57g) { paintFloor(p.x, p.y, 0.4, 200); wallSplatNear(p.x, p.y, 0.6); } continue; }
     if (p.type === 'fireball' && Math.random() < 0.6) addP({ k: 'ember', x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0.4, size: 0.04, col: RGB(255, 140, 30), life: 0.35 });
-    if (p.type === 'bloodwave' && Math.random() < 0.8) { paintFloor(p.x, p.y, 0.12, 120); addP({ k: 'blood', x: p.x + rand(-0.3, 0.3), y: p.y + rand(-0.3, 0.3), z: p.z, vx: 0, vy: 0, vz: 1.5, size: 0.05, col: MAT.flesh[1], life: 1, mat: 'flesh' }); }
+    if (p.type === 'bloodwave' && p.m57g && Math.random() < 0.6) addP({ k: 'spark', x: p.x + rand(-0.3, 0.3), y: p.y + rand(-0.3, 0.3), z: p.z, vx: 0, vy: 0, vz: 1.2, size: 0.04, col: RGB(255, 215, 110), life: 0.45 });   // m57: Holy Greatsword wave is gold light, not blood
+    else if (p.type === 'bloodwave' && Math.random() < 0.8) { paintFloor(p.x, p.y, 0.12, 120); addP({ k: 'blood', x: p.x + rand(-0.3, 0.3), y: p.y + rand(-0.3, 0.3), z: p.z, vx: 0, vy: 0, vz: 1.5, size: 0.05, col: MAT.flesh[1], life: 1, mat: 'flesh' }); }
     if (p.reflected) {
       for (const e of G.enemies) { if (!e.alive) continue; if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + 0.3 && p.z > e.z && p.z < e.z + e.h) { p.dead = true; damageEnemy(e, 34, { dx: p.vx / 7, dy: p.vy / 7, kb: 2, heavy: true, src: 'reflect', col: '#ffc040' }); break; } }
       continue;

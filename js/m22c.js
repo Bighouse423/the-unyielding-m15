@@ -146,8 +146,9 @@
   // ---------- launch: swords ----------
   const handPos = () => { const f = fw(); return { x: P.x + f.x * 0.55, y: P.y + f.y * 0.55, z: P.z + 1.05 }; };
   function aimDz() { return Math.max(-0.5, Math.min(0.5, -(P.pitch || 0) / 300)); }
-  function beam(k, o) { const h = handPos(), f = fw(); return spawn(Object.assign({ kind: 'beam', key: k, x: h.x, y: h.y, z: P.z + 0.95, dx: f.x, dy: f.y, sp: 14, range: 8, w: 0.9, maxHits: 99, dmg: 20, col: SW[k].col, rgb: SW[k].rgb, style: k }, o)); }
+  function beam(k, o) { if (window.M57 && M57.tune) o = M57.tune(k, o); const h = handPos(), f = fw(); return spawn(Object.assign({ kind: 'beam', key: k, x: h.x, y: h.y, z: P.z + 0.95, dx: f.x, dy: f.y, sp: 14, range: 8, w: 0.9, maxHits: 99, dmg: 20, col: SW[k].col, rgb: SW[k].rgb, style: k }, o)); }
   function thrown(k, o) {
+    if (window.M57 && M57.tune) o = M57.tune(k, o);   // m57 weapon tuning (inert unless m57 sets it). Kill: ?m57wpn=0
     const h = handPos(), f = fw();
     const p = spawn(Object.assign({ kind: 'throw', key: k, x: h.x, y: h.y, z: P.z + 1.0, dx: f.x, dy: f.y, sp: 14, range: 10, phase: 'out', dmg: 30, ret: 20, tex: wtex(k), col: SW[k].col, rgb: SW[k].rgb, style: k, size: 0.9 }, o));
     if (p && HAND) { M.empty = p; P.c2empty = 1; }
@@ -331,7 +332,7 @@
       for (const e of eHitsLine(p.x, p.y, p.z, p.size * 0.4)) {
         if (p.hit.has(e)) continue; p.hit.add(e);
         hurt(e, p.ret, p, { col: p.col, kb: p.drag ? 0 : 2, noHeavy: 1 });
-        if (p.drag && alive(e)) pull(e, P.x, P.y, 5);
+        if (p.drag && alive(e)) pull(e, P.x, P.y, p.pull || 5);
         if (p.drag && !alive(e)) { heal(2); }
       }
     }
@@ -361,7 +362,7 @@
   }
   function strike(p) { // halberd lightning
     const up = LEVEL.m20 && FL && FL.cur && FL.defs[FL.cur] && FL.defs[FL.cur].which === 'up';
-    const dmg = up ? 34 : 22; aoe(p.x, p.y, 1.8, dmg, null, { noHeavy: 1, src: 'magic', col: '#c0e0ff', kb: 2 }, e => stagger(e, 0.3));
+    const dmg = up ? 34 : 22; aoe(p.x, p.y, p.sr || 1.8, dmg, null, { noHeavy: 1, src: 'magic', col: '#c0e0ff', kb: 2 }, e => stagger(e, 0.3));
     spawn({ kind: 'bolt', key: 'halberd', x: p.x, y: p.y, z: floorAt(p.x, p.y), life: 0.4, col: '#d8e4ff', rgb: [200, 215, 255], seed: Math.random() * 1000 });
     fx({ k: 'ring', x: p.x, y: p.y, z: floorAt(p.x, p.y) + 0.08, sz: 3.6, col: [190, 210, 255], life: 0.4 });
     lite(p.x, p.y, 7, [0.75, 0.85, 1], 2.6, 0.3); G.flashR = Math.max(G.flashR || 0, 0.12); shake(8);
