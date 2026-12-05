@@ -260,14 +260,15 @@
           const b = FL.boss; if (!b || !b.alive) return;
           G.enemies = G.enemies.filter(q => q === b || (q.d && q.d.boss)); G.projectiles.length = 0;
           let x = b.x + 4.5, y = b.y; if (isSolid(cellAt(x, y))) { x = b.x; y = b.y + 4.5; } if (isSolid(cellAt(x, y))) { x = b.x - 4.5; y = b.y; }
-          GAME.tp(x, y, Math.atan2(b.y - y, b.x - x)); P.hp = P.maxhp; M.dbg.placed++; clearInterval(iv); return;
+          if (window.M60 && M60.k && M60.k.fall && M60.safeNear) { const f = M60.safeNear(b.x, b.y, 4.5); if (f) { x = f[0]; y = f[1]; } }
+          GAME.tp(x, y, Math.atan2(b.y - y, b.x - x)); if (window.M60 && M60.setSafe) M60.setSafe(); P.hp = P.maxhp; M.dbg.placed++; clearInterval(iv); return;
         }
         if (GF === 's9c' && !GB) { clearInterval(iv); return; }
         if (GF === 's9c') { if (!FL || !FL.cur) return; const b = FL.boss; if (!b) return; G.enemies = G.enemies.filter(q => q === b || (q.d && q.d.boss)); GAME.tp(b.x + 4.5, b.y, Math.PI); M.dbg.placed++; clearInterval(iv); return; }
         if (GB) {
           const c = LEVEL.checkpoints && LEVEL.checkpoints[1]; if (!c) return;
           G.enemies = G.enemies.filter(e => (e.d && e.d.boss) || e === G.boss);
-          G.checkpoint = 1; GAME.tp(c.x, c.y, c.ang); P.hp = P.maxhp; M.dbg.placed++; clearInterval(iv);
+          G.checkpoint = 1; GAME.tp(c.x, c.y, c.ang); if (window.M60 && M60.setSafe) M60.setSafe(); P.hp = P.maxhp; M.dbg.placed++; clearInterval(iv);
           setTimeout(() => { try { toast('BOSS PRACTICE', 'The gate is ahead. Progress is NOT saved.', '#80ffb0', 3); } catch (e) { } }, 300);
         }
       } catch (e) { fail('practice', e); clearInterval(iv); }

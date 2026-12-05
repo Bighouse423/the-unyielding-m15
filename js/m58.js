@@ -25,6 +25,7 @@
     h('MUSIC'); n('ORIGINAL SONGS BY DANIEL CASAGRANDE ("BIGHOUSE")'); n('MADE WITH SUNO', NOTE); gap(4);
     for (const s of ['THE UNYIELDING', 'BIGHOUSE THEME', 'SHADOW BLADES', 'ECHOES OF BATTLE', 'ECHOES OF BATTLE II', 'SHADOWED DEPTHS', 'GAME OVER, FRIEND']) n(s, '#e8d8ff');
     gap();
+    if (!/[?&]m60=0(&|$)/.test(location.search)) { h('DEVELOPMENT ASSISTANT'); n('NEWHOMESLICE (GROK BOT)'); gap(); } // m60 (t497u)
     h('SOUND EFFECTS'); n('MADE WITH ELEVENLABS'); n('ADDITIONAL SOUNDS SYNTHESIZED IN-ENGINE', NOTE); gap();
     h('ART'); n('CHARACTER, ENEMY, WEAPON AND STORY ART'); n('CREATED WITH GROK', NOTE); n('ADDITIONAL ART CREDITS: [TO CONFIRM]', TBD); gap(4);
     n('WALLS, FLOORS, SKIES AND EFFECTS: PROCEDURAL', NOTE); gap();
@@ -70,10 +71,13 @@
     const u = UI(); ensure();
     ctx.fillStyle = '#07000d'; ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < 40; i++) { const sx = (i * 97.3) % W, sp = 6 + (i * 13) % 14, y = (u.t * sp + i * 37) % (H + 10) - 5; ctx.fillStyle = i % 3 ? 'rgba(255,210,90,0.35)' : 'rgba(170,120,255,0.3)'; ctx.fillRect(Math.round(sx + Math.sin(u.t * 0.7 + i) * 4), Math.round(H - y), 1, 1); }
+    const clip60 = !/[?&](m60|m60roll)=0(&|$)/.test(location.search); // m60: roll clipped between a top band and a solid footer band
+    if (clip60) { ctx.save(); ctx.beginPath(); ctx.rect(0, 22, W, H - 22 - 30); ctx.clip(); }
     let y = H + 6 - u.y;
     for (const l of CR) { const hh = lineH(l); if (l[0] && y > -30 && y < H + 4) { const sc = l[2]; text(ctx, l[0], W / 2 + (sc > 1 ? 1 : 0), y + (sc > 1 ? 1 : 0), '#2a0a3a', 'center', sc); text(ctx, l[0], W / 2, y, l[1], 'center', sc); } y += hh; }
     const g = ctx.createLinearGradient(0, 0, 0, 34); g.addColorStop(0, 'rgba(7,0,13,1)'); g.addColorStop(1, 'rgba(7,0,13,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 34);
     const g2 = ctx.createLinearGradient(0, H - 30, 0, H); g2.addColorStop(0, 'rgba(7,0,13,0)'); g2.addColorStop(1, 'rgba(7,0,13,1)'); ctx.fillStyle = g2; ctx.fillRect(0, H - 30, W, 30);
+    if (clip60) { ctx.restore(); ctx.fillStyle = '#07000d'; ctx.fillRect(0, H - 26, W, 26); ctx.fillStyle = 'rgba(170,120,255,0.25)'; ctx.fillRect(W / 2 - 150, H - 27, 300, 1); }
     if (u.t > 1) text(ctx, G.inputMode === 'pad' ? 'HOLD CROSS: FASTER   CIRCLE: SKIP' : 'HOLD ENTER: FASTER   ESC: SKIP', W / 2, H - 11, '#6a5a80', 'center');
   }
   const VT = 6.2;
