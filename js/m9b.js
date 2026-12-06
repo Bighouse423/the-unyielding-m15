@@ -179,7 +179,7 @@
     shield(ctx, sx, sy, rot, sc, ex) {
       const L = lvl(); if (!L || !active) return; const t = G.t, x = lay(ctx);
       const up = P.shieldUp ? P.raise || 1 : 0, col = up ? '#60ffb0' : '#c090ff', col2 = '#ffd060';
-      const g = glowOf('vm_shield_in', col, 0), g2 = glowOf('vm_shield_in', col2, 0); const im = Engine.imgs.vm_shield_in; if (!g || !im) return;
+      const SN = (window.M63 && M63.sn) ? M63.sn() : 'vm_shield_in'; if (SN === 'm63_none') return; const g = glowOf(SN, col, 0), g2 = glowOf(SN, col2, 0); const im = Engine.imgs[SN]; if (!g || !im) return;
       x.save(); x.translate(Math.round(sx), Math.round(sy)); x.rotate(rot); x.scale(sc * ex, sc); x.globalCompositeOperation = 'lighter';
       x.globalAlpha = 0.22 + 0.12 * Math.sin(t * 2.2) + 0.25 * up; x.drawImage(g, -PAD, -PAD);
       const cx = im.width / 2, cy = im.height / 2;

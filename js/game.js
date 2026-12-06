@@ -745,7 +745,7 @@ function updatePlayer(dt) {
   P.swapLbl = Math.max(0, P.swapLbl - dt);
   // shield: hold the off-hand button with the shield equipped (or any dedicated block key); tap = parry window
   const offHeld = MB[2] || K.KeyK || (typeof PAD !== 'undefined' && PAD.l2);
-  const wantShield = P.off === 'shield' && P.swapT <= 0 && (offHeld || quickShield);
+  const wantShield = P.off === 'shield' && P.swapT <= 0 && !P.m63out && (offHeld || quickShield);   // m63: no block while the thrown shield is out
   if (wantShield && !P.shieldUp) { P.shieldUp = true; P.shieldT = 0; }
   if (!wantShield) P.shieldUp = false;
   if (P.shieldUp) P.shieldT += dt;
@@ -1213,7 +1213,7 @@ function updateProjectiles(dt) {
       const r = hurtPlayer(p.dmg, p.x - p.vx * 0.1, p.y - p.vy * 0.1, { src: null });
       if (p.onHit) p.onHit(r);
       if (r === 'dodged') continue;
-      if (r === 'parry' && p.type === 'fireball') { p.reflected = true; const o = p.owner; const a = o && o.alive ? Math.atan2(o.y - p.y, o.x - p.x) : P.ang; p.vx = Math.cos(a) * 9; p.vy = Math.sin(a) * 9; p.vz = o && o.alive ? ((o.z + o.h / 2) - p.z) / Math.max(0.5, Math.hypot(o.x - p.x, o.y - p.y)) * 9 : 0; p.life = 3; toast('REFLECTED!', '', '#ffc040', 1); continue; }
+      if (r === 'parry' && (p.type === 'fireball' || (window.M63 && M63.refl && M63.refl(p)))) { p.reflected = true; const o = p.owner; const a = o && o.alive ? Math.atan2(o.y - p.y, o.x - p.x) : P.ang; p.vx = Math.cos(a) * 9; p.vy = Math.sin(a) * 9; p.vz = o && o.alive ? ((o.z + o.h / 2) - p.z) / Math.max(0.5, Math.hypot(o.x - p.x, o.y - p.y)) * 9 : 0; p.life = 3; toast('REFLECTED!', '', '#ffc040', 1); continue; }
       p.dead = true; sparks(p.x, p.y, p.z, 10, RGB(255, 140, 40));
     }
   }
@@ -1622,17 +1622,17 @@ function drawViewModel(ctx, cam) {
     if (P.blockShake > 0) { x += Math.sin(t * 70) * 5 * P.blockShake; y += 7 * P.blockShake; rot += 0.12 * P.blockShake * Math.sin(t * 45); }
     if (P.shieldKick > 0) { const k = P.shieldKick; rot -= 0.16 * k; sc += 0.06 * k; y -= 10 * k; x += 10 * k; ex -= 0.06 * k; }
     if (P.bash) { const k = Math.sin(clamp(P.bash.t / 0.38, 0, 1) * Math.PI); x += 55 * k; y -= 24 * k; sc += 0.12 * k; ex += 0.05 * k; }
-    const SI = Engine.imgs.vm_shield_in;
+    const SN = (window.M63 && M63.sn) ? M63.sn() : 'vm_shield_in', SI = Engine.imgs[SN] || Engine.imgs.vm_shield_in;   // m63: Starbreaker disc / empty hand while thrown
     const drawSh = (img, a = 1, op) => { ctx.save(); ctx.globalAlpha = a; if (op) ctx.globalCompositeOperation = op; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(img, 0, 0); ctx.restore(); };
     const SL = (lx, ly) => local(x, y, rot, 1, lx * sc * ex, ly * sc);
     drawSh(SI);
-    if (P.parryFlash > 0) drawSh(tinted('vm_shield_in', '#ffe9a0'), P.parryFlash * 0.4, 'lighter');
-    if (P.shieldUp && P.shieldT < 0.22) drawSh(tinted('vm_shield_in', '#ffffff'), 0.18 * (1 - P.shieldT / 0.22), 'lighter');
+    if (P.parryFlash > 0) drawSh(tinted(SN, '#ffe9a0'), P.parryFlash * 0.4, 'lighter');
+    if (P.shieldUp && P.shieldT < 0.22) drawSh(tinted(SN, '#ffffff'), 0.18 * (1 - P.shieldT / 0.22), 'lighter');
     if (window.WFX) WFX.shield(ctx, x, y, rot, sc, ex);
     const gp = SL(92, 64), fr = rot + Math.atan2(-0.618 * ex, 0.786);
     const fsc = sc * 0.88, wr2 = h3dArm('vm_ls3d', gp[0], gp[1], fr, fsc), el = SL(92 - 0.79 * 230, 64 + 0.62 * 230);   // forearm runs along the shield back
     drawArm3(ctx, Engine.imgs.vm_larm3d, wr2, el[0], el[1]);
-    drawSh(Engine.imgs.vm_shield_strap);   // the enarme strap goes over the forearm
+    if (SN !== 'm63_none') drawSh(Engine.imgs.vm_shield_strap);   // the enarme strap goes over the forearm
     drawH3D(ctx, 'vm_ls3d', gp[0], gp[1], fr, fsc);
   } else {
     // v2.7 whip: slanted rest (handle ~41 deg up-right toward the centre, mirroring the sword) and a real crack:
@@ -1962,7 +1962,7 @@ function drawHUD(ctx, cam, rdt) {
     const ox = 352, oy = py + 3; const sw = P.swapT > 0 ? 1 - Math.abs(1 - 2 * (1 - P.swapT / P.swapDur)) : 0;
     goldFrame(ctx, ox, oy, 28, 26, P.off === 'shield' ? '#60a0ff' : '#30e090');
     ctx.save(); ctx.globalAlpha = 1 - sw * 0.8;
-    if (P.off === 'shield') ctx.drawImage(Engine.imgs.vm_shield, ox + 5, oy + 2, 18, 22); else { const wk = P.wpn && P.wpn.whip, wi = (wk && wk !== 'base' && Engine.imgs['vm_lwhip_' + wk]) || Engine.imgs.vm_lwhip; ctx.drawImage(wi, 10, 14, 92, 110, ox + 4, oy + 2, 20, 23); }
+    if (P.off === 'shield') ctx.drawImage((window.M63 && M63.hud && M63.hud()) || Engine.imgs.vm_shield, ox + 5, oy + 2, 18, 22); else { const wk = P.wpn && P.wpn.whip, wi = (wk && wk !== 'base' && Engine.imgs['vm_lwhip_' + wk]) || Engine.imgs.vm_lwhip; ctx.drawImage(wi, 10, 14, 92, 110, ox + 4, oy + 2, 20, 23); }
     ctx.restore();
     if (P.shieldUp && P.off === 'shield') { ctx.fillStyle = 'rgba(255,240,160,0.35)'; ctx.fillRect(ox + 1, oy + 1, 26, 24); }
     if (P.swapLbl > 0) { ctx.globalAlpha = Math.min(1, P.swapLbl * 2); text(ctx, P.off === 'shield' ? 'SHIELD' : 'WHIP', ox + 14, oy - 14, P.off === 'shield' ? '#a0c8ff' : '#80ffb0', 'center'); ctx.globalAlpha = 1; }
