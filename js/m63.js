@@ -9,7 +9,7 @@
 (function () {
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q), off = z('m63');
   const M = window.M63 = { on: !off, k: {}, n: {}, err: [] };
-  for (const k of ['stag', 'fx', 'parry', 'offer', 'hint', 'los', 'hq', 'bur', 'card', 'strap']) M.k[k] = !off && !z('m63' + k);
+  for (const k of ['stag', 'fx', 'parry', 'offer', 'hint', 'los', 'hq', 'bur', 'card', 'strap', 'joint']) M.k[k] = !off && !z('m63' + k);
   const fail = (t, e) => { if (M.err.length < 20) M.err.push(t + ': ' + (e && e.message || e)); };
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };
   if (off) return;
@@ -90,6 +90,10 @@
     artOK = true; cnt('art'); return true;
   }
   poll('art', art);
+  // m63h: resting shield hand (both shields) uses the same gauntlet frame as the raised pose (vm_ls3d frame 1), so the cuff runs square into
+  // the forearm like it does when raised (frame 0, the m9l/m9m idle re-bake, met the vambrace at a kink; owner t530). Frame 0 is never picked now,
+  // so m9l/m9m stand down on their own. Hand art untouched. ?m63joint=0 = old idle fist.
+  poll('joint', () => { if (typeof H3D === 'undefined' || !H3D.vm_ls3d) return false; if (M.k.joint) { H3D.vm_ls3d.frames[0].k = 99; cnt('joint'); } return true; });
   M.sn = () => !has() ? 'vm_shield_in' : (P.m63out ? 'm63_none' : (artOK ? 'm63_in' : 'vm_shield_in'));
   M.hud = () => has() && artOK ? (P.m63out ? Engine.imgs.m63_hudout : Engine.imgs.m63_hud) : null;
   M.refl = p => has() && M.k.parry;
