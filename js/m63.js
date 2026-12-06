@@ -103,6 +103,9 @@
   }
   const PADON = () => typeof PAD !== 'undefined' && PAD.connected;
   const prompt = () => PADON() ? 'Hold L2 to block - keep R2 held to charge, release to THROW' : 'Hold RMB/K to block - keep LMB/J held to charge, release to THROW';
+  // m63b: saves that already reached stage 3 before m63 existed get it unlocked on load (additive)
+  const legacyUnlock = M.legacyUnlock = () => { try { if (unlocked() || typeof SAVE === 'undefined' || !SAVE || !SAVE.best || !(SAVE.best.stage >= 3)) return false; SAVE.unl = SAVE.unl || {}; SAVE.unl.m63shield = 1; if (!DEBUGRUN && typeof writeSave === 'function') writeSave(); cnt('unlockOld'); return true; } catch (e) { fail('legacy', e); return false; } };
+  poll('legacy', () => { if (typeof SAVE === 'undefined') return false; legacyUnlock(); return true; });
   const ITEM = { id: 'm63shield', kind: 'WEAPON', r: 'legendary', name: 'THE STARBREAKER', icon: 'ic_m63shield', slot: 'shield',
     desc: 'Replaces your shield. While blocking, hold ATTACK to charge and release to THROW: it ricochets through 3 foes (4 at full charge) and returns. Wider parry; parries reflect any shot and bash.',
     ok: () => unlocked() && RUN.stage >= 3 && !has(),
@@ -199,8 +202,8 @@
     }
   }
   function tick(dt) {
+    if (RUN && RUN.on && RUN.stage >= 3 && !unlocked()) markUnlock();   // m63b: unlock BEFORE the has() gate (was unreachable)
     if (!has()) { if (P.m63out) { P.m63out = false; S.T = null; } S.chg = null; P.m63chg = 0; return; }
-    if (RUN && RUN.on && RUN.stage >= 3 && !unlocked()) markUnlock();
     stepThrow(dt);
     const canCharge = P.off === 'shield' && !P.m63out && P.shieldUp && P.raise > 0.5 && !G.finisher;
     if (canCharge && atkHeld()) { if (!S.chg) S.chg = { t: 0 }; S.chg.t += dt; }
