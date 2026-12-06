@@ -509,7 +509,8 @@ function drawElitePlates(ctx, cam) {
   // M8c: only the NEAREST visible elite gets its affix name; the other two get a slim health bar. Names are clamped
   // inside the screen and kept under the toast stack (POISONED etc.) and clear of the hit-chain counter.
   const near = G.enemies.filter(e => e.alive && (e.elite || e.m20var) && !e.hidden && Math.hypot(e.x - P.x, e.y - P.y) <= 7).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y));
-  const top = Math.max(48, (G.toasts.length ? (G.toastBot || 36) : 36) + 14), placed = [];
+  let top = Math.max(48, (G.toasts.length ? (G.toastBot || 36) : 36) + 14); const placed = [];
+  if (window.M61 && M61.plateTop) top = M61.plateTop(top);   // m61: also clear the multi-kill banner (?m61ban=0)
   let shown = 0;
   for (const e of near) {
     if (shown >= 3) break;

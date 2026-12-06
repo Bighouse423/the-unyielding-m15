@@ -266,6 +266,7 @@
       const rise = d.t * (d.big ? 0.75 : 0.6) - d.t * d.t * 0.25;
       const pr = project(cam, d.x + (d.vx || 0) * d.t * 0.35, d.y, d.z + rise); if (!pr) continue;
       if (barOn && pr.y < 40) pr.y = 40 + (i % 3) * 9;
+      if (window.M61 && M61.numY) M61.numY(pr, i, d);   // m61: keep floating words out of the top HUD band and the toast stack (?m61ban=0)
       const base = d.big ? 2 : 1, pop = d.t < 0.06 ? 1.8 : d.t < 0.12 ? 1.3 : 1, sc = base * pop;
       ctx.globalAlpha = Math.min(1, (life - d.t) * 4);
       if (window.M23 && M23.k.dmg && d.t < 0.12) {   // m23: one crisp pop - a single whole size up for the first frames, then the normal size (was 1.8x/1.3x steps that the whole-pixel text rounded to 4x->3x->2x jumps). Kill: ?m23dmg=0
@@ -284,7 +285,7 @@
     const k = b.t, sc = k < 0.08 ? 3 : 2, a = k > 0.95 ? (1.25 - k) / 0.3 : 1;
     const col = b.n >= 5 ? '#ff3040' : b.n >= 4 ? '#ff8030' : b.n >= 3 ? '#ffc040' : '#ffe9a0';
     ctx.save(); ctx.globalAlpha = Math.max(0, a);
-    const y = 42 + (k < 0.08 ? -2 : 0), w = b.txt.length * 8 * sc;
+    const y = ((window.M61 && M61.banY) ? M61.banY(b, sc) : 42) + (k < 0.08 ? -2 : 0), w = b.txt.length * 8 * sc;   // m61: multi-kill banner sits under the toast stack (?m61ban=0)
     ctx.fillStyle = 'rgba(20,0,16,0.4)'; ctx.fillRect(240 - w / 2 - 10, y - 4, w + 20, 8 * sc + 8);
     ctx.fillStyle = col; ctx.fillRect(240 - w / 2 - 10, y - 4, w + 20, 1); ctx.fillRect(240 - w / 2 - 10, y + 8 * sc + 3, w + 20, 1);
     text(ctx, b.txt, 240, y, col, 'center', sc, '#2a0008');
