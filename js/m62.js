@@ -8,6 +8,7 @@
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q), off = z('m62');
   const K = ['beam', 'kill', 'shield', 'parry', 'xbow', 'edge', 'elite', 'wind', 'cap'];
   const M = window.M62 = { on: !off, k: {}, n: {}, err: [] }; for (const k of K) M.k[k] = !off && !z('m62' + k);
+  M.k.barrier = !off && /[?&]m62shield=1(&|$)/.test(Q);   // m63f: the light-shield barrier circle (rim, lattice, orbit dot) is OFF by default (owner t527); ?m62shield=1 brings it back. Block cracks + sparks stay.
   const fail = (t, e) => { if (M.err.length < 20) M.err.push(t + ': ' + (e && e.message || e)); };
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };
   if (off) return;
@@ -76,13 +77,13 @@
       // a pale-gold light barrier projected ahead of the shield: rim + pixel hex lattice, flickers; cracks + sparks when a hit is blocked
       const a = Math.min(1, P.raise), cx = W * 0.47, cy = H * 0.5, rw = 96 * (0.7 + 0.3 * a), rh = 66 * (0.7 + 0.3 * a), fl = 0.85 + 0.15 * Math.sin(t * 18), hit = FX.crack > 0 ? FX.crack / 0.45 : 0;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = (0.13 + 0.15 * hit) * a * fl; ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.ellipse(cx, cy, rw, rh, 0, 0, 6.283); ctx.fill();
+      if (M.k.barrier) { ctx.globalAlpha = (0.13 + 0.15 * hit) * a * fl; ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.ellipse(cx, cy, rw, rh, 0, 0, 6.283); ctx.fill();
       ctx.globalAlpha = (0.55 + 0.4 * hit) * a * fl; ctx.strokeStyle = '#fff0b8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, rw, rh, 0, 0, 6.283); ctx.stroke();
       ctx.globalAlpha = 0.3 * a; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(cx, cy, rw - 5, rh - 4, 0, 0, 6.283); ctx.stroke();
       ctx.fillStyle = '#ffe9a8';
       for (let gy = -3; gy <= 3; gy++) for (let gx = -5; gx <= 5; gx++) { const x = gx * 16 + (gy & 1) * 8, y = gy * 16; if ((x * x) / (rw * rw) + (y * y) / (rh * rh) > 0.8) continue;
         const sh = 0.5 + 0.5 * Math.sin(t * 6 - (gx + gy) * 0.7); ctx.globalAlpha = (0.12 + 0.25 * sh + 0.3 * hit) * a; ctx.fillRect(Math.round(cx + x) - 1, Math.round(cy + y) - 1, 2, 2); }
-      const u = t * 2.2; ctx.globalAlpha = 0.8 * a; ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(cx + Math.cos(u) * rw) - 1, Math.round(cy + Math.sin(u) * rh) - 1, 3, 3);
+      const u = t * 2.2; ctx.globalAlpha = 0.8 * a; ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(cx + Math.cos(u) * rw) - 1, Math.round(cy + Math.sin(u) * rh) - 1, 3, 3); }
       if (hit) { ctx.globalAlpha = 0.95 * hit; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.lineCap = 'square';
         const ix = cx + (FX.crackX || 0), iy = cy - 6;
         for (let i = 0; i < 7; i++) { let x = ix, y = iy, an = i * 0.9 + R(-0.3, 0.3); ctx.beginPath(); ctx.moveTo(Math.round(x), Math.round(y)); for (let s = 0; s < 4; s++) { x += Math.cos(an) * R(8, 15); y += Math.sin(an) * R(5, 10); an += R(-0.6, 0.6); ctx.lineTo(Math.round(x), Math.round(y)); } ctx.stroke(); }
