@@ -144,6 +144,31 @@
   // rooms take ASH at half strength, so a run is no longer red end to end; even seeds keep the classic red halls.
   // Dressing: render-only sprites in the corners of stage 3 rooms (candle clusters, bone piles, standing coffins, cages, graves),
   // a set per room mood. Not in LEVEL.props, no collision, no light, no spawn/RNG use; nothing on doorways or in the arena.
+
+  // ---------- m61c) ALPHA WOLF CONTACT PUSH-BACK (item #3, gameplay half; owner-approved t510u). ?m61wpush=0 -> old ----------
+  // When the Wolf's body sits on top of the camera (closer than 1.5 tiles; body contact already holds it at ~1.2) outside its strike frames, it is eased back out
+  // (max 3 tiles/s, wall-aware via moveEntity). Its claw reach is 2.6 so it still hits; the player is never moved.
+  M.k.wpush = /[?&]m61wpush=1(&|$)/.test(Q);   // m61c: OFF by default (A/B: push left the bot with more Wolf HP at death); ?m61wpush=1 opts in
+  if (M.k.wpush) {   // runs after each game frame (an updateEnemy wrapper was lost to a later m52 re-wrap race)
+    let lastT = null;
+    const tick = () => {
+      if (typeof G === 'undefined' || G.state !== 'play' || typeof moveEntity !== 'function') { lastT = null; return; }
+      const dt = lastT === null ? 0 : Math.min(0.05, Math.max(0, G.t - lastT)); lastT = G.t; if (dt <= 0) return;
+      for (const e of G.enemies) {
+        if (!e || e.type !== 'alphawolf' || !e.alive || e.hidden || e.state === 'strike' || e.state === 'intro') continue;
+        const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy), MIN = 1.5;
+        if (d >= MIN) continue;
+        const ux = d > 0.01 ? dx / d : Math.cos(P.ang), uy = d > 0.01 ? dy / d : Math.sin(P.ang), step = Math.min(MIN - d, 3 * dt);
+        moveEntity(e, ux * step, uy * step, (e.d && e.d.r) || 0.5, 0.6, false); cnt('wpush');
+      }
+    };
+    poll('wpush', () => {
+      if (typeof frameInner !== 'function') return false; if (frameInner._m61w) return true;
+      const _fi = frameInner;
+      frameInner = function () { const r = _fi.apply(this, arguments); try { tick(); } catch (er) { fail('wpush', er); } return r; };
+      frameInner._m61w = 1; return true;
+    });
+  }
   M.k.dress = M.k.s3 && !z('m61dress');
   const ossu3 = () => { try { return RUN && RUN.on && RUN.cfg && RUN.cfg.theme === 'ossuary' && LEVEL && LEVEL.kind !== 'hub' && LEVEL.rooms && !(window.M20 && M20.FL && M20.FL.cur); } catch (e) { return false; } };
   M.s3pal = () => !!(window.M61PRE && M61PRE.s3pal()); M.s3hall = () => !!(window.M61PRE && M61PRE.s3hall());
