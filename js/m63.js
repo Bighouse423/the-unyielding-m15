@@ -9,7 +9,7 @@
 (function () {
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q), off = z('m63');
   const M = window.M63 = { on: !off, k: {}, n: {}, err: [] };
-  for (const k of ['stag', 'fx', 'parry', 'offer', 'hint']) M.k[k] = !off && !z('m63' + k);
+  for (const k of ['stag', 'fx', 'parry', 'offer', 'hint', 'los', 'hq', 'bur', 'card']) M.k[k] = !off && !z('m63' + k);
   const fail = (t, e) => { if (M.err.length < 20) M.err.push(t + ': ' + (e && e.message || e)); };
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };
   if (off) return;
@@ -99,10 +99,27 @@
   const unlocked = M.unlocked = () => { try { return !!(SAVE && SAVE.unl && SAVE.unl.m63shield); } catch (e) { return false; } };
   function markUnlock() {
     try { if (unlocked() || !RUN || !RUN.on || RUN.stage < 3 || !SAVE) return; SAVE.unl = SAVE.unl || {}; SAVE.unl.m63shield = 1; if (!DEBUGRUN && typeof writeSave === 'function') writeSave(); cnt('unlock');
-      if (M.k.hint && typeof toast === 'function') toast('NEW WEAPON UNLOCKED', 'THE STARBREAKER can now be found', '#ffd060', 2.6); } catch (e) { fail('unlock', e); }
+      if (M.k.hint) hintQ('NEW WEAPON UNLOCKED', 'THE STARBREAKER can now be found', 2.6); } catch (e) { fail('unlock', e); }
   }
   const PADON = () => typeof PAD !== 'undefined' && PAD.connected;
   const prompt = () => PADON() ? 'Hold L2 to block - keep R2 held to charge, release to THROW' : 'Hold RMB/K to block - keep LMB/J held to charge, release to THROW';
+  // m63b: hint queue - Starbreaker hints wait for a calm moment (no awake foe within 9 tiles, no multi-kill banner,
+  // no big text, no stage card, no other toast) so they never stack on fight text. ?m63hq=0 -> show at once (m63a).
+  const HQ = M.hq = [];
+  const calm = () => { try {
+    if (G.state !== 'play' || G.paused || (G.toasts && G.toasts.length) || G.bigText) return false;
+    if (window.M11 && M11.MK && M11.MK.banner) return false; if (window.M15 && M15.card && M15.card()) return false;
+    for (const e of G.enemies) if (e.alive && e.awake && !e.hidden && Math.hypot(e.x - P.x, e.y - P.y) < 9) return false;
+    return true; } catch (e) { return true; } };
+  function hintQ(t1, t2, dur) { if (!M.k.hq) { try { toast(t1, typeof t2 === 'function' ? t2() : t2, '#ffd060', dur); } catch (e) { } return; } HQ.push({ t1, t2, dur, q: G.t }); cnt('hq'); }
+  function hintTick() { if (!HQ.length) return; const h = HQ[0]; if (calm() || G.t - h.q > 90) { HQ.shift(); try { toast(h.t1, typeof h.t2 === 'function' ? h.t2() : h.t2, '#ffd060', h.dur); cnt(G.t - h.q > 90 ? 'hqLate' : 'hqShow'); } catch (e) { } } }
+  // m63b: the reward card called it SWORD / "replaces sword" (m12a guesses the slot from the id) -> SHIELD / replaces shield. ?m63card=0 -> m63a
+  if (M.k.card) poll('card', () => {
+    if (typeof text !== 'function' || !window.M12) return false; if (text._m63) return true;
+    const _t = text;
+    text = function (ctx, str) { try { if (typeof str === 'string' && G.state === 'pick' && M12.card && M12.card.id === 'm63shield') { if (str === 'SWORD') { arguments[1] = 'SHIELD'; cnt('cardFix'); } else if (/^replaces (sword|whip|ranged)$/.test(str)) arguments[1] = 'replaces shield'; } } catch (e) { } return _t.apply(this, arguments); };
+    cp(_t, text); text._m63 = 1; return true;
+  });
   // m63b: saves that already reached stage 3 before m63 existed get it unlocked on load (additive)
   const legacyUnlock = M.legacyUnlock = () => { try { if (unlocked() || typeof SAVE === 'undefined' || !SAVE || !SAVE.best || !(SAVE.best.stage >= 3)) return false; SAVE.unl = SAVE.unl || {}; SAVE.unl.m63shield = 1; if (!DEBUGRUN && typeof writeSave === 'function') writeSave(); cnt('unlockOld'); return true; } catch (e) { fail('legacy', e); return false; } };
   poll('legacy', () => { if (typeof SAVE === 'undefined') return false; legacyUnlock(); return true; });
@@ -110,7 +127,7 @@
     desc: 'Replaces your shield. While blocking, hold ATTACK to charge and release to THROW: it ricochets through 3 foes (4 at full charge) and returns. Wider parry; parries reflect any shot and bash.',
     ok: () => unlocked() && RUN.stage >= 3 && !has(),
     take() { P.mods.m63sh = 1; P.m63out = false; cnt('take'); try { if (window.M11 && M11.armory && M11.armory.learn) M11.armory.learn('m63shield'); } catch (e) { }
-      if (M.k.hint && typeof toast === 'function') setTimeout(() => { try { toast('THE STARBREAKER', prompt(), '#ffd060', 4); } catch (e) { } }, 900); } };
+      if (M.k.hint) hintQ('THE STARBREAKER', prompt, 4); } };
   poll('upg', () => {
     if (typeof UPG === 'undefined' || typeof rollChoices !== 'function') return false;
     if (!UPG.find(u => u.id === 'm63shield')) UPG.push(ITEM);
@@ -138,17 +155,20 @@
   const atkHeld = () => !!(MB[0] || K.KeyJ || (typeof PAD !== 'undefined' && PAD.r2));
   const solidAt = (x, y, zz) => { const c = cellAt(x, y); return c < 0 || SOLID[c] || FH[c] > zz; };
   function ping(x, y, zz, big) { S.fx.push({ k: 'ping', x, y, z: zz, t: G.t, big }); if (S.fx.length > 24) S.fx.shift(); try { sparks(x, y, zz, big ? 18 : 10, RGB(255, 220, 120)); SFX.play('glint', big ? 0.9 : 0.6); } catch (e) { } }
-  function nextTarget(x, y, hit) {
+  // m63b: the disc only seeks foes it can actually fly to (sampled path at disc height, not just eye LOS) - ?m63los=0 -> m63a
+  const pathClear = (x, y, zz, e) => { if (!M.k.los) return true; const ez = Math.max(zz, e.z + e.h * 0.55), dx = e.x - x, dy = e.y - y, L = Math.hypot(dx, dy), n = Math.max(1, Math.ceil(L / 0.2));
+    for (let i = 1; i < n; i++) { const f = i / n, px = x + dx * f, py = y + dy * f; if (Math.hypot(e.x - px, e.y - py) < (e.r || 0.4)) break; if (solidAt(px, py, zz + (ez - zz) * f)) return false; } return true; };
+  function nextTarget(x, y, hit, zz) {
     let best = null, bd = B.seek;
-    for (const e of G.enemies) { if (!e.alive || e.hidden || hit.has(e) || e.intangible) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < bd && (typeof losTo !== 'function' || losTo(x, y, e.x, e.y))) { bd = d; best = e; } }
+    for (const e of G.enemies) { if (!e.alive || e.hidden || hit.has(e) || e.intangible) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < bd && (typeof losTo !== 'function' || losTo(x, y, e.x, e.y)) && pathClear(x, y, zz == null ? P.z + 1 : zz, e)) { bd = d; best = e; } }
     return best;
   }
   function doThrow(lvl) {
     const a = P.ang, pz = P.z + 1.0;
-    S.T = { ph: 'out', x: P.x + Math.cos(a) * 0.5, y: P.y + Math.sin(a) * 0.5, z: pz, vx: Math.cos(a) * B.sp, vy: Math.sin(a) * B.sp, d: 0, t: 0, lvl, hits: 0, max: B.bounce + (lvl >= 0.95 ? 1 : 0), hit: new Set(), rhit: new Set(), tgt: null, spin: 0 };
+    S.T = { ph: 'out', x: P.x + Math.cos(a) * 0.5, y: P.y + Math.sin(a) * 0.5, z: pz, vx: Math.cos(a) * B.sp, vy: Math.sin(a) * B.sp, d: 0, t: 0, lvl, hits: 0, max: B.bounce + (lvl >= 0.95 ? 1 : 0), hit: new Set(), rhit: new Set(), tgt: null, spin: 0, walls: 0, chk: 0 };
     // aim assist: lock the first foe inside a ~22 degree cone (closest along the aim), like the crossbow's forgiving ray
     { let best = null, bs = 1e9; for (const e of G.enemies) { if (!e.alive || e.hidden || e.intangible) continue; const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy); if (d > B.range || d < 0.3) continue;
-        const da = Math.abs(angDiff(Math.atan2(dy, dx), a)); if (da > 0.38 || (typeof losTo === 'function' && !losTo(P.x, P.y, e.x, e.y))) continue; const sc = d * (1 + da * 3); if (sc < bs) { bs = sc; best = e; } }
+        const da = Math.abs(angDiff(Math.atan2(dy, dx), a)); if (da > 0.38 || (typeof losTo === 'function' && !losTo(P.x, P.y, e.x, e.y)) || !pathClear(P.x, P.y, pz, e)) continue; const sc = d * (1 + da * 3); if (sc < bs) { bs = sc; best = e; } }
       if (best) S.T.tgt = best; }
     P.m63out = true; P.shieldUp = false; P.shieldKick = 1; S.throwT = G.t; G.shake += 2 + 2 * lvl;
     try { SFX.play('swingH', 0.9); if (lvl > 0.9) SFX.play('glint', 0.8); rumbleFx && rumbleFx('parry'); } catch (e) { }
@@ -175,11 +195,12 @@
     const steps = Math.max(1, Math.ceil(Math.hypot(T.vx, T.vy) * dt / 0.12)), h = dt / steps;
     for (let s = 0; s < steps && S.T; s++) {
       if (T.ph === 'out') {
+        if (T.tgt && M.k.los && (T.chk += h) > 0.08) { T.chk = 0; if (T.tgt.alive && !T.tgt.hidden && !pathClear(T.x, T.y, T.z, T.tgt)) { const nt = T.hits < T.max ? nextTarget(T.x, T.y, T.hit, T.z) : null; if (nt) T.tgt = nt; else { T.ph = 'back'; T.tgt = null; cnt('noPath'); continue; } } }
         if (T.tgt) { if (!T.tgt.alive || T.tgt.hidden) T.tgt = null; else { const dx = T.tgt.x - T.x, dy = T.tgt.y - T.y, l = Math.hypot(dx, dy) || 1; T.vx = dx / l * B.sp; T.vy = dy / l * B.sp; T.z += ((T.tgt.z + T.tgt.h * 0.55) - T.z) * Math.min(1, h * 10); } }
         const nx = T.x + T.vx * h, ny = T.y + T.vy * h;
         if (solidAt(nx, ny, T.z)) {
-          ping(T.x, T.y, T.z, false); const nt = T.hits < T.max ? nextTarget(T.x, T.y, T.hit) : null; cnt('wall');
-          if (nt) T.tgt = nt; else { T.ph = 'back'; continue; }
+          ping(T.x, T.y, T.z, false); T.walls++; const nt = T.hits < T.max && (!M.k.los || T.walls < 2) ? nextTarget(T.x, T.y, T.hit, T.z) : null; cnt('wall');
+          if (nt) T.tgt = nt; else { T.ph = 'back'; T.tgt = null; continue; }
           if (solidAt(T.x + Math.sign(T.vx) * 0.12, T.y, T.z)) T.vx = -T.vx; if (solidAt(T.x, T.y + Math.sign(T.vy) * 0.12, T.z)) T.vy = -T.vy; continue;
         }
         T.x = nx; T.y = ny; T.d += B.sp * h;
@@ -187,7 +208,7 @@
           if (!e.alive || e.hidden || T.hit.has(e)) continue;
           if (Math.hypot(e.x - T.x, e.y - T.y) < (e.r || 0.4) + 0.32 && T.z > e.z - 0.2 && T.z < e.z + e.h + 0.3) {
             T.hit.add(e); hitFoe(e, false); T.hits++; T.d = 0;
-            const nt = T.hits < T.max ? nextTarget(T.x, T.y, T.hit) : null;
+            const nt = T.hits < T.max ? nextTarget(T.x, T.y, T.hit, T.z) : null;
             if (nt) T.tgt = nt; else { T.ph = 'back'; T.tgt = null; }
             break;
           }
@@ -202,6 +223,7 @@
     }
   }
   function tick(dt) {
+    hintTick();
     if (RUN && RUN.on && RUN.stage >= 3 && !unlocked()) markUnlock();   // m63b: unlock BEFORE the has() gate (was unreachable)
     if (!has()) { if (P.m63out) { P.m63out = false; S.T = null; } S.chg = null; P.m63chg = 0; return; }
     stepThrow(dt);

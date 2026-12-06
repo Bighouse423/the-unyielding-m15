@@ -466,7 +466,7 @@ function drawPick(ctx) {
     { const foot = ((u.syn && u.syn.has()) || u.kind === 'WEAPON' ? 1 : 0) + (set ? 1 : 0); fitBlock(ctx, u.desc, x + cw / 2, ty, cw - 4, (foot ? y + ch - 3 - 11 * foot : y + ch - 3) - ty, '#ece0f4', 'center'); }
     if (set) { const nn = own ? setN : setN + 1; text(ctx, set.n + ' ' + nn + '/3', x + cw / 2, y + ch - (u.syn && u.syn.has() ? 22 : 11), nn >= 2 ? set.c : '#b8a8d0', 'center'); }
     if (u.syn && u.syn.has()) { text(ctx, '* ' + u.syn.name + ' *', x + cw / 2, y + ch - 11, '#ffd848', 'center'); }
-    else if (u.kind === 'WEAPON') { const cur = u.id.includes('sword') || u.id === 'rapier' ? 'sword' : u.id.includes('whip') ? 'whip' : 'ranged'; text(ctx, 'replaces ' + cur, x + cw / 2, y + ch - 11, '#a088b8', 'center'); }
+    else if (u.kind === 'WEAPON') { const cur = u.slot === 'shield' ? 'shield' : u.id.includes('sword') || u.id === 'rapier' ? 'sword' : u.id.includes('whip') ? 'whip' : 'ranged'; text(ctx, 'replaces ' + cur, x + cw / 2, y + ch - 11, '#a088b8', 'center'); }
     if (G.inputMode !== 'pad') text(ctx, String(i + 1), x + 3, y + 14, '#806898');
     if (pk && pk.i === i) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.max(0, 1 - pk.t * 1.5); ctx.fillStyle = R.c; ctx.fillRect(x, y, cw, ch); ctx.restore(); }
     ctx.globalAlpha = 1;

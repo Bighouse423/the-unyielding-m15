@@ -93,7 +93,7 @@
         if (d < 3.4 && Math.abs(P.z - e.z) < 1.5 && losTo(e.x, e.y, P.x, P.y)) {
           e.hidden = false; e.m20bur = false; e.awake = true; e.riseT = 0.45; ST.emerge++;
           dust(e.x, e.y, e.z, lowq() ? 6 : 12); SFX.play('groan', 0.9); G.shake = Math.max(G.shake || 0, 2.5);
-          dmgNum(e.x, e.y, e.z + 1.6, 'BURROWER!', '#e0b070');
+          if (!(window.M63 && M63.k && M63.k.bur)) dmgNum(e.x, e.y, e.z + 1.6, 'BURROWER!', '#e0b070');   // m63b: its name plate already says BURROWER (was drawn twice)
         }
         continue;
       }
