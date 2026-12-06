@@ -10,7 +10,10 @@
 (function () {
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q);
   const off = z('m61');
-  const P = window.M61PRE = { on: !off, k: { wrf: !off && !z('m61wrf'), aud: !off && !z('m61aud') }, n: { wrf: 0, aud: 0 }, err: [] };
+  const P = window.M61PRE = { on: !off, k: { wrf: !off && !z('m61wrf'), aud: !off && !z('m61aud'), s3: !off && !z('m61s3') }, n: { wrf: 0, aud: 0 }, err: [] };
+  // m61b stage 3 palette flags live here (m56 builds its room moods before m61.js has loaded)
+  P.s3pal = () => { try { return P.k.s3 && RUN && RUN.cfg && RUN.cfg.theme === 'ossuary'; } catch (e) { return false; } };
+  P.s3hall = () => { try { return P.s3pal() && LEVEL && LEVEL.kind !== 'hub' && !(window.M20 && M20.FL && M20.FL.cur) && (((RUN.seed | 0) & 1) === 1); } catch (e) { return false; } };
   if (off) return;
   if (P.k.wrf) try {
     const C2 = CanvasRenderingContext2D.prototype, gc = HTMLCanvasElement.prototype.getContext, gi = C2.getImageData;

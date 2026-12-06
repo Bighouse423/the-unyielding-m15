@@ -5,13 +5,14 @@
 //                  stage card does not clear stale banners)
 //   ?m61near=0  -> bosses / big foes stay fully opaque up close (no near-camera fade)
 //   ?m61lite=0  -> no HD LITE settings row (setting ignored)
+//   ?m61s3=0    -> m61b stage 3 second palette + room dressing off (?m61dress=0: palette only)
 //   ?m61wrf=0 / ?m61aud=0 -> see m61pre.js
 // Settings: VIDEO > HD LITE (OPT.S.m61lite, default OFF). ON = m60 edge smoothing + m60 hit bloom off (the two HD-heavy
 // passes); everything else (lighting grade, rim, blood, sparks, animation) stays. Settings key is additive.
 (function () {
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q);
   const off = z('m61');
-  const M = window.M61 = { on: !off, k: { ban: !off && !z('m61ban'), near: !off && !z('m61near'), lite: !off && !z('m61lite') }, n: {}, err: [] };
+  const M = window.M61 = { on: !off, k: { ban: !off && !z('m61ban'), near: !off && !z('m61near'), lite: !off && !z('m61lite'), s3: !off && !z('m61s3') }, n: {}, err: [] };
   const fail = (t, e) => { if (M.err.length < 20) M.err.push(t + ': ' + (e && e.message || e)); };
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };
   if (off) return;
@@ -136,6 +137,68 @@
     const _save = OPT.save; if (typeof _save === 'function') OPT.save = function () { if (OPT.S && OPT.S.m61lite == null) OPT.S.m61lite = false; return _save.apply(this, arguments); };
     applyLite(); setInterval(applyLite, 1000);   // reset-to-default / other pages
     return true;
+  });
+
+  // ---------- 4) STAGE 3 SECOND PALETTE + ROOM DRESSING (m61b item #6) ----------
+  // Palette: the m56 "ember" room slot becomes ASH (cool violet-grey stone, same luminance), and on odd seeds the halls between
+  // rooms take ASH at half strength, so a run is no longer red end to end; even seeds keep the classic red halls.
+  // Dressing: render-only sprites in the corners of stage 3 rooms (candle clusters, bone piles, standing coffins, cages, graves),
+  // a set per room mood. Not in LEVEL.props, no collision, no light, no spawn/RNG use; nothing on doorways or in the arena.
+  M.k.dress = M.k.s3 && !z('m61dress');
+  const ossu3 = () => { try { return RUN && RUN.on && RUN.cfg && RUN.cfg.theme === 'ossuary' && LEVEL && LEVEL.kind !== 'hub' && LEVEL.rooms && !(window.M20 && M20.FL && M20.FL.cur); } catch (e) { return false; } };
+  M.s3pal = () => !!(window.M61PRE && M61PRE.s3pal()); M.s3hall = () => !!(window.M61PRE && M61PRE.s3hall());
+  const H2 = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return (h ^ (h >>> 16)) >>> 0; };
+  const SETS = {   // tex, w, h, extra glow
+    verd: [['m34_cage', 0.42, 0.78], ['bonescatter', 0.9, 0.36], ['p_grave', 0.42, 0.55]],
+    gold: [['p_m14candles', 0.5, 0.5, 1], ['m34_coffin', 0.42, 0.95], ['candelabra', 0.42, 0.8, 1]],
+    frost: [['m34_coffin', 0.42, 0.95], ['bonescatter', 0.9, 0.36], ['p_grave', 0.42, 0.55]],
+    bone: [['bonescatter', 0.9, 0.36], ['p_m14candles', 0.5, 0.5, 1], ['m34_coffin', 0.42, 0.95]],
+    ash: [['p_m14candles', 0.5, 0.5, 1], ['m34_cage', 0.42, 0.78], ['bonescatter', 0.9, 0.36]],
+    ember: [['bonescatter', 0.9, 0.36], ['m34_coffin', 0.42, 0.95], ['p_m14candles', 0.5, 0.5, 1]] };
+  let dsig = null, DL = [];
+  function dressList() {
+    if (dsig === LEVEL.rooms) return DL; dsig = LEVEL.rooms; DL = [];
+    const ml = (window.M56 && M56.moods) || [];
+    const moodOf = r => { const q = ml.find(a => a[0] === r.x0 && a[1] === r.y0 && a[2] === r.x1 && a[3] === r.y1); return q ? q[5] : 'ember'; };
+    const solid = (x, y) => x < 0 || y < 0 || x >= MW || y >= MH || !!SOLID[y * MW + x];
+    const A = LEVEL.arena;
+    for (const r of LEVEL.rooms) {
+      if (/start|boss|arena|secret|sarc/.test(String(r.style))) continue;
+      if (A && !(r.x1 < A.x0 || r.x0 > A.x1 || r.y1 < A.y0 || r.y0 > A.y1)) continue;
+      if ((r.x1 - r.x0) < 3 || (r.y1 - r.y0) < 3) continue;
+      const set = SETS[moodOf(r)] || SETS.ember, h0 = H2((RUN.seed | 0) + 61, r.x0 * 97 + r.y0);
+      const corners = [[r.x0, r.y0, 1, 1], [r.x1, r.y0, -1, 1], [r.x0, r.y1, 1, -1], [r.x1, r.y1, -1, -1]];
+      let k = 0;
+      for (let c = 0; c < 4; c++) {
+        const [cx, cy, sx, sy] = corners[(c + h0) & 3];
+        if (solid(cx, cy) || !solid(cx - sx, cy) || !solid(cx, cy - sy)) continue;            // a real corner: walls on both outer sides
+        if (!solid(cx - sx, cy + sy) || !solid(cx + sx, cy - sy)) continue;                   // no doorway right next to it
+        const fh = FH[cy * MW + cx]; if (Math.abs(FH[cy * MW + cx + sx] - fh) > 0.05 || Math.abs(FH[(cy + sy) * MW + cx] - fh) > 0.05) continue;
+        const it = set[(k + h0) % set.length]; if (!Engine.tex[it[0]]) continue;
+        DL.push({ tex: it[0], x: cx + 0.5 - sx * 0.2, y: cy + 0.5 - sy * 0.2, z: fh, w: it[1], h: it[2], gl: !!it[3] }); k++;
+        if (k >= 2) break;
+      }
+    }
+    M.n.dress = DL.length; return DL;
+  }
+  M.dressList = () => { try { return ossu3() ? dressList() : []; } catch (e) { return []; } };
+  if (M.k.dress) poll('dress', () => {
+    if (typeof collectSprites !== 'function') return false; if (collectSprites._m61d) return true;
+    const _cs = collectSprites;
+    collectSprites = function (cam) {
+      const S = _cs.apply(this, arguments);
+      try {
+        if (!S || G.state === 'title' || !ossu3()) return S;
+        const t = G.t || 0;
+        for (const d of dressList()) {
+          if (Math.abs(d.x - cam.x) + Math.abs(d.y - cam.y) > 16) continue;
+          S.push({ tex: d.tex, x: d.x, y: d.y, z: d.z, w: d.w, h: d.h });
+          if (d.gl) S.push({ tex: 'glow_w', x: d.x, y: d.y, z: d.z + d.h * 0.45, w: 0.8, h: 0.6, add: true, alpha: 0.28 + 0.04 * Math.sin(t * 9 + d.x), lit: false, tint: [255, 170, 80, 1] });
+        }
+      } catch (e) { fail('dress', e); }
+      return S;
+    };
+    for (const k in _cs) try { collectSprites[k] = _cs[k]; } catch (e) { } collectSprites._m61d = 1; return true;
   });
   M.st = () => ({ on: M.on, k: M.k, n: M.n, err: M.err, lite: M.liteOn, pre: window.M61PRE && { k: M61PRE.k, n: M61PRE.n, err: M61PRE.err } });
 })();

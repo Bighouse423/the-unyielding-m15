@@ -76,6 +76,7 @@
     gold:  { li: [1.00, 0.82, 0.45], mat: [1.26, 1.14, 0.80], ws: 0.86, fs: 0.78 },
     frost: { li: [0.55, 0.74, 1.00], mat: [0.88, 1.04, 1.30], ws: 0.86, fs: 0.78 },
     bone:  { li: [1.00, 0.90, 0.70], mat: [1.24, 1.14, 0.94], ws: 0.88, fs: 0.80 },
+    ash:   { li: [0.70, 0.68, 1.00], mat: [0.96, 0.94, 1.14], ws: 0.84, fs: 0.76 },   // m61b second palette (only with M61 s3)
     ember: null };
   const ORDER = ['verd', 'gold', 'frost', 'bone', 'ember'];
   const ossu = () => { try { return RUN && RUN.on && RUN.cfg && RUN.cfg.theme === 'ossuary' && LEVEL && LEVEL.kind !== 'hub' && LEVEL.rooms && LEVEL.rooms.length && !(window.M20 && M20.FL && M20.FL.cur); } catch (e) { return false; } };
@@ -89,7 +90,8 @@
     let k = 0;
     for (const r of LEVEL.rooms) {
       if (/start|boss|arena|secret|sarc/.test(String(r.style))) continue;
-      const m = ORDER[(off + k) % ORDER.length]; k++;
+      let m = ORDER[(off + k) % ORDER.length]; k++;
+      if (m === 'ember' && window.M61PRE && M61PRE.s3pal && M61PRE.s3pal()) m = 'ash';   // m61b: the red room slot takes the ash palette (?m61s3=0)
       if (MOODS[m]) moodList.push({ r, m, mo: MOODS[m] });
     }
     M.n.rooms = moodList.length; M.moods = moodList.map(o => [o.r.x0, o.r.y0, o.r.x1, o.r.y1, String(o.r.style), o.m]);
@@ -228,14 +230,15 @@
   function gradeTick() {
     if (!M.k.grade || typeof FX === 'undefined' || !FX.lut) return null;
     if (!ossu() || G.state !== 'play') { GR.f = 0; GR.cur = null; return null; }
-    const base = FX.lut; if (GR.base !== base) { GR.base = base; GR.cache.clear(); GR.q = []; const ml = moods() || []; const seen = new Set(); for (const o of ml) if (!seen.has(o.m)) { seen.add(o.m); for (const l of LEVS) GR.q.push([o.m, l]); } }
+    const base = FX.lut; if (GR.base !== base) { GR.base = base; GR.cache.clear(); GR.q = []; const ml = moods() || []; const seen = new Set(); for (const o of ml) if (!seen.has(o.m)) { seen.add(o.m); for (const l of LEVS) GR.q.push([o.m, l]); } if (!seen.has('ash') && window.M61PRE && M61PRE.s3hall && M61PRE.s3hall()) for (const l of LEVS) GR.q.push(['ash', l]); }
     if (GR.q.length) { const [m, l] = GR.q.shift(); const k = m + l; if (!GR.cache.has(k)) { const t0 = performance.now(); GR.cache.set(k, moodLUT(base, m, l)); GR.ms = +(performance.now() - t0).toFixed(1); M.n.lut = (M.n.lut || 0) + 1; } }
     const now = performance.now(), dt = Math.min(0.1, (now - (lastT || now)) / 1000); lastT = now;
-    const m = moodAt(P.x, P.y);
+    const m = moodAt(P.x, P.y) || ((window.M61PRE && M61PRE.s3hall && M61PRE.s3hall()) ? 'ash' : null);   // m61b: halls on alt-palette seeds
     if (m) { if (GR.cur !== m) { if (GR.f > 0 && GR.cur) GR.f = Math.max(0, GR.f - dt * 2.5); else GR.cur = m; } else GR.f = Math.min(1, GR.f + dt * 2.5); }
     else GR.f = Math.max(0, GR.f - dt * 2.5);
     if (!GR.cur || GR.f <= 0.01) return null;
-    const lv = LEVS[Math.min(3, Math.max(0, Math.round(GR.f * 4) - 1))]; if (GR.f < 0.125) return null;
+    let lv = LEVS[Math.min(3, Math.max(0, Math.round(GR.f * 4) - 1))]; if (GR.f < 0.125) return null;
+    if (GR.cur === 'ash' && !moodAt(P.x, P.y)) lv = Math.min(lv, 0.5);   // m61b: halls get the ash palette at half strength
     return GR.cache.get(GR.cur + lv) || null;
   }
   function hookGrade() {

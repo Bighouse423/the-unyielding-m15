@@ -140,6 +140,9 @@
             if (KP) { delete KP.Enter; delete KP.Space; delete KP.PadOK; } MBP[0] = false;
           } else if (r && r.t === 'key' && String(r.id).indexOf('pb_') === 0 && !OPT.cap) {
             OPT.cap = r.id; M._capPrev = [];
+            // m61b: the button that opened the capture (A / cross) is usually still held next frame and was being bound at once;
+            // start from the current button state so only a NEW press binds. ?m61pad=0 -> old behaviour.
+            if (!/[?&](m61pad|m61)=0(&|$)/.test(location.search)) { try { const g0 = padNow(); if (g0) M._capPrev = Array.from(g0.buttons || [], b => !!(b && (b.pressed || b.value > 0.5))); if (window.M61) M61.n.padcap = (M61.n.padcap || 0) + 1; } catch (e) { } }
             OPT.msg = 'PRESS A PAD BUTTON   ESC CANCELS'; OPT.msgT = 2;
             if (KP) { delete KP.Enter; delete KP.Space; delete KP.PadOK; } MBP[0] = false;
           }
