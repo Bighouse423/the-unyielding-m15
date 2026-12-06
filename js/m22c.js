@@ -112,7 +112,7 @@
     const d = x.getImageData(0, 0, S, S); Engine.tex.m22c_skull = { w: S, h: S, d: new Uint32Array(d.data.buffer) }; return 'm22c_skull';
   }
   // ---------- projectile pool ----------
-  const POOL = []; for (let i = 0; i < 24; i++) POOL.push({ on: false, hit: new Set(), tr: [] });
+  const POOL = []; for (let i = 0; i < 24; i++) POOL.push({ on: false, hit: new Set(), tr: [] }); M.POOL = POOL;   // m62: read-only access for the arc-laser beam overlay
   const live = () => POOL.filter(p => p.on);
   function spawn(o) {
     let p = POOL.find(q => !q.on); if (!p) return null;
