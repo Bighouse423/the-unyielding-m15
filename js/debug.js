@@ -14,7 +14,8 @@
     beefy: ['crossbow', 'rubysword', 'bloodwhip', 'saintsedge', 'whetstone', 'whetstone', 'ironheart', 'ironheart', 'ironheart', 'martyrcup', 'bloodletter',
       'quicksilver', 'soulvessel', 'rosary', 'silverbolts', 'repeater', 'thornmail', 'moonrose', 'soulsiphon', 'hellfang', 'lastrites'],
   };
-  KITS.forge = KITS.beefy;   // m39d: kit=forge = beefy picks + the Forge Hammer (sword) + the Censer Flail (whip off-hand), equipped below
+  KITS.forge = KITS.beefy;
+  KITS.shield = KITS.beefy;   // m63d: kit=shield = beefy picks + THE STARBREAKER equipped (owner t525u)   // m39d: kit=forge = beefy picks + the Forge Hammer (sword) + the Censer Flail (whip off-hand), equipped below
   function equipForge() {   // m39d: only for kit=forge. Equip, not just pick: sword = Forgefather's Hammer, off-hand = Censer Flail.
     try {
       for (const m of ['m20halberd', 'm20trident', 'm20spade', 'm20maul', 'm20forge', 'voidhal', 'm20censer', 'm20net']) P.mods[m] = 0;
@@ -24,17 +25,23 @@
       for (const id of ['m20forgehammer', 'm20censer']) if (!RUN.picks.includes(id)) RUN.picks.push(id);
     } catch (e) { }
   }
+  function equipShield(n) {   // m63d: only for kit=shield. Waits for m63.js, then gives + equips the Starbreaker off-hand.
+    try { if (!(window.M63 && M63.on && M63.give)) { if ((n || 0) < 100) setTimeout(() => equipShield((n || 0) + 1), 100); return; }
+      M63.give(); P.off = 'shield'; P.swapTo = null; P.swapT = 0; P.pistol = false; P.sw = null; P.whip = null;
+      if (!RUN.picks.includes('m63shield')) RUN.picks.push('m63shield'); } catch (e) { }
+  }
   function go() {
     if (typeof G === 'undefined' || G.state !== 'title') { setTimeout(go, 100); return; }
     try { SFX.init(); } catch (e) { }
     newRun();
     for (const id of (KITS[KIT] || [])) { const u = UPG.find(x => x.id === id); if (u) { u.take(); RUN.picks.push(u.id); } }
-    if (KIT === 'beefy') { P.maxhp = Math.max(P.maxhp, 250); P.off = 'shield'; }
+    if (KIT === 'beefy' || KIT === 'shield') { P.maxhp = Math.max(P.maxhp, 250); P.off = 'shield'; }
     if (KIT === 'forge') P.maxhp = Math.max(P.maxhp, 250);
     const n = window.DEBUGRUN.stage;
     if (n > 10) { RUN.won = true; RUN.winScreen = false; RUN.retired = false; }
     if (n > 1) { RUN.stage = n - 1; nextStage(); }
     if (KIT === 'forge') { equipForge(); setTimeout(equipForge, 600); }
+    if (KIT === 'shield') { equipShield(); setTimeout(equipShield, 600); }
     RUN.shardsRun = 0; P.hp = P.maxhp; P.mana = P.maxmana; G.toasts.length = 0;
     if (ABY) { try { SFX.ev('abyss_descend', 1, ['ghost', 'heavy']); } catch (e) { } }
     toast('DEBUG RUN', (ABY ? 'Abyss depth ' + DEPTH : 'Stage ' + n) + (KIT ? '  -  kit: ' + KIT.toUpperCase() : '') + '  -  progress is NOT saved', '#80ffb0', 4);
