@@ -1632,7 +1632,8 @@ function drawViewModel(ctx, cam) {
     const gp = SL(92, 64), fr = rot + Math.atan2(-0.618 * ex, 0.786);
     const fsc = sc * 0.88, wr2 = h3dArm('vm_ls3d', gp[0], gp[1], fr, fsc), el = SL(92 - 0.79 * 230, 64 + 0.62 * 230);   // forearm runs along the shield back
     drawArm3(ctx, Engine.imgs.vm_larm3d, wr2, el[0], el[1]);
-    if (SN !== 'm63_none') drawSh(Engine.imgs.vm_shield_strap);   // the enarme strap goes over the forearm
+    if (SN !== 'm63_none') {   // the enarme strap goes over the forearm. m63g: slid down the forearm (toward the elbow) so it no longer sits on the gauntlet cuff at idle (owner t528)
+      const so = window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]);   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
     drawH3D(ctx, 'vm_ls3d', gp[0], gp[1], fr, fsc);
   } else {
     // v2.7 whip: slanted rest (handle ~41 deg up-right toward the centre, mirroring the sword) and a real crack:

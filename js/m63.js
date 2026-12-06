@@ -72,8 +72,8 @@
     const bar = (x0, y0, x1, y1, w, c1, c2) => { x.save(); x.translate(x0, y0); x.rotate(Math.atan2(y1 - y0, x1 - x0)); const L = Math.hypot(x1 - x0, y1 - y0); x.fillStyle = '#1a0e06'; x.fillRect(-1, -w / 2 - 1, L + 2, w + 2); x.fillStyle = c1; x.fillRect(0, -w / 2, L, w); x.fillStyle = c2; x.fillRect(0, -w / 2, L, 2); for (let i = 4; i < L - 2; i += 7) { x.fillStyle = '#5a3412'; x.fillRect(i, -w / 2 + 2, 2, w - 3); } x.restore(); };
     if (!M.k.strap) bar(22, 34, 136, 22, 9, '#a86a2a', '#e0a050');   // m63e: top brace strap removed (owner t526u: it floated above the fist); ?m63strap=0 restores it
     bar(72, 38, 108, 86, 10, '#8a5220', '#c8843c');
-    bar(30, 82, 62, 118, 9, '#8a5220', '#c8843c');
-    for (const [px, py] of [[27, 83], [56, 112]]) { x.fillStyle = '#1a0e06'; x.fillRect(px - 5, py - 5, 11, 12); x.fillStyle = '#ffd848'; x.fillRect(px - 4, py - 4, 9, 10); x.fillStyle = '#8a6a10'; x.fillRect(px - 1, py - 1, 2, 4); }
+    if (!M.k.strap) bar(30, 82, 62, 118, 9, '#8a5220', '#c8843c');   // m63g: this baked arm strap duplicated vm_shield_strap (drawn over the arm anyway) and peeked out under the wrist; ?m63strap=0 restores
+    if (!M.k.strap) for (const [px, py] of [[27, 83], [56, 112]]) { x.fillStyle = '#1a0e06'; x.fillRect(px - 5, py - 5, 11, 12); x.fillStyle = '#ffd848'; x.fillRect(px - 4, py - 4, 9, 10); x.fillStyle = '#8a6a10'; x.fillRect(px - 1, py - 1, 2, 4); }
     // rivets round the inner rim
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; x.fillStyle = '#e8ecf8'; x.fillRect(Math.round(cx + Math.cos(a) * rx * 0.83) - 1, Math.round(cy + Math.sin(a) * ry * 0.83) - 1, 2, 2); }
     return c;
