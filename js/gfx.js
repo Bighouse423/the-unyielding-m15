@@ -174,7 +174,7 @@ const GFX = { q: 2, ms: 0, n: 0, texDone: false, halo: {}, stars: null, vmp: [],
     const cyc = (t % 3.2) / 1.1, swing = P.sw ? 1 : 0;
     if (cyc < 1 || swing) {
       const ph = swing ? ((t * 2.2) % 1) : cyc; const L = sheenLayer(mask, ph, 22);
-      if (L) drawRot(ctx, L, SW_PIV[0], SW_PIV[1], X, Y, R, S, swing ? 0.5 : 0.42, 'lighter', VFY);
+      if (L) drawRot(ctx, L, SW_PIV[0], SW_PIV[1], X, Y, R, S, window.M63O && M63O('2') ? (swing ? 0.28 : 0.18) : (swing ? 0.5 : 0.42), 'lighter', VFY);   // m63o2: was 0.5/0.42 near-white wash
     }
     const E = EMB[kind] || EMB.base; if (!E) return;
     const pts = bladePts(mask); if (!pts.length) return;

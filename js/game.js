@@ -19,6 +19,7 @@ function m63jNoStrap(src, strap) {   // the wooden shield with its baked-in fore
 }
 window.__m63l = !/[?&]m63l=0(&|$)/.test(location.search);
 window.__m63m = !/[?&]m63m=0(&|$)/.test(location.search);   // m63m: thin the strap-buckle halo to a 1px outline + move ATTACK: THROW clear of the raised shield (playtester); ?m63m=0 restores m63l   // m63l: resting shield arm = the fist's own forearm continued (no separate sleeve end at the cuff) + every raise transition crossfaded (owner t539); ?m63l=0 restores m63k
+window.M63O = k => !/[?&]m63o=0(&|$)/.test(location.search) && !new RegExp('[?&]m63o' + k + '=0(&|$)').test(location.search);   // m63o (art style pass, TU Art Director review-01): ?m63o=0 = all off, ?m63oN=0 = finding N off (1 catch flash, 2 sword sheen/rune caps, 4 trails, 5 whip smear, 6 shield back, 8 palette, 9 cuffs, 10 posterize, 11 ripple)
 window.__m63n = !/[?&]m63n=0(&|$)/.test(location.search);   // m63n: eased raise/lower curve, opaque forearm blend (no see-through), strap only once the arm is in place, no gold-dash rim on the extruded forearm; ?m63n=0 restores m63m
 let M63L_ARM = null;
 function m63lArm(src) {   // from vm_ls3d frame 1: [top = fist+cuff, stub = its painted forearm below the cuff, ext = that forearm extruded along its own axis (-1,+1) off-screen]; all in a frame padded 128px left/down
@@ -1625,7 +1626,7 @@ function drawViewModel(ctx, cam) {
   VFY += ((P.sw || G.finisher ? 0.97 : 0.86) - VFY) * 0.25;
   const X = pose[0] + bx, Y = pose[1] + by, R = pose[2], S = pose[3] * VSC;
   // magical trail: violet ribbon (white-hot core) following the blade through the strike
-  if (keys) {
+  if (keys && !(window.M63O('4') && !(window.M60 && M60.k && M60.k.smear))) {   // m63o4: this ribbon was the swing trail BEER-FAST rejected; only with ?m60smear=1 (or ?m63o4=0)
     const [s0, s1] = SW_TRAIL[P.sw.step];
     if (st > s0 && st < s1 + 0.14) {
       const tEnd = Math.min(st, s1), tStart = Math.max(s0, tEnd - 0.13), ff = st > s1 ? Math.max(0, 1 - (st - s1) / 0.14) : 1;
@@ -1655,7 +1656,7 @@ function drawViewModel(ctx, cam) {
   drawRot(ctx, Engine.imgs[SWS[0]], SW_PIV[0], SW_PIV[1], X, Y, R, S, 1, null, VFY);
   if (P.swordBlood > 0.02) drawRot(ctx, bloodyBlade(SWS[0]), SW_PIV[0], SW_PIV[1], X, Y, R, S, clamp(P.swordBlood, 0, 1), null, VFY);
   const runeA = (P.sw ? 0.95 : 0.5 + 0.25 * Math.sin(t * 3)) * (P.hasEdge ? 1.2 : 1);
-  drawRot(ctx, Engine.imgs[SWS[1]], SW_PIV[0], SW_PIV[1], X, Y, R, S, clamp(runeA * (FROST || SWK_ === 'storm' ? 1.15 : 1), 0, 1), 'lighter', VFY);
+  drawRot(ctx, Engine.imgs[SWS[1]], SW_PIV[0], SW_PIV[1], X, Y, R, S, clamp(Math.min(runeA, window.M63O('2') ? (P.sw ? 0.55 : 0.35) : 9) * (FROST || SWK_ === 'storm' ? 1.15 : 1), 0, 1), 'lighter', VFY);   // m63o2: cap so the fuller still reads
   if (typeof wpnFX === 'function') wpnFX(ctx, SWS[0], SWK_, X, Y, R, S, VFY, t);
   if (FROST) frostBlade(ctx, X, Y, R, S, t);
   if (SWK_ === 'storm') stormBlade(ctx, X, Y, R, S, t);
@@ -1687,7 +1688,7 @@ function drawViewModel(ctx, cam) {
     if (L && window.__m63j && SI === Engine.imgs.vm_shield_in) { if (window.__m63m) drawSh(m63jNoStrap(SI, Engine.imgs.vm_shield_strap)); else { if (la < 1) drawSh(m63jNoStrap(SI, Engine.imgs.vm_shield_strap)); if (la > 0) drawSh(SI, la); } }   // m63m: one strap only (overlay); m63l: baked strap fades in with the raise
     else drawSh(window.__m63j && r < 0.5 && SI === Engine.imgs.vm_shield_in ? m63jNoStrap(SI, Engine.imgs.vm_shield_strap) : SI);   // m63j: at rest no baked strap/buckles poking out beside the sleeve
     if (P.parryFlash > 0) drawSh(tinted(SN, '#ffe9a0'), P.parryFlash * 0.4, 'lighter');
-    if (P.shieldUp && P.shieldT < 0.22) drawSh(tinted(SN, '#ffffff'), 0.18 * (1 - P.shieldT / 0.22), 'lighter');
+    if (P.shieldUp && P.shieldT < 0.22) { const o1 = window.M63O('1'); drawSh(tinted(SN, o1 ? '#ffe9a0' : '#ffffff'), (o1 ? 0.10 : 0.18) * (1 - P.shieldT / 0.22), 'lighter'); }   // m63o1: gold tint, alpha 0.10
     if (window.WFX) WFX.shield(ctx, x, y, rot, sc, ex);
     const gp = SL(92, 64), fr = rot + Math.atan2(-0.618 * ex, 0.786);
     const fsc = sc * 0.88, wr2 = h3dArm('vm_ls3d', gp[0], gp[1], fr, fsc), el = SL(92 - 0.79 * 230, 64 + 0.62 * 230);   // forearm runs along the shield back
@@ -1730,7 +1731,7 @@ function drawViewModel(ctx, cam) {
     const wr3 = h3dArm('vm_lw3d', hx, hy, hr, wsc);
     drawArm3(ctx, Engine.imgs.vm_larm3d, wr3, -34 + (hx - 96) * 0.42 + bx * 0.3, 360 - (198 - hy) * 0.25);
     // motion smear through the snap: ghost fists + a lilac streak along the handle-tip path
-    if (w && w.t > 0.085 && w.t < 0.2) {
+    if (w && w.t > 0.085 && w.t < 0.2 && !(window.M63O('5') && !(window.M60 && M60.k && M60.k.smear))) {   // m63o5: ghost fists + lilac streak = a motion trail; off unless ?m60smear=1
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       let prev = null;
       for (let g = 6; g >= 0; g--) {

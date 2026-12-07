@@ -9,6 +9,7 @@
 (function () {
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q), off = z('m63');
   const M = window.M63 = { on: !off, k: {}, n: {}, err: [] };
+  const O = k => !z('m63o') && !z('m63o' + k);   // m63o: ?m63o=0 all off, ?m63o1=0 catch flash/charge, ?m63o6=0 disc back
   for (const k of ['stag', 'fx', 'parry', 'offer', 'hint', 'los', 'hq', 'bur', 'card', 'strap', 'joint']) M.k[k] = !off && !z('m63' + k);
   const fail = (t, e) => { if (M.err.length < 20) M.err.push(t + ': ' + (e && e.message || e)); };
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };
@@ -56,12 +57,19 @@
   }
   // viewmodel: the BACK of the disc as held on the forearm (same 160x190 frame + grip points as vm_shield_in, so the hand/strap art is untouched)
   function discBack() {
+    const O6 = O('6');
     const W0 = 160, H0 = 190, c = cv(W0, H0), x = c.getContext('2d'), id = x.createImageData(W0, H0), d = id.data, cx = 80, cy = 95, rx = 76, ry = 90;
     for (let py = 0; py < H0; py++) for (let px = 0; px < W0; px++) {
       const u = (px - cx) / rx, v = (py - cy) / ry, r = Math.hypot(u, v); if (r > 1) continue;
       const th = BAYER[(py & 3) * 4 + (px & 3)] / 16, l = (-u * 0.5 - v * 0.85) * 0.5 + 0.5;
       let col;
       if (r > 0.965) col = '#1a1008';
+      else if (O6) {   // m63o6: blackened-iron back (face language): gold lip -> dark iron body with a dark saltire + inner ring, no crimson band, no concentric target bands
+        if (r > 0.88) col = l > 0.55 + th * 0.2 ? '#ffe08a' : l < 0.3 + th * 0.2 ? '#7a4c14' : '#d8a440';
+        else if (r > 0.855) col = '#0e0f14';
+        else { const sa = Math.abs(Math.abs(u) - Math.abs(v)) < 0.035, ir = Math.abs(r - 0.52) < 0.022, ir2 = r < 0.12;
+          col = (sa && r > 0.12) || ir || ir2 ? '#0e0f14' : (l > 0.62 + th * 0.25 ? '#4a4e60' : l < 0.3 + th * 0.2 ? '#17181f' : '#2e313e'); }
+      }
       else if (r > 0.90) col = l > 0.55 + th * 0.2 ? '#ffe08a' : l < 0.3 + th * 0.2 ? '#8a5a1c' : '#d8a440';    // gold lip
       else if (r > 0.865) col = l > 0.5 ? '#ff6070' : '#c8203a';                                                // crimson edge peeking round
       else { const ring = (r * 9) % 1 < 0.12; col = ring ? '#262a3a' : (l > 0.62 + th * 0.25 ? '#6a7090' : l < 0.3 + th * 0.2 ? '#2e3246' : '#464c66'); }  // hammered steel, concentric bands
@@ -348,12 +356,17 @@
       const k = Math.max(c, 0.15), pul = 0.6 + 0.4 * Math.sin(t * (10 + 16 * c));
       ctx.globalAlpha = 1; const g = ctx.createRadialGradient(cx, cy, 30, cx, cy, 104); g.addColorStop(0, css(GOLD, 0.05 * k)); g.addColorStop(0.72, css(GOLD, 0.45 * k * pul)); g.addColorStop(0.86, css(CRIM, 0.35 * k)); g.addColorStop(1, css(CRIM, 0));
       ctx.fillStyle = g; ctx.fillRect(cx - 108, cy - 112, 216, 224);
-      ctx.strokeStyle = css(c >= 1 ? [255, 255, 255] : GOLD, 0.6 + 0.4 * k); ctx.lineWidth = c >= 1 ? 4 : 3; ctx.beginPath(); ctx.ellipse(cx, cy, 80, 94, 0, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.max(0.05, c)); ctx.stroke();
+      ctx.strokeStyle = css(c >= 1 && !O('1') ? [255, 255, 255] : GOLD, 0.6 + 0.4 * k); ctx.lineWidth = c >= 1 ? 4 : 3; ctx.beginPath(); ctx.ellipse(cx, cy, 80, 94, 0, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.max(0.05, c)); ctx.stroke();
       if (M.k.fx) for (let i = 0; i < 14; i++) { const a = i * 0.449 + t * 2.4, d = (1 - ((t * 1.8 + i * 0.071) % 1)) * 50 + 82; ctx.globalAlpha = 0.6 + 0.4 * k; ctx.fillStyle = i & 1 ? '#ffe08a' : '#ff6070'; ctx.fillRect(Math.round(cx + Math.cos(a) * d) - 1, Math.round(cy + Math.sin(a) * d * 1.15) - 1, 3, 3); }
-      if (c >= 1) { ctx.globalAlpha = 0.10 + 0.08 * Math.sin(t * 30); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(cx, cy, 76, 90, 0, 0, 6.283); ctx.fill(); }
+      if (c >= 1) { ctx.globalAlpha = 0.10 + 0.08 * Math.sin(t * 30); ctx.fillStyle = O('1') ? '#ffd060' : '#ffffff'; ctx.beginPath(); ctx.ellipse(cx, cy, 76, 90, 0, 0, 6.283); ctx.fill(); }
       cnt('chgDraw');
     }
-    if (ca >= 0 && ca < 0.25) { const k = ca / 0.25; ctx.globalAlpha = 1 - k; ctx.fillStyle = '#fff6d0';
+    if (ca >= 0 && ca < 0.25 && O('1')) {   // m63o1: 8 pixel-snapped 3x3 gold ticks + a thin gold ring (no white disc, no soft ellipse)
+      const k = ca / 0.25, lw = Math.max(1, Math.round(2 / sc));
+      ctx.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.3927, d = 84 + 46 * k; ctx.globalAlpha = 0.6 * (1 - k); ctx.fillStyle = i & 1 ? '#fff6d0' : '#ffe08a'; ctx.fillRect(Math.round(cx + Math.cos(a) * d) - 1, Math.round(cy + Math.sin(a) * d * 1.15) - 1, 3, 3); }
+      ctx.globalAlpha = 0.85 * (1 - k); ctx.strokeStyle = css(GOLD, 1); ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(cx, cy, Math.round(80 + 14 * k), Math.round(94 + 16 * k), 0, 0, 6.283); ctx.stroke(); cnt('catchDraw');
+    } else if (ca >= 0 && ca < 0.25) { const k = ca / 0.25; ctx.globalAlpha = 1 - k; ctx.fillStyle = '#fff6d0';
       for (let i = 0; i < 12; i++) { const a = i * 0.5236; ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.fillRect(78, -2, 20 + 60 * k, 4); ctx.restore(); }
       ctx.strokeStyle = css(GOLD, 1); ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(cx, cy, 80 + 40 * k, 94 + 46 * k, 0, 0, 6.283); ctx.stroke();
       ctx.globalAlpha = 0.5 * (1 - k); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(cx, cy, 76, 90, 0, 0, 6.283); ctx.fill(); cnt('catchDraw'); }

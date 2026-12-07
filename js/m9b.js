@@ -13,7 +13,7 @@
   const flashK = () => (window.OPT && OPT.flashK ? OPT.flashK() : 1);
   const TAU2 = Math.PI * 2;
   // ---------- palettes ----------
-  const SPAL = { base: ['#a050ff', '#50ffb0', '#60d0ff', '#ff60e0'], frost: ['#60d0ff', '#e0faff', '#8090ff'], storm: ['#b060ff', '#60c0ff', '#f0f0ff'],
+  const SPAL = { base: ['#a050ff', window.M63O && M63O('8') ? '#968aba' : '#50ffb0', '#60d0ff', '#ff60e0'], frost: ['#60d0ff', '#e0faff', '#8090ff'], storm: ['#b060ff', '#60c0ff', '#f0f0ff'],
     rapier: ['#ff70b0', '#ffd0f0', '#c070ff'], crimson: ['#ff5080', '#ffb050', '#c050ff'], skull: ['#60ff90', '#d0ff60', '#40ffd0'], axe: ['#ff8040', '#ffd060', '#ff50c0'],
     ruby: ['#ff5090', '#ffc060', '#d050ff'], great: ['#ff7050', '#ffe080', '#b060ff'], void: ['#a040ff', '#40ffa0', '#6050ff', '#ff50ff'] };
   const WPAL = { base: ['#b080ff', '#50ffb0', '#f0e0ff'], fire: ['#ff7020', '#ffd060', '#fff0c0'], chain: ['#80c0ff', '#e0f0ff', '#b090ff'], blood: ['#ff5090', '#ffb0d0', '#c060ff'] };
@@ -98,7 +98,8 @@
     const x = lay(ctx), PL = SPAL[kind] || SPAL.base, [ca, cb, f] = palAt(PL, t, 0.45);
     const sw = !!(P.sw || G.finisher), pulse = 0.5 + 0.5 * Math.sin(t * 2.6);
     const aA = sw ? 1 : 0.5 + 0.22 * pulse;
-    const gA = glowOf(name, ca, 0.14), gB = glowOf(name, cb, 0.14);
+    const O2 = window.M63O && M63O('2'), O4 = window.M63O && M63O('4'), WSH = O2 && kind === 'base' ? 0 : 0.14;   // m63o2: no wash on the starter blade; m63o4: no ghost blades / aurora ribbon
+    const gA = glowOf(name, ca, WSH), gB = glowOf(name, cb, WSH);
     if (gA) drawRot(x, gA, SW_PIV[0] + PAD, SW_PIV[1] + PAD, X, Y, R, S, aA * (1 - f), 'lighter', VFY_);
     if (gB) drawRot(x, gB, SW_PIV[0] + PAD, SW_PIV[1] + PAD, X, Y, R, S, aA * f, 'lighter', VFY_);
     // running edge light: two bands climbing the blade
@@ -108,16 +109,16 @@
     for (let i = 0; i < E.length; i++) {
       const q = E[i], v = (hh - q[1]) / hh; const d1 = Math.abs(v - b1), d2 = Math.abs(v - b2); const d = Math.min(d1, d2); if (d > 0.05 && !(sw && (i & 3) === 0)) continue;
       const u = (q[0] - SW_PIV[0]) * S, w = (q[1] - SW_PIV[1]) * S * VFY_;
-      x.globalAlpha = d <= 0.05 ? 1 - d / 0.05 : 0.45; x.fillStyle = d1 < d2 ? '#ffffff' : cb;
+      x.globalAlpha = d <= 0.05 ? 1 - d / 0.05 : 0.45; x.fillStyle = d1 < d2 ? (O2 && !sw ? '#dad2f2' : '#ffffff') : cb;
       x.fillRect(Math.round(X + u * cs - w * sn), Math.round(Y + u * sn + w * cs), 1, 1);
     }
     x.restore();
     // swing: ghost blades + aurora ribbon beyond the tip + tip sparks
     if (P.sw && SWK[P.sw.step]) {
       const keys = SWK[P.sw.step], st = P.sw.t / SWING[P.sw.step].dur, cur = samplePose(keys, st), ox = X - cur[0], oy = Y - cur[1];
-      if (L > 1) for (let g = 1; g <= 3; g++) { const pp = samplePose(keys, Math.max(0, st - g * 0.045)); const gi = glowOf(name, PL[(g + ((t * 0.45) | 0)) % PL.length], 0.4); if (gi) drawRot(x, gi, SW_PIV[0] + PAD, SW_PIV[1] + PAD, pp[0] + ox, pp[1] + oy, pp[2], pp[3] * VSC, 0.3 * (1 - g / 4), 'lighter', VFY_); }
+      if (L > 1 && !O4) for (let g = 1; g <= 3; g++) { const pp = samplePose(keys, Math.max(0, st - g * 0.045)); const gi = glowOf(name, PL[(g + ((t * 0.45) | 0)) % PL.length], 0.4); if (gi) drawRot(x, gi, SW_PIV[0] + PAD, SW_PIV[1] + PAD, pp[0] + ox, pp[1] + oy, pp[2], pp[3] * VSC, 0.3 * (1 - g / 4), 'lighter', VFY_); }
       x.save(); x.setTransform(ctx.getTransform()); x.globalCompositeOperation = 'lighter';
-      let prev = null; const N = 12;
+      let prev = null; const N = O4 ? -1 : 12;
       for (let i = 0; i <= N; i++) {
         const pp = samplePose(keys, Math.max(0, st - 0.16 + 0.16 * i / N)); pp[0] += ox; pp[1] += oy;
         const a = tipOf(pp, 1.12), b = tipOf(pp, 0.9);
@@ -178,14 +179,14 @@
     },
     shield(ctx, sx, sy, rot, sc, ex) {
       const L = lvl(); if (!L || !active) return; const t = G.t, x = lay(ctx);
-      const up = P.shieldUp ? P.raise || 1 : 0, col = up ? '#60ffb0' : '#c090ff', col2 = '#ffd060';
+      const up = P.shieldUp ? P.raise || 1 : 0, O8 = window.M63O && M63O('8'), O11 = window.M63O && M63O('11'), col = up ? (O8 ? '#c060ff' : '#60ffb0') : '#c090ff', col2 = '#ffd060';
       const SN = (window.M63 && M63.sn) ? M63.sn() : 'vm_shield_in'; if (SN === 'm63_none') return; const g = glowOf(SN, col, 0), g2 = glowOf(SN, col2, 0); const im = Engine.imgs[SN]; if (!g || !im) return;
       x.save(); x.translate(Math.round(sx), Math.round(sy)); x.rotate(rot); x.scale(sc * ex, sc); x.globalCompositeOperation = 'lighter';
       x.globalAlpha = 0.22 + 0.12 * Math.sin(t * 2.2) + 0.25 * up; x.drawImage(g, -PAD, -PAD);
       const cx = im.width / 2, cy = im.height / 2;
       if (P.bash) { const k = Math.min(1, P.bash.t / 0.38); x.globalAlpha = 0.6 * (1 - k); x.drawImage(g2, -PAD, -PAD);
-        for (let r = 0; r < 3; r++) { const kk = k * 1.4 - r * 0.18; if (kk <= 0 || kk >= 1) continue; x.globalAlpha = 0.7 * (1 - kk); x.strokeStyle = r === 1 ? '#60ffb0' : col2; x.lineWidth = 2 / sc; x.beginPath(); x.ellipse(cx, cy, 30 + kk * 120, 36 + kk * 140, 0, 0, TAU2); x.stroke(); } }
-      if (P.parryFlash > 0) { const k = P.parryFlash; x.globalAlpha = 0.8 * k * Math.max(0.3, flashK()); x.drawImage(g2, -PAD, -PAD); x.strokeStyle = '#fff0b0'; x.lineWidth = 1.5 / sc;
+        for (let r = 0; r < 3; r++) { const kk = k * 1.4 - r * 0.18; if (kk <= 0 || kk >= 1) continue; x.globalAlpha = 0.7 * (1 - kk); x.strokeStyle = r === 1 ? (O8 ? '#7846ff' : '#60ffb0') : col2; x.lineWidth = 2 / sc; x.beginPath(); x.ellipse(cx, cy, 30 + kk * 120, 36 + kk * 140, 0, 0, TAU2); x.stroke(); } }
+      if (P.parryFlash > 0) { const k = P.parryFlash; x.globalAlpha = 0.8 * k * Math.max(0.3, flashK()); x.drawImage(g2, -PAD, -PAD); x.strokeStyle = O11 ? '#ffd060' : '#fff0b0'; x.lineWidth = O11 ? Math.max(1, Math.round(2 / sc * 2) / 2) : 1.5 / sc;
         for (let r = 0; r < 10; r++) { const an = r * TAU2 / 10 + t; x.beginPath(); x.moveTo(cx + Math.cos(an) * 70, cy + Math.sin(an) * 82); x.lineTo(cx + Math.cos(an) * (80 + 50 * k), cy + Math.sin(an) * (92 + 55 * k)); x.stroke(); } }
       x.restore();
     },
@@ -203,13 +204,13 @@
   const _xb = window.xbowFX;
   window.xbowFX = function (ctx, t, name, kick) {
     if (_xb) _xb(ctx, t, name, kick);
-    const L = lvl(); if (!L || !active) return; const x = lay(ctx), [ca, cb, f] = palAt(['#b070ff', '#60e0ff', '#60ffb0'], t, 0.5);
+    const L = lvl(); if (!L || !active) return; const x = lay(ctx), [ca, cb, f] = palAt(window.M63O && M63O('8') ? ['#c060ff', '#60d0ff', '#ffd060'] : ['#b070ff', '#60e0ff', '#60ffb0'], t, 0.5);
     const gA = glowOf(name, ca, 0), gB = glowOf(name, cb, 0);
     x.save(); x.globalCompositeOperation = 'lighter';
     const a = 0.22 + 0.1 * Math.sin(t * 3) + kick * 0.6; if (gA) { x.globalAlpha = a * (1 - f); x.drawImage(gA, -PAD, -PAD); } if (gB) { x.globalAlpha = a * f; x.drawImage(gB, -PAD, -PAD); }
     if (!BT) { const e = edgesOf('vm_crossbow_bolt'); let m = null; for (const q of e) if (!m || q[1] < m[1]) m = q; BT = m || [116, 2]; }
     if (name === 'vm_crossbow') { const tw = 0.6 + 0.4 * Math.sin(t * 7); x.globalAlpha = 0.9 * tw; x.fillStyle = '#ffffff'; x.fillRect(BT[0] - 3, BT[1], 7, 1); x.fillRect(BT[0], BT[1] - 3, 1, 7); x.globalAlpha = 0.5 * tw; x.fillStyle = cb; x.fillRect(BT[0] - 1, BT[1] - 1, 3, 3); }
-    if (kick > 0) { const k = 1 - kick; x.globalAlpha = 0.8 * kick; sigil(x, BT[0], BT[1] - 4, 6 + k * 18, cb, t * 6, 1); x.strokeStyle = ca; x.lineWidth = 2; x.beginPath(); x.ellipse(BT[0], BT[1] - 4, 10 + k * 40, 5 + k * 18, 0, 0, TAU2); x.stroke(); }
+    if (kick > 0) { const k = 1 - kick; x.globalAlpha = 0.8 * kick; sigil(x, BT[0], BT[1] - 4, 6 + k * 18, cb, t * 6, 1); x.strokeStyle = ca; x.lineWidth = 2; x.beginPath(); x.ellipse(BT[0], BT[1] - 4, window.M63O && M63O('8') ? Math.round(10 + k * 40) : 10 + k * 40, window.M63O && M63O('8') ? Math.round(5 + k * 18) : 5 + k * 18, 0, 0, TAU2); x.stroke(); }
     x.restore();
   };
   // ---------- crossbow bolts in the world: glowing helix trail ----------
