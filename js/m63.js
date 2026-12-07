@@ -131,9 +131,9 @@
     if (BD.throw && !woodArt()) return false;   // [bd] wooden thrown frames come from the real shield face art
     artOK = true; cnt('art'); return true;
   }
-  // [bd] the thrown wooden shield = the real front art (vm_shield), 16 spin frames seen edge-on like the Starbreaker disc (squash 0.62). No new palette.
+  // [bd] the thrown wooden shield = the held brown back (vm_shield_in), 16 spin frames seen edge-on like the Starbreaker disc (squash 0.62). Gold front trim is intended to go away. No new palette. [m64e] AD addendum.
   function woodArt() {
-    const im = Engine.imgs.vm_shield; if (!im || !im.width) return false;
+    const im = Engine.imgs.vm_shield_in; if (!im || !im.width) return false;
     for (let i = 0; i < 16; i++) { const c = cv(48, 48), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.translate(24, 24); x.scale(1, 0.62); x.rotate(i * Math.PI / 8);
       const h = 44, w = Math.round(h * im.width / im.height); x.drawImage(im, -w / 2, -h / 2, w, h); toTex('bd_wood_' + i, c); }
     const hd = cv(im.width, im.height), hx = hd.getContext('2d'); hx.globalAlpha = 0.35; hx.drawImage(im, 0, 0); Engine.imgs.bd_wood_hudout = hd; cnt('woodArt'); return true;

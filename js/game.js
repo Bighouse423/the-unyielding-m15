@@ -1714,6 +1714,7 @@ function drawViewModel(ctx, cam) {
     if (P.blockShake > 0) { x += Math.sin(t * 70) * 5 * P.blockShake; y += 7 * P.blockShake; rot += 0.12 * P.blockShake * Math.sin(t * 45); }
     if (P.shieldKick > 0) { const k = P.shieldKick * (window.M64E ? M64E.kf() : 1); rot -= 0.16 * k;   /* [m64e] catch kick onset over 2 frames */ sc += 0.06 * k; y -= 10 * k; x += 10 * k; ex -= 0.06 * k; }
     if (window.M64D && M64D.pose) { const q = M64D.pose(r); if (q) { x += q[0]; y += q[1]; rot += q[2]; sc += q[3]; } }   // [m64d] F1 catch ease 0.55 -> pose over 3 f, F2 charge pull-back
+    if (window.M63 && M63.curT && (M63.curT() || {}).id === 'm64crown') x += (1 - r) * 18;   // [m64e] AD: keep all 5 rest spires on-screen
     if (window.M63 && M63.kick) { const q = M63.kick, kf = window.M64E ? M64E.kf() : 1; x += q.dx * kf; y += q.dy * kf; rot += q.rot * kf; sc += q.sc * kf; }   // m64c: mythic catch kick (AD game.js.m63catch.diff; only set by m64c.js, ?m64ckick=0 off)
     if (P.bash) { const k = Math.sin(clamp(P.bash.t / 0.38, 0, 1) * Math.PI); x += 55 * k; y -= 24 * k; sc += 0.12 * k; ex += 0.05 * k; }
     const SN = (window.M63 && M63.sn) ? M63.sn() : 'vm_shield_in', SI = Engine.imgs[SN] || Engine.imgs.vm_shield_in;   // m63: Starbreaker disc / empty hand while thrown
