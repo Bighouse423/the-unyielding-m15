@@ -1,6 +1,28 @@
 // ===== THE UNYIELDING — game logic =====
 'use strict';
-window.__m63i = !/[?&]m63i=0(&|$)/.test(location.search);   // m63i: rigid resting shield arm (owner t530-t533); ?m63i=0 restores m63h
+window.__m63i = !/[?&]m63i=0(&|$)/.test(location.search);
+window.__m63j = !/[?&]m63j=0(&|$)/.test(location.search);   // m63j: plain shield-arm sleeve (no gem/band shards at the HUD edge) + strap hidden at rest (owner t534); ?m63j=0 restores m63i
+let M63J_NOSTRAP = null;
+function m63jNoStrap(src, strap) {   // the wooden shield with its baked-in forearm strap + buckles painted out (each masked pixel takes the nearest unmasked plank pixel straight up/down the grain)
+  if (!src || !src.width || !strap || !strap.width) return src; if (M63J_NOSTRAP && M63J_NOSTRAP._from === src) return M63J_NOSTRAP;
+  const W0 = src.width, H0 = src.height, c = document.createElement('canvas'); c.width = W0; c.height = H0; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  const m = document.createElement('canvas'); m.width = W0; m.height = H0; const mx = m.getContext('2d'); mx.drawImage(strap, 0, 0);
+  const d = x.getImageData(0, 0, W0, H0), md = mx.getImageData(0, 0, W0, H0).data, M = new Uint8Array(W0 * H0);
+  for (let i = 0; i < W0 * H0; i++) if (md[i * 4 + 3] > 8) for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const px = i % W0 + ox, py = (i / W0 | 0) + oy; if (px >= 0 && py >= 0 && px < W0 && py < H0) M[py * W0 + px] = 1; }
+  const D = d.data, S = D.slice();
+  for (let py = 0; py < H0; py++) for (let px = 0; px < W0; px++) { const i = py * W0 + px; if (!M[i] || S[i * 4 + 3] < 8) continue;
+    let up = py, dn = py; while (up > 0 && M[up * W0 + px]) up--; while (dn < H0 - 1 && M[dn * W0 + px]) dn++;
+    const t = (py - up) / Math.max(1, dn - up), sy = (t < 0.5 && !M[up * W0 + px]) || M[dn * W0 + px] ? up : dn, j = (sy * W0 + px) * 4;
+    D[i * 4] = S[j]; D[i * 4 + 1] = S[j + 1]; D[i * 4 + 2] = S[j + 2]; D[i * 4 + 3] = S[i * 4 + 3]; }
+  x.putImageData(d, 0, 0); c._src = 'vm_shield_in'; c._from = src; M63J_NOSTRAP = c; return c;
+}
+let M63J_PLAIN = null;
+function m63jPlain(src) {   // the vambrace with only its plain armour rows (rows 5-22 tiled; keeps cylinder shading, light spine stripe and 9-row rivets): no red gem panels, no gold bands
+  if (!src || !src.width) return src; if (M63J_PLAIN && M63J_PLAIN._from === src) return M63J_PLAIN;
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d');
+  for (let r = 0; r < src.height; r++) x.drawImage(src, 0, 5 + r % 18, src.width, 1, 0, r, src.width, 1);
+  c._src = 'vm_larm3d'; c._from = src; M63J_PLAIN = c; return c;
+}   // m63i: rigid resting shield arm (owner t530-t533); ?m63i=0 restores m63h
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -1626,15 +1648,16 @@ function drawViewModel(ctx, cam) {
     const SN = (window.M63 && M63.sn) ? M63.sn() : 'vm_shield_in', SI = Engine.imgs[SN] || Engine.imgs.vm_shield_in;   // m63: Starbreaker disc / empty hand while thrown
     const drawSh = (img, a = 1, op) => { ctx.save(); ctx.globalAlpha = a; if (op) ctx.globalCompositeOperation = op; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(img, 0, 0); ctx.restore(); };
     const SL = (lx, ly) => local(x, y, rot, 1, lx * sc * ex, ly * sc);
-    drawSh(SI);
+    drawSh(window.__m63j && r < 0.5 && SI === Engine.imgs.vm_shield_in ? m63jNoStrap(SI, Engine.imgs.vm_shield_strap) : SI);   // m63j: at rest no baked strap/buckles poking out beside the sleeve
     if (P.parryFlash > 0) drawSh(tinted(SN, '#ffe9a0'), P.parryFlash * 0.4, 'lighter');
     if (P.shieldUp && P.shieldT < 0.22) drawSh(tinted(SN, '#ffffff'), 0.18 * (1 - P.shieldT / 0.22), 'lighter');
     if (window.WFX) WFX.shield(ctx, x, y, rot, sc, ex);
     const gp = SL(92, 64), fr = rot + Math.atan2(-0.618 * ex, 0.786);
     const fsc = sc * 0.88, wr2 = h3dArm('vm_ls3d', gp[0], gp[1], fr, fsc), el = SL(92 - 0.79 * 230, 64 + 0.62 * 230);   // forearm runs along the shield back
-    drawArm3(ctx, Engine.imgs.vm_larm3d, wr2, el[0], el[1]);
-    if (SN !== 'm63_none') {   // the enarme strap goes over the forearm. m63g: slid down the forearm (toward the elbow) so it no longer sits on the gauntlet cuff at idle (owner t528)
-      const so = window.__m63i ? [0, 0] : (window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]));   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
+    drawArm3(ctx, window.__m63j ? m63jPlain(Engine.imgs.vm_larm3d) : Engine.imgs.vm_larm3d, wr2, el[0], el[1]);
+    const stA = window.__m63j ? clamp((r - 0.5) * 2.5, 0, 1) : 1;   /* m63j: strap (and its buckles) only once the shield is up; at rest its ends stuck out of the sleeve like shards */
+    if (SN !== 'm63_none' && stA > 0) {   // the enarme strap goes over the forearm. m63g: slid down the forearm (toward the elbow) so it no longer sits on the gauntlet cuff at idle (owner t528)
+      const so = window.__m63i ? [0, 0] : (window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]));   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); ctx.globalAlpha = stA; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
     drawH3D(ctx, 'vm_ls3d', gp[0], gp[1], fr, fsc);
   } else {
     // v2.7 whip: slanted rest (handle ~41 deg up-right toward the centre, mirroring the sword) and a real crack:
