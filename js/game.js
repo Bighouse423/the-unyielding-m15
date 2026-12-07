@@ -47,7 +47,7 @@ function m64Strap(present) {   // strap alpha as a timed state, 0 -> 1 in ~3 fra
   const dt = clamp(t - W.t, 0, 0.1); W.t = t;
   if (!present) { W.a = 0; return 0; }
   if (P.shieldUp) { if (P.raise >= 0.65) W.a = Math.min(1, W.a + dt / 0.05); }
-  else if (P.raise < 0.85) W.a = 0;
+  else if (P.raise < 0.85) W.a = window.M64D && M64D.k.buckle ? Math.max(0, W.a - dt / 0.05) : 0;   // [m64d] QA#2: wipe out over 3 frames instead of a 1-frame pop
   return W.a;
 }
 const m63lA = r => { const u = clamp((r - 0.3) / 0.7, 0, 1); return u * u * (3 - 2 * u); };   // 0 at rest -> 1 raised, eased both ends
@@ -1651,10 +1651,11 @@ function drawViewModel(ctx, cam) {
   const swayRot = P.sway * 0.004 + Math.sin(t * 1.1) * 0.02 + Math.sin(P.bob) * 0.03 * P.bobAmt;
   // ---- sword (right hand)
   let pose, keys = null, st = 0;
-  if (G.finisher) pose = samplePose(window.__m64fin ? FK2 : FK, G.finisher.t);
+  if (G.finisher) pose = samplePose(window.__m64fin ? FK2 : FK, window.M64D ? M64D.finT(G.finisher) : G.finisher.t);   // [m64d] F5: per-frame finisher pose
   else if (P.sw) { keys = SWK[P.sw.step]; st = P.sw.t / SWING[P.sw.step].dur; pose = samplePose(keys, st); }
   else { pose = [408 + Math.sin(t * 0.7) * 2, 216 + Math.sin(t * 1.4) * 1.5, -0.72 + swayRot + Math.sin(t * 0.9) * 0.025, 1]; }
   if (P.shieldUp && P.raise > 0.2 && !P.sw) pose = [lerp(pose[0], 440, P.raise), lerp(pose[1], 236, P.raise), lerp(pose[2], 0.3, P.raise), pose[3]];
+  if (window.M64D) pose = M64D.finPose(pose);   // [m64d] F4: finisher entry blends from the current pose over 4 f
   VFY += ((P.sw || G.finisher ? 0.97 : 0.86) - VFY) * 0.25;
   const X = pose[0] + bx, Y = pose[1] + by, R = pose[2], S = pose[3] * VSC;
   // magical trail: violet ribbon (white-hot core) following the blade through the strike
@@ -1712,6 +1713,7 @@ function drawViewModel(ctx, cam) {
     let x = lerp(-30, 34, r) + bx * 0.6, y = lerp(130, 110, r) + by * 0.5 + drop, rot = lerp(-0.2, -0.06, r) + swayRot * 0.5, sc = lerp(0.95, 1.3, r), ex = lerp(window.__m63i ? 0.95 : 0.84, 0.95, r);   /* m63i: rest keeps the raised pose's shield/arm proportions (only lower, smaller, tilted), so fist, cuff, forearm and strap stay one rigid arm; ?m63i=0 = old */
     if (P.blockShake > 0) { x += Math.sin(t * 70) * 5 * P.blockShake; y += 7 * P.blockShake; rot += 0.12 * P.blockShake * Math.sin(t * 45); }
     if (P.shieldKick > 0) { const k = P.shieldKick; rot -= 0.16 * k; sc += 0.06 * k; y -= 10 * k; x += 10 * k; ex -= 0.06 * k; }
+    if (window.M64D && M64D.pose) { const q = M64D.pose(r); if (q) { x += q[0]; y += q[1]; rot += q[2]; sc += q[3]; } }   // [m64d] F1 catch ease 0.55 -> pose over 3 f, F2 charge pull-back
     if (window.M63 && M63.kick) { const q = M63.kick; x += q.dx; y += q.dy; rot += q.rot; sc += q.sc; }   // m64c: mythic catch kick (AD game.js.m63catch.diff; only set by m64c.js, ?m64ckick=0 off)
     if (P.bash) { const k = Math.sin(clamp(P.bash.t / 0.38, 0, 1) * Math.PI); x += 55 * k; y -= 24 * k; sc += 0.12 * k; ex += 0.05 * k; }
     const SN = (window.M63 && M63.sn) ? M63.sn() : 'vm_shield_in', SI = Engine.imgs[SN] || Engine.imgs.vm_shield_in;   // m63: Starbreaker disc / empty hand while thrown
@@ -1735,7 +1737,7 @@ function drawViewModel(ctx, cam) {
     let stA = L ? (window.__m63n ? clamp((la - 0.6) / 0.25, 0, 1) : la) : window.__m63j ? clamp((r - 0.5) * 2.5, 0, 1) : 1;   /* m63j: strap (and its buckles) only once the shield is up; at rest its ends stuck out of the sleeve like shards */
     if (window.__m64a1 && L && window.__m63n) stA = m64Strap(SN !== 'm63_none');   // m64a1: strap fades in BY TIME over 3+ frames once the arm is nearly up (no one-frame pop, no wedge while the forearm turns), hard-off on the lower (no ghost frame)
     if (SN !== 'm63_none' && stA > 0) {   // the enarme strap goes over the forearm. m63g: slid down the forearm (toward the elbow) so it no longer sits on the gauntlet cuff at idle (owner t528)
-      const so = window.__m63i ? [0, 0] : (window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]));   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); ctx.globalAlpha = stA; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(window.__m63m ? m63mThin(Engine.imgs.vm_shield_strap) : Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
+      const so = window.__m63i ? [0, 0] : (window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]));   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); if (window.M64D && M64D.buckleOn() && stA < 1) { M64D.buckleClip(ctx, wA, eA, stA, sc); ctx.globalAlpha = 1; } else ctx.globalAlpha = stA; ctx.translate(Math.round(x), Math.round(y));   /* [m64d] QA#4: opaque wipe, never see-through */ ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(window.__m63m ? m63mThin(Engine.imgs.vm_shield_strap) : Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
     if (LX && la < 1) {   // m63l: fist + cuff always; its painted forearm crossfades with the same forearm extruded off-screen (no clip line, no sleeve end at the cuff)
       if (window.__m63n) {   // m63n: the extruded forearm stays OPAQUE under the fading painted one and is turned (about the wrist) onto the sleeve's current aim, so nothing is ever see-through; it fades only in the last 20% where the sleeve has taken over
         const er = local(gp[0], gp[1], fr - LF.ang, fsc, LF.arm[0] - LF.c[0] - 212, LF.arm[1] - LF.c[1] + 212), dl = Math.atan2(eA[0] - wA[0], eA[1] - wA[1]) - Math.atan2(er[0] - wA[0], er[1] - wA[1]);
@@ -1758,8 +1760,8 @@ function drawViewModel(ctx, cam) {
     // low-right across the body -> rebound -> recoil to the rest slant. Each key has its own baked fist angle.
     let hx = 96 + bx + Math.sin(t * 0.8) * 1.5, hy = 198 + by + drop, hr = 0.72 + swayRot + Math.sin(t * 1.2) * 0.03;
     const w = P.whip; let lash = null;
-    if (w) { const q = whipPose(w.t); hx += q[0] - 96; hy += q[1] - 198; hr += q[2] - 0.72; lash = w.t; }
-    if (P.latch) { hr = 1.0 + swayRot; hx += 50; hy -= 26; }
+    if (w) { const wt = window.M64D ? M64D.whipT(w) : w.t; const q = whipPose(wt); hx += q[0] - 96; hy += q[1] - 198; hr += q[2] - 0.72; lash = wt; }   // [m64d] F8/F9: latch follow-through, 144 Hz whip t
+    if (P.latch) { hr = 1.0 + swayRot; hx += 50; hy -= 26; const lw = window.M64D && M64D.latchW(); if (lw) { hx += lw[0]; hy += lw[1]; hr += lw[2]; } }   // [m64d] F8 slack wobble
     const wsc = 1.1;   // v2.8: same size as the sword fist (the whip fist is its exact mirror)
     const top = local(hx, hy, hr, wsc, 0, -50);
     const wr3 = h3dArm('vm_lw3d', hx, hy, hr, wsc);
@@ -2104,6 +2106,7 @@ function drawHUD(ctx, cam, rdt) {
   if (RUN.on && G.state !== 'pick' && G.state !== 'results') { drawElitePlates(ctx, cam); drawRunHUD(ctx); }
   // toasts
   let ty = (window.M20 && M20.toastY) ? M20.toastY() : 36;   // m20: clear the boss bar
+  if (window.M64D && M64D.toastY) ty = M64D.toastY(ty);   // [m64d] QA#8: toast box clear of the run-HUD item row (?m64dhud=0 off)
   for (let i = G.toasts.length - 1; i >= 0; i--) {
     const o = G.toasts[i]; o.t += rdt; if (o.t > o.dur) { G.toasts.splice(i, 1); continue; }
   }
