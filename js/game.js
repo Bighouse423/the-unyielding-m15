@@ -1,7 +1,8 @@
 // ===== THE UNYIELDING — game logic =====
 'use strict';
 window.__m63i = !/[?&]m63i=0(&|$)/.test(location.search);
-window.__m63j = !/[?&]m63j=0(&|$)/.test(location.search);   // m63j: plain shield-arm sleeve (no gem/band shards at the HUD edge) + strap hidden at rest (owner t534); ?m63j=0 restores m63i
+window.__m63j = !/[?&]m63j=0(&|$)/.test(location.search);
+window.__m63k = !/[?&]m63k=0(&|$)/.test(location.search);   // m63k: at rest the fist sprite ends at its gold cuff, so the one vambrace sleeve runs cuff -> off-screen (owner t538: two overlapping sleeves); ?m63k=0 restores m63j   // m63j: plain shield-arm sleeve (no gem/band shards at the HUD edge) + strap hidden at rest (owner t534); ?m63j=0 restores m63i
 let M63J_NOSTRAP = null;
 function m63jNoStrap(src, strap) {   // the wooden shield with its baked-in forearm strap + buckles painted out (each masked pixel takes the nearest unmasked plank pixel straight up/down the grain)
   if (!src || !src.width || !strap || !strap.width) return src; if (M63J_NOSTRAP && M63J_NOSTRAP._from === src) return M63J_NOSTRAP;
@@ -1658,7 +1659,11 @@ function drawViewModel(ctx, cam) {
     const stA = window.__m63j ? clamp((r - 0.5) * 2.5, 0, 1) : 1;   /* m63j: strap (and its buckles) only once the shield is up; at rest its ends stuck out of the sleeve like shards */
     if (SN !== 'm63_none' && stA > 0) {   // the enarme strap goes over the forearm. m63g: slid down the forearm (toward the elbow) so it no longer sits on the gauntlet cuff at idle (owner t528)
       const so = window.__m63i ? [0, 0] : (window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]));   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); ctx.globalAlpha = stA; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
-    drawH3D(ctx, 'vm_ls3d', gp[0], gp[1], fr, fsc);
+    if (window.__m63k && r < 0.999) {   // clip the fist's baked forearm stub 8.5 frame-px past the wrist anchor (just below the cuff's gold band: band spans -2..+8); the sleeve under it carries on alone
+      const th = Math.atan2(-(el[0] - wr2[0]), el[1] - wr2[1]), cut = 8.5 * fsc;
+      ctx.save(); ctx.translate(wr2[0], wr2[1]); ctx.rotate(th); ctx.beginPath(); ctx.rect(-600, -600, 1200, 600 + cut); ctx.rotate(-th); ctx.translate(-wr2[0], -wr2[1]); ctx.clip();
+      drawH3D(ctx, 'vm_ls3d', gp[0], gp[1], fr, fsc); ctx.restore();
+    } else drawH3D(ctx, 'vm_ls3d', gp[0], gp[1], fr, fsc);
   } else {
     // v2.7 whip: slanted rest (handle ~41 deg up-right toward the centre, mirroring the sword) and a real crack:
     // anticipation (arm up/back, wrist cocked) -> snap (fast, smeared) -> crack at full extension -> follow-through
