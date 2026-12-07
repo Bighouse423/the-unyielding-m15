@@ -110,7 +110,7 @@
   });
   // pixel flash at the fist (called from game.js after the left hand is drawn). palette: #ffffff / #ffe9a0 / #f0c040 only, whole-pixel rects, no glow blur
   M.catchFx = function (ctx, gx, gy, sc) {
-    if (!fx || !M.k.catch) return; const D = fx.big ? 0.30 : 0.20, u = (now() - fx.t0) / 1000 / D; if (u >= 1) { fx = null; return; }
+    if (!fx || !M.k.catch) return; if (fx.big && window.M64H && M64H.k.catch) return M64H.cleanFx(ctx, gx, gy, fx, () => { fx = null; });   /* [m64h] PT#1: bigger, longer clean-catch ring + rays + bloom pulse (?m64hcatch=0 = m64g) */  const D = fx.big ? 0.30 : 0.20, u = (now() - fx.t0) / 1000 / D; if (u >= 1) { fx = null; return; }
     const big = fx.big, X = Math.round(gx), Y = Math.round(gy - 4), px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
     ctx.save(); ctx.globalAlpha = Math.min(1, 1.6 * (1 - u));
     const core = u < 0.3 ? (big ? 11 : 7) : u < 0.6 ? (big ? 7 : 5) : 3, cc = u < 0.25 ? '#ffffff' : u < 0.6 ? '#ffe9a0' : '#f0c040';
@@ -122,5 +122,6 @@
     if (big) { const rr = 7 + u * 30; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 + 0.2; px(X + Math.cos(a) * rr - 1, Y + Math.sin(a) * rr - 1, 2, 2, i % 2 ? '#f0c040' : '#ffe9a0'); } }
     ctx.restore();
   };
+  M.fadeOf = fadeOf;   // [m64h] shared with the SET BONUS toast
   M.st = () => ({ on: M.on, k: Object.assign({}, M.k), n: Object.assign({}, M.n), err: M.err.slice() });
 })();

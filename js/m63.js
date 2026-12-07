@@ -411,7 +411,7 @@
     if (!S.T) P.m63out = G.t < S.blockLock;   // dropped catch: 0.5 s no block (shield stays drawn)
     const canCharge = P.off === 'shield' && !P.m63out && P.shieldUp && P.raise > 0.5 && !G.finisher;
     if (canCharge && atkHeld()) { if (!S.chg) S.chg = { t: 0 }; S.chg.t += dt; }
-    else if (S.chg) { const t = S.chg.t; S.chg = null; if (t >= K.chg0 + 0.05 && !P.m63out && P.off === 'shield' && G.t >= S.lockT) doThrow(cl((t - K.chg0) / (K.chgFull - K.chg0), 0, 1), K); }
+    else if (S.chg) { const t = S.chg.t; S.chg = null; if (t >= (window.M64H && M64H.k.tap ? M64H.tapMin : K.chg0 + 0.05) && !P.m63out && P.off === 'shield' && G.t >= S.lockT)   /* [m64h] PT#2: a quick tap throws a short low-power toss (min hold 0.06 s, was chg0+0.05 = 0.30-0.40 s) (?m64htap=0) */ doThrow(cl((t - K.chg0) / (K.chgFull - K.chg0), 0, 1), K); }
     P.m63chg = S.chg ? cl((S.chg.t - K.chg0) / (K.chgFull - K.chg0), 0, 1) : 0;
     if (P.m63chg >= 1 && !S.readyPing) { S.readyPing = true; try { SFX.play('glint', 0.7); } catch (e) { } cnt('full'); } if (!S.chg) S.readyPing = false;
   }
@@ -464,7 +464,7 @@
     stepThrow(dt);
     const canCharge = P.off === 'shield' && !P.m63out && P.shieldUp && P.raise > 0.5 && !G.finisher;
     if (canCharge && atkHeld()) { if (!S.chg) S.chg = { t: 0 }; S.chg.t += dt; }
-    else if (S.chg) { const t = S.chg.t; S.chg = null; if (t >= B.chg0 + 0.05 && !P.m63out && P.off === 'shield') doThrow(cl((t - B.chg0) / (B.chgFull - B.chg0), 0, 1)); }
+    else if (S.chg) { const t = S.chg.t; S.chg = null; if (t >= (window.M64H && M64H.k.tap ? M64H.tapMin : B.chg0 + 0.05) && !P.m63out && P.off === 'shield') doThrow(cl((t - B.chg0) / (B.chgFull - B.chg0), 0, 1)); }
     P.m63chg = S.chg ? cl((S.chg.t - B.chg0) / (B.chgFull - B.chg0), 0, 1) : 0;
     if (P.m63chg >= 1 && !S.readyPing) { S.readyPing = true; try { SFX.play('glint', 0.7); } catch (e) { } cnt('full'); } if (!S.chg) S.readyPing = false;
   }

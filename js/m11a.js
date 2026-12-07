@@ -268,6 +268,7 @@
       if (barOn && pr.y < 40) pr.y = 40 + (i % 3) * 9;
       if (window.M61 && M61.numY) M61.numY(pr, i, d);   // m61: keep floating words out of the top HUD band and the toast stack (?m61ban=0)
       const base = d.big ? 2 : 1, pop = d.t < 0.06 ? 1.8 : d.t < 0.12 ? 1.3 : 1, sc = base * pop;
+      if (window.M64H && M64H.dn) M64H.dn(d, pr, base);   // [m64h] PT#4/#5: stacked numbers staggered + off the crosshair, labels clamped to the screen (?m64hdn=0 ?m64hclamp=0)
       ctx.globalAlpha = Math.min(1, (life - d.t) * 4);
       if (window.M23 && M23.k.dmg && d.t < 0.12) {   // m23: one crisp pop - a single whole size up for the first frames, then the normal size (was 1.8x/1.3x steps that the whole-pixel text rounded to 4x->3x->2x jumps). Kill: ?m23dmg=0
         const s = d.txt, q = d.t < 0.07 ? base + 1 : base;
