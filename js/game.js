@@ -1,5 +1,6 @@
 // ===== THE UNYIELDING — game logic =====
 'use strict';
+window.__m63i = !/[?&]m63i=0(&|$)/.test(location.search);   // m63i: rigid resting shield arm (owner t530-t533); ?m63i=0 restores m63h
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -1618,7 +1619,7 @@ function drawViewModel(ctx, cam) {
     const r = 1 - Math.pow(1 - P.raise, 3);
     // v2.6 enarme hold: forearm through the strap near the elbow, fist round the hand-grip near the top-middle.
     // Idle: shield low on the left, slightly edge-on. Raised: up + toward the centre, top rim just under eye level.
-    let x = lerp(-30, 34, r) + bx * 0.6, y = lerp(130, 110, r) + by * 0.5 + drop, rot = lerp(-0.2, -0.06, r) + swayRot * 0.5, sc = lerp(0.95, 1.3, r), ex = lerp(0.84, 0.95, r);
+    let x = lerp(-30, 34, r) + bx * 0.6, y = lerp(130, 110, r) + by * 0.5 + drop, rot = lerp(-0.2, -0.06, r) + swayRot * 0.5, sc = lerp(0.95, 1.3, r), ex = lerp(window.__m63i ? 0.95 : 0.84, 0.95, r);   /* m63i: rest keeps the raised pose's shield/arm proportions (only lower, smaller, tilted), so fist, cuff, forearm and strap stay one rigid arm; ?m63i=0 = old */
     if (P.blockShake > 0) { x += Math.sin(t * 70) * 5 * P.blockShake; y += 7 * P.blockShake; rot += 0.12 * P.blockShake * Math.sin(t * 45); }
     if (P.shieldKick > 0) { const k = P.shieldKick; rot -= 0.16 * k; sc += 0.06 * k; y -= 10 * k; x += 10 * k; ex -= 0.06 * k; }
     if (P.bash) { const k = Math.sin(clamp(P.bash.t / 0.38, 0, 1) * Math.PI); x += 55 * k; y -= 24 * k; sc += 0.12 * k; ex += 0.05 * k; }
@@ -1633,7 +1634,7 @@ function drawViewModel(ctx, cam) {
     const fsc = sc * 0.88, wr2 = h3dArm('vm_ls3d', gp[0], gp[1], fr, fsc), el = SL(92 - 0.79 * 230, 64 + 0.62 * 230);   // forearm runs along the shield back
     drawArm3(ctx, Engine.imgs.vm_larm3d, wr2, el[0], el[1]);
     if (SN !== 'm63_none') {   // the enarme strap goes over the forearm. m63g: slid down the forearm (toward the elbow) so it no longer sits on the gauntlet cuff at idle (owner t528)
-      const so = window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]);   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
+      const so = window.__m63i ? [0, 0] : (window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]));   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
     drawH3D(ctx, 'vm_ls3d', gp[0], gp[1], fr, fsc);
   } else {
     // v2.7 whip: slanted rest (handle ~41 deg up-right toward the centre, mirroring the sword) and a real crack:
