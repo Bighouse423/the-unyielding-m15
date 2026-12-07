@@ -19,7 +19,7 @@
   function snapRun() {
     const r = {};
     const keys = ['seed','stage','hub','shardsRun','picks','kills','elites','time','secrets','bosses','banked',
-      'm13sig','m13sanct','m13alt','m13eclipse','m12daily','m12mode','mode','abyss','cfgDepth'];
+      'm13sig','m13sanct','m13alt','m13eclipse','m12daily','m12mode','mode','abyss','cfgDepth','exp'];
     for (const k of keys) if (RUN[k] !== undefined) r[k] = (RUN[k] && typeof RUN[k] === 'object') ? JSON.parse(JSON.stringify(RUN[k])) : RUN[k];
     if (RUN.cfg) r.cfg = { theme: RUN.cfg.theme, boss: RUN.cfg.boss, abyss: RUN.cfg.abyss, endless: RUN.cfg.endless, n: RUN.cfg.n, hp: RUN.cfg.hp, dmg: RUN.cfg.dmg, spd: RUN.cfg.spd };
     r.modeId = (window.M12 && M12.mode && M12.mode() && M12.mode().id) || RUN.modeId || 'baron';
