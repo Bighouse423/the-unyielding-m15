@@ -74,7 +74,7 @@
     if (typeof drawViewModel !== 'function' || typeof drawVMP !== 'function' || typeof ctxLow === 'undefined' || !ctxLow) return false;
     const _dvm = drawViewModel, _vmp = drawVMP;
     let VC = null, VX = null, ok = false, drew = false, acc = 0, active = false;
-    const want = (ctx) => M.k.pvm && M.low() && ctx === ctxLow && (typeof RK === 'undefined' || RK === 1) && G.state === 'play' && !G.paused;
+    const want = (ctx) => M.k.pvm && M.low() && ctx === ctxLow && (typeof RK === 'undefined' || RK === 1) && G.state === 'play' && !G.paused && !(window.M64B && M64B.vmBusy && M64B.vmBusy());   // m64b bug 1: never half-rate while the hands move (?m64bvm=0 = old)
     drawViewModel = function (ctx, cam) {
       if (!want(ctx)) { active = false; ok = false; return _dvm.apply(this, arguments); }
       active = true;

@@ -429,7 +429,7 @@
         if (e.state === 'chase') v.z += Math.abs(Math.sin((e.walk || 0))) * 0.025 * e.h * bs;
       }
       // anticipation: pull back + squash on the wind-up, a lunge stretch on the strike, a settle on recover
-      if (e.state === 'windup') {
+      if (e.state === 'windup' && !(window.M64B && M64B.k.wu)) {   // m64b fix 5: replaced by m64b.js (?m64bwu=0 = this)
         const k = ez(Math.min(1, st / (boss ? 0.55 : 0.3))), kb = boss ? 1.35 : 1;
         v.h *= 1 - 0.16 * k * kb; v.w *= 1 + 0.12 * k * kb; v.skew = (v.skew || 0) - (e.hurtSide || 1) * 0.1 * k; v.z -= 0.03 * k * e.h;
         v.w *= 1 - 0.04 * k; v.h *= 1 - 0.03 * k;      // pulls back (reads smaller) before the lunge

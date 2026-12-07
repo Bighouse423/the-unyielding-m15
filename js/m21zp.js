@@ -16,7 +16,9 @@
   const _fi = frameInner;
   frameInner = function (now) {
     try {
-      const t = performance.now(), dt = last ? Math.min(100, t - last) : 16.7; last = t;
+      const gt = window.M64B && M64B.k.hs && typeof G !== 'undefined';   // m64b bug 2: budget on game time (G.time, the clock hit-stop runs on), not the wall clock (?m64bhs=0 = old)
+      const t = gt ? (G.time || 0) * 1000 : performance.now(); if (t < last) hist.length = 0;   // m64b: G.time restarts at 0 on a new run/stage -> drop the old window
+      const dt = last ? Math.min(100, Math.max(0, t - last)) : 16.7; last = t;
       if (M.hsmerge && typeof G !== 'undefined' && G.state === 'play' && !G.paused) {
         while (hist.length && t - hist[0][0] > WIN) hist.shift();
         if (G.hitstop > 0 && !G.finisher) {
