@@ -273,6 +273,7 @@
     if (card && !card.sanct) {   // ride under m15c's stage card (cy 130, 96 tall) with its fade
       const t = card.t; LO.t = t; y = 184;
       a = t < 1.1 ? 0 : t < 1.5 ? (t - 1.1) / 0.4 : t > 3.5 ? Math.max(0, 1 - (t - 3.5) / 0.7) : 1;
+      if (window.M64G && M64G.k.card) { y = M64G.cardGeo(card).bottom + 4; a = M64G.loreA(t, card); }   // [m64g] PT#1 rides under the compact card
     } else {
       LO.t += rdt; if (LO.t > LO.dur) { LO.s = null; return; }
       if (G.boss && G.boss.alive && G.boss.awake) return;

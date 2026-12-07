@@ -42,7 +42,7 @@
         ctx.fillRect(W / 2 - 130, 34, 260, 14);
         text(ctx, line, W / 2, 36, '#ffe080', 'center');
         const da = Math.hypot(P.x - 10.5, P.y - 4.5);
-        if (da < 3.2) {
+        if (da < 3.2 && !(window.M64G ? M64G.k.goal : !/[?&]m64g(goal)?=0(&|$)/.test(location.search))) {   // [m64g] PT#3: the top plaque is the only copy (?m64ggoal=0 = old)
           ctx.fillStyle = 'rgba(8,0,12,0.7)';
           ctx.fillRect(W / 2 - 140, H - 70, 280, 14);
           text(ctx, line, W / 2, H - 68, '#ffe080', 'center');

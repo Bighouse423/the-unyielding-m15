@@ -108,13 +108,16 @@
     card.t += G.paused ? 0 : rdt; const t = card.t;
     if ((G.paused || (window.OPT && OPT.open)) && window.M15PAD) return false;   // m15b: the card waits behind the pause menu
     if (G.bigText && /^STAGE \d+$/.test(G.bigText.t1 || '')) G.bigText = null;   // the old plain card
-    if (t > 4.2) { card = null; return false; }
+    const Z = !!(window.M64G && M64G.k.card);   // [m64g] PT#1: compact top-band card, 2.8 s, fast fade when a foe is aware / you attack (?m64gcard=0 = old)
+    if (t > (Z ? M64G.CARD_END : 4.2)) { card = null; return false; }
     // fade in from black
-    if (t < 0.75) { ctx.fillStyle = 'rgba(0,0,0,' + (1 - ease(t / 0.75)).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+    const FB = Z ? 0.5 : 0.75;
+    if (t < FB) { ctx.fillStyle = 'rgba(0,0,0,' + (1 - ease(t / FB)).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
     if (card.sanct) return true;
-    const a = t < 0.35 ? 0 : t < 0.85 ? ease((t - 0.35) / 0.5) : t > 3.5 ? Math.max(0, 1 - (t - 3.5) / 0.7) : 1;
+    let a = t < 0.35 ? 0 : t < 0.85 ? ease((t - 0.35) / 0.5) : t > 3.5 ? Math.max(0, 1 - (t - 3.5) / 0.7) : 1;
+    if (Z) { const f = M64G.cardFade(card, rdt); a = M64G.cardA(t) * (1 - f); if (f >= 1) { card = null; return false; } }
     if (a <= 0) return true;
-    const cy = 130, bh = 96, slide = (1 - a) * 14;
+    const GZ = Z ? M64G.cardGeo(card) : null, cy = Z ? GZ.cy : 130, bh = Z ? GZ.bh : 96, slide = (1 - a) * 14;
     ctx.save(); ctx.globalAlpha = a;
     // the banner: a dark band that feathers out at the ends
     for (let i = 0; i < 24; i++) { const f = i / 24; ctx.fillStyle = 'rgba(8,0,10,' + (0.78 * f).toFixed(3) + ')'; ctx.fillRect(i * 4, cy - bh / 2, 4, bh); ctx.fillRect(W - (i + 1) * 4, cy - bh / 2, 4, bh); }
@@ -122,11 +125,21 @@
     const rw = Math.round(150 * ease((t - 0.35) / 0.7));
     rule(ctx, W / 2 - rw, W / 2 + rw, cy - bh / 2 + 2); rule(ctx, W / 2 - rw, W / 2 + rw, cy + bh / 2 - 3);
     const num = card.ab ? IM('t15_abyssn') : IM('t15_num_' + card.n), nm = card.ab ? IM('t15_st_abyss') : IM('t15_st_' + card.n);
+    const sub = card.ab ? 'DEPTH ' + card.depth + '  -  THE DARK REMEMBERS YOU' : card.bt ? card.bt + ' WAITS BELOW' : '';
+    if (Z) {   // [m64g] one row: stage number beside the stage name (same art), boss line under it
+      const rowH = 46, ry = cy - bh / 2 + 6 - slide * 0.5, gap = 6, wN = num ? num.width : 0, wS = nm ? nm.width : 0, both = num && nm && (wN + gap + wS) <= 300;
+      const tot = (both ? wN + gap : 0) + wS; let x = Math.round(W / 2 - tot / 2);
+      if (both) { ctx.drawImage(num, x, Math.round(ry + (rowH - num.height) / 2)); x += wN + gap; }
+      if (nm) ctx.drawImage(nm, x, Math.round(ry + (rowH - nm.height) / 2 + slide * 0.3));
+      else text(ctx, (curTheme().name || '').toUpperCase(), W / 2, ry + 18, '#ffe080', 'center');
+      if (sub && t > 0.7) { ctx.globalAlpha = a * Math.min(1, (t - 0.7) * 3); text(ctx, sub, W / 2, ry + rowH + 3, '#c8a8d8', 'center'); }
+      if (card.mini && !card.ab && t > 0.9) { ctx.globalAlpha = a * Math.min(1, (t - 0.9) * 3); text(ctx, 'AND IN THE ELITE HALL: ' + String(card.mini).split(',')[0], W / 2, ry + rowH + 13, '#ffc070', 'center'); }
+      ctx.restore(); return true;
+    }
     let y = cy - bh / 2 + 5 - slide * 0.5;
     if (num) y += drawImg(ctx, num, W / 2, y) - 6;
     if (nm) drawImg(ctx, nm, W / 2, y + slide * 0.3);
     else text(ctx, (curTheme().name || '').toUpperCase(), W / 2, y + 10, '#ffe080', 'center');
-    const sub = card.ab ? 'DEPTH ' + card.depth + '  -  THE DARK REMEMBERS YOU' : card.bt ? card.bt + ' WAITS BELOW' : '';
     if (sub && t > 0.9) { ctx.globalAlpha = a * Math.min(1, (t - 0.9) * 3); text(ctx, sub, W / 2, cy + bh / 2 - (card.mini ? 25 : 16), '#c8a8d8', 'center'); }
     if (card.mini && t > 1.2) { ctx.globalAlpha = a * Math.min(1, (t - 1.2) * 3); text(ctx, 'AND IN THE ELITE HALL: ' + String(card.mini).split(',')[0], W / 2, cy + bh / 2 - 14, '#ffc070', 'center'); }
     ctx.restore();
