@@ -1,4 +1,5 @@
-// ===== exp01: EXPANSION 01 "The Long Road Down", first slice (stages 1 + 2) =====
+// ===== exp01: EXPANSION 01 "The Long Road Down", first slice (stages 1 + 2) + exp02 slice 2 (stages 3, 4, 5) =====
+//   ?exp02=0 -> stages 3-5 exactly as before (no stamp); ?exp02s3=0 / ?exp02s4=0 / ?exp02s5=0 -> one stage off
 // Spec: /workspace/newgame/design/expansion-01/ (README, stages, story, first-slice, replayability). Owner sign-off t548.
 // Adds optional puzzle / breather / vault rooms AROUND the fights. Combat is locked: no enemy, boss, weapon, whip,
 // stageCfg or boon numbers change. Every fight room keeps its spawns. Existing secrets and hidden walls untouched.
@@ -14,7 +15,8 @@
   'use strict';
   const Q = location.search, z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q);
   const off = z('exp01');
-  const M = window.EXP01 = { on: !off, k: { puz: !off && !z('exp01puz'), rpg: !off && !z('exp01rpg'), story: !off && !z('exp01story') }, n: {}, err: [], v: 'exp01a' };
+  const M = window.EXP01 = { on: !off, k: { puz: !off && !z('exp01puz'), rpg: !off && !z('exp01rpg'), story: !off && !z('exp01story') }, n: {}, err: [], v: 'exp02a' };
+  for (const k of [3, 4, 5]) M.k['s' + k] = !off && !z('exp02') && !z('exp02s' + k);
   const fail = (w, e) => { if (M.err.length < 30) M.err.push(w + ': ' + (e && (e.stack || e.message) || e)); };
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };
   if (off) return;
@@ -243,7 +245,7 @@
     const _ud = updateDoors;
     updateDoors = function (dt) {
       let g = null, s0 = null;
-      try { const S = L(); const D = LEVEL.doors; if (S && S.st === 1 && D && D.gate && (D.gate.state === 'closed' || D.gate.state === 'open') && S.cells.has(cellAt(P.x, P.y))) { g = D.gate; s0 = g.state; g.state = 'ex_hold'; } } catch (e) { }
+      try { const S = L(); const D = LEVEL.doors; if (S && (S.st === 1 || S.st >= 3) && D && D.gate && (D.gate.state === 'closed' || D.gate.state === 'open') && S.cells.has(cellAt(P.x, P.y))) { g = D.gate; s0 = g.state; g.state = 'ex_hold'; } } catch (e) { }
       try { return _ud.apply(this, arguments); } finally { if (g && g.state === 'ex_hold') g.state = s0; }
     }; copy(_ud, updateDoors);
   }
@@ -593,20 +595,326 @@
   }
   // the corridor may leave the room from local column 2..5 of row 6; every prefab keeps those row-6 cells open.
 
+  // ================================================================ EXP02: STAGES 3-5 (Blood Ossuary, Moonlit Courtyard, Gargoyle Belfry)
+  // Same method as stage 2: prefab rooms stamped into free 9x9 grid slots AFTER generation, own RNG fnv(seed+':exp02:'+stage),
+  // so the fight layout, spawns, foes and boss are untouched. Nothing on the main path is gated. ?exp02=0 (or ?exp02s3/s4/s5=0) = off.
+  // Puzzles reuse the engine: jumps over pits, sinking/rising platforms (lid machinery), a held plate + gate, whip targets
+  // (the skull-hook machinery) in an order, a false wall, keys + vault doors, the shrine and Ansel.
+  const TH2 = {
+    ossuary: { st: 3, fl: 0, fl2: 1, mar: 2, pit: 3, step: 8, ch: 3.2, warm: [1.0, 0.5, 0.3], pitc: [1.0, 0.15, 0.2], cool: [0.85, 0.75, 0.9], hop: 'rise', order: 'skull', keyR: 'climb' },
+    courtyard: { st: 4, fl: 0, fl2: 1, mar: 5, pit: 6, grass: 3, hedge: 5, step: 11, ch: 3.4, warm: [1.0, 0.65, 0.35], pitc: [0.6, 0.7, 1.0], cool: [0.55, 0.7, 1.0], order: 'dial', keyR: 'climb' },
+    belfry: { st: 5, fl: 0, fl2: 1, mar: 5, pit: 3, step: 3, ch: 3.6, warm: [1.0, 0.62, 0.3], pitc: [0.5, 0.35, 0.25], cool: [0.8, 0.75, 0.65], hop: 'crumble', order: 'bell' },
+  };
+  TH2.ossuary.keyR = 'hop'; TH2.belfry.keyR = 'hop';
+  const T2 = {
+    hop: { rise: ['Bone islands in a blood pool. They sink in turn.', 'Watch the wave. Jump when the next one is up.'], crumble: ['Rotten planks over a drop. They give way.', 'Keep moving. Do not stop on the boards.'] },
+    climb: ['Statue steps up to a balcony.', 'Climb, then RUN and JUMP the gap.'],
+    order: { skull: ['Three skulls in the wall. They sing in turn.', 'Whip them in the order they glow.'], bell: ['Three old bells: low, middle and high.', 'Whip them low, then middle, then high.'] },
+    wrong: { skull: ['Wrong note. The skulls start over.', 'Watch them glow again.'], bell: ['Clang. Wrong order.', 'Low bell first. Then middle. Then high.'] },
+    solved: { skull: ['THE CHOIR IS PLEASED', 'A bone wall sinks away.'], bell: ['THE BELLS RING TRUE', 'A panel slides open behind them.'] },
+    dial: ['A pool of moonlight on the flagstones.', 'Stand in it. Hold still. Moons like patience.'],
+    dialopen: ['THE HEDGE GATE OPENS', 'It stays open. The moon is in a good mood.'],
+    fall: { 3: ['The blood pool spits you back out.', 'The islands sink in turn. Watch the wave.'], 5: ['You land in the dark. Ow.', 'The boards give way. Keep moving.'] },
+    ansel: { 3: ['Ansel. Bones everywhere. None of them are mine.', 'Got my candles? Three would be lovely.'], 4: ['Right. I also lost the bells. I am like this.', 'Three bells. They are loud, at least.'], 5: ['Ansel again. This tower is all stairs and teeth.', 'One more bell up here. Mind the gargoyles.'] },
+    quip: { 3: ['All these bones, and not one of them is useful.', 'That big one is several people. Awkward at parties.'], 4: ["Silver's for the wolf. I haven't got any. Typical.", "If it howls, it's not the wind. I checked the wind."], 5: ["Don't trust the statues. One of them blinked at me.", 'I rang a bell once. The whole loft tried to eat me.'] },
+    errand2: ["ANSEL'S BELLS", 'Find his three lost bells. One a floor, roughly.'],
+    act1: ["ANSEL'S THREE CANDLES", 'He lights all three. Warm, for once. Thanks, Kael.'],
+    act1p: n => ['ANSEL COUNTS CANDLES: ' + n + ' OF 3', 'Still brighter in here. Thanks for trying.'],
+    bell: n => ["ANSEL'S BELL  " + n + ' / 3', n >= 3 ? 'All three. He will ring them badly. Forever.' : 'Small, cracked, still rings. Keep it.'],
+  };
+  M.T2 = T2;
+  PICK.exbell = { tex: 'p_bell', h: 0.42, gc: [255, 210, 120], f(p) {
+    const E = ex(); E.bells = E.bells || {}; E.bells[stageOf()] = 1; const n = Object.keys(E.bells).length; const t = T2.bell(n); toast(t[0], t[1], '#ffd890', 3.6);
+    tone(523, 0.12, 1.6); try { SFX.play('glint'); } catch (e) { } row(stageOf(), 'bell'); cnt('bell'); return true; } };
+  function tone(f, v, dur) { try { if (SFX.ctx && !SFX.muted && typeof SFX.bell === 'function') SFX.bell(SFX.ctx.currentTime, f, dur || 1.2, v); } catch (e) { } }
+  function fillRoom(S, X, u0, v0, u1, v1, fh, ch, ft) { for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) { const [x, y] = X.c(u, v); cellSet(S, x, y, fh, ch, typeof ft === 'function' ? ft(u, v) : ft, 0); } }
+  function okRow6(S, X, u0, u1) { for (let v = 0; v <= 6; v++) for (let u = u0; u <= u1; u++) { const [x, y] = X.c(u, v); const i = I(x, y); if (S.cells.has(i) && !SOLID[i] && Math.abs(FH[i]) < 0.05) S.doorOK.add(i); } }
+  // P: Bone Islands (rise: they sink and rise in a forward wave) / Rotten Planks (crumble: they give way under you) -> the Iron Key
+  function stampHop(S, X, th) {
+    const Lt = [], ch = th.ch + 0.2, ISL = [[3, 4], [5, 4], [5, 2]], rise = th.hop === 'rise';
+    for (let v = 0; v <= 6; v++) for (let u = 0; u <= 6; u++) {
+      const [x, y] = X.c(u, v), k = ISL.findIndex(q => q[0] === u && q[1] === v);
+      if (v === 6) cellSet(S, x, y, 0, ch, th.fl2, 0);
+      else if (v === 0 && u >= 2) cellSet(S, x, y, 0, ch, th.mar, 0);
+      else if (k >= 0) { cellSet(S, x, y, 0, ch, th.fl, 0, th.step); S.lids.push({ i: I(x, y), x, y, st: 'up', t: 0, h: 0, cyc: rise ? { per: 3.9, ph: -0.55 * k } : null }); }
+      else { cellSet(S, x, y, -1.2, ch, th.pit, 0); S.pits.push(I(x, y)); }
+    }
+    for (let u = 0; u <= 6; u++) { const [x, y] = X.c(u, 6); S.doorOK.add(I(x, y)); }
+    const ks = X.p(2.6, 0.55); S.keySpot = [ks[0], ks[1], 0]; S.tokSpot = X.p(6.4, 0.55);
+    const ent = X.p(3.5, 6.45); const tp = X.p(3.5, 6.5); S.tips.push({ x: tp[0], y: tp[1], r: 1.5, t: T2.hop[th.hop] });
+    const b = boxOf(X, 0, 0, 6, 6); S.zones.push({ box: b, pit: true, entry: ent, back: ent }); S.rooms.push({ id: 'hop', box: b, kind: 'puzzle', entry: ent });
+    for (const [u, v] of [[1.5, 3.5], [4.5, 3.0], [3.5, 1.5]]) { const [x, y] = X.p(u, v); Lt.push({ x, y, r: 2.8, i: rise ? 0.9 : 0.5, c: th.pitc }); }
+    for (const [u, v] of [[3.5, 4.5], [5.5, 4.5], [5.5, 2.5]]) { const [x, y] = X.p(u, v); Lt.push({ x, y, r: 1.3, i: 0.7, c: [1.0, 0.75, 0.45] }); }
+    { const [x, y] = X.p(3.5, 6.3); Lt.push({ x, y, r: 3.4, i: 1.1, c: th.warm, flicker: true }); }
+    { const [x, y] = X.p(4.4, 0.45); Lt.push({ x, y, r: 3.2, i: 1.1, c: th.warm, flicker: true }); }
+    { const [x, y] = X.p(6.6, 6.6); S.spr.push({ k: 'candelabra', x, y }); }
+    S.hopEntry = ent; (S.route = S.route || {}).hop = [[3.5, 6.5], [3.5, 4.5], [5.5, 4.5], [5.5, 2.5], [5.5, 0.5], [2.6, 0.55]].map(q => X.p(q[0], q[1])); return Lt;
+  }
+  // P: Statue Steps / Charnel Ledge: 0.42 / 0.84 / 1.26 up the east side, a 2-tile gap at the top, a balcony with the Iron Key
+  function stampClimb(S, X, th) {
+    const Lt = [], ch = th.ch + 0.4;
+    fillRoom(S, X, 0, 0, 6, 6, 0, ch, (u, v) => v >= 5 ? th.fl2 : th.fl);
+    for (const [u, v, h] of [[6, 5, 0.42], [6, 4, 0.84], [6, 3, 1.26], [6, 2, 1.26], [6, 1, 1.26], [6, 0, 1.26], [0, 0, 1.26], [1, 0, 1.26], [2, 0, 1.26], [3, 0, 1.26], [0, 1, 1.26], [1, 1, 1.26], [2, 1, 1.26], [3, 1, 1.26]]) { const [x, y] = X.c(u, v); cellSet(S, x, y, h, ch, u <= 3 ? th.mar : th.fl, 0, th.step); }
+    okRow6(S, X, 0, 5);
+    const ks = X.p(0.6, 0.6); S.keySpot = [ks[0], ks[1], 1.26]; S.tokSpot = X.p(2.6, 0.6);
+    const tp = X.p(4.5, 6.4); S.tips.push({ x: tp[0], y: tp[1], r: 1.6, t: T2.climb });
+    const b = boxOf(X, 0, 0, 6, 6); S.rooms.push({ id: 'climb', box: b, kind: 'puzzle', entry: X.p(3.5, 6.4) });
+    { const [x, y] = X.p(1.5, 0.9); Lt.push({ x, y, r: 3.2, i: 1.0, c: th.cool }); }
+    { const [x, y] = X.p(5.0, 4.5); Lt.push({ x, y, r: 4.2, i: 0.9, c: th.warm, flicker: true }); }
+    { const [x, y] = X.p(4.5, 1.0); Lt.push({ x, y, r: 2.2, i: 0.6, c: [1.0, 0.8, 0.4] }); }
+    { const [x, y] = X.p(0.5, 6.5); S.spr.push({ k: 'candelabra', x, y }); }
+    (S.route = S.route || {}).climb = [[6.5, 6.5], [6.5, 5.5], [6.5, 4.5], [6.5, 3.5], [6.5, 1.5], [3.5, 1.5], [0.6, 0.6]].map(q => X.p(q[0], q[1]));
+    return Lt;
+  }
+  // P: Skull Choir (whip three wall skulls in the order they glow) / Three Bells (whip low, middle, high) -> a false wall -> token + lore
+  function stampOrder(S, X, th, R) {
+    const E = ex(), st = th.st, Lt = [], kind = th.order, ch = kind === 'bell' ? 3.9 : th.ch, rpg = M.k.rpg;
+    fillRoom(S, X, 1, 1, 5, 6, 0, ch, (u, v) => v >= 5 ? th.fl2 : (v <= 2 ? th.mar : th.fl));
+    const [fx, fy] = X.c(3, 0); wallSet(S, fx, fy, 12); const [nx, ny] = X.c(3, -1); cellSet(S, nx, ny, 0, 2.4, th.mar, 0);
+    let pos; if (kind === 'skull') pos = [[1.06, 2.6, 1.45], [5.94, 2.6, 1.45], [4.6, 1.06, 1.45]];
+    else { const zs = [1.55, 2.25, 2.95], o = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = o[i]; o[i] = o[j]; o[j] = t; } pos = [[2.0, 2.8, zs[o[0]]], [3.5, 3.9, zs[o[1]]], [5.0, 2.8, zs[o[2]]]]; }
+    const hooks = pos.map(([u, v, z], n) => { const [x, y] = X.p(u, v); return { id: 'exorder', ex: 1, kind, x, y, z, range: kind === 'bell' ? 5.4 : 4.8, minZ: -9, n, lit: false, swing: 0 }; });
+    let seq; if (kind === 'bell') seq = [0, 1, 2].sort((a, b) => hooks[a].z - hooks[b].z); else { seq = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = seq[i]; seq[i] = seq[j]; seq[j] = t; } }
+    if (kind === 'bell') hooks.forEach(h => { h.rank = seq.indexOf(h.n); });
+    const solved = !!E.used['ord' + st];
+    if (M.k.puz && !solved) for (const h of hooks) S.hooks.push(h);
+    const items = []; const tk = X.p(3.3, -0.5);
+    if (rpg) { if (kind === 'skull' && !E.tokens[st]) items.push({ type: 'excandle', x: tk[0], y: tk[1] }); if (kind === 'bell' && !(E.bells && E.bells[st])) items.push({ type: 'exbell', x: tk[0], y: tk[1] }); }
+    S.order = { kind, seq, got: 0, solved, wall: [fx, fy], niche: [nx, ny], hooks, items, demo: 0, errT: 0, blink: -1, ft: th.mar };
+    if (items.length) S.tokenPos = tk; S.orderLore = X.p(3.7, -0.45);
+    const tp = X.p(3.5, 6.4); S.tips.push({ x: tp[0], y: tp[1], r: 1.6, t: T2.order[kind], need: () => !S.order.solved });
+    (S.route = S.route || {}).order = [[3.5, 5.5], [3.5, 2.5], [3.5, 0.5], [3.3, -0.5]].map(q => X.p(q[0], q[1]));
+    const b = boxOf(X, 1, -1, 5, 6); S.rooms.push({ id: 'order', box: b, kind: 'puzzle', entry: X.p(3.5, 6.4) });
+    okRow6(S, X, 1, 5);
+    { const [x, y] = X.p(3.5, 3.5); Lt.push({ x, y, r: 4.4, i: 0.95, c: th.warm, flicker: true }); }
+    { const [x, y] = X.p(3.5, -0.5); Lt.push({ x, y, r: 1.8, i: 0.9, c: [1.0, 0.8, 0.4] }); }
+    for (const h of hooks) Lt.push({ x: h.x, y: h.y, r: 1.6, i: 0.6, c: kind === 'bell' ? [1.0, 0.8, 0.45] : [0.3, 1.0, 0.45] });
+    { const [x, y] = X.p(1.45, 5.6); S.spr.push({ k: 'candelabra', x, y }); }
+    return Lt;
+  }
+  // P: Moon Dial: hold still in the moonlight pool for 1.5 s -> the hedge gate opens for good -> the bell + lore in a little garden
+  function stampDial(S, X, th) {
+    const E = ex(), st = th.st, Lt = [], ch = th.ch, rpg = M.k.rpg;
+    fillRoom(S, X, 1, 3, 5, 6, 0, ch, (u, v) => v >= 5 ? th.fl2 : th.fl);
+    fillRoom(S, X, 1, 0, 5, 1, 0, ch, th.grass != null ? th.grass : th.fl);
+    for (let u = 0; u <= 6; u++) if (u !== 3) { const [x, y] = X.c(u, 2); wallSet(S, x, y, th.hedge != null ? th.hedge : 0); }
+    const [gx, gy] = X.c(3, 2); wallSet(S, gx, gy, 7);
+    const [px, py] = X.c(3, 4); cellSet(S, px, py, 0.04, ch, th.mar, 0);
+    const open = !!E.used['dial' + st];
+    S.gates.push({ id: 'dial', x: gx, y: gy, ch, state: 'closed', t: 0, dur: 1e9, ft: th.fl, wt: 7, inside: boxOf(X, 1, 0, 5, 1), latched: false, perm: true, msg: T2.dialopen, wasOpen: open });
+    S.plates.push({ x: px, y: py, gate: 'dial', down: false, hold: 1.5, ht: 0 });
+    const tk = X.p(2.4, 0.6); if (rpg && !(E.bells && E.bells[st])) { S.tokenPos = tk; LEVEL.pickups.push({ type: 'exbell', x: tk[0], y: tk[1] }); }
+    S.orderLore = X.p(4.6, 0.6);
+    const tp = X.p(3.5, 6.4); S.tips.push({ x: tp[0], y: tp[1], r: 1.7, t: T2.dial, need: () => !S.gates.some(g => g.id === 'dial' && g.state === 'open') });
+    S.rooms.push({ id: 'dial', box: boxOf(X, 1, 0, 5, 6), kind: 'puzzle', entry: X.p(3.5, 6.4) });
+    okRow6(S, X, 1, 5);
+    { const [x, y] = X.p(3.5, 4.5); Lt.push({ x, y, r: 2.4, i: 1.2, c: [0.6, 0.75, 1.0] }); }
+    { const [x, y] = X.p(3.5, 5.6); Lt.push({ x, y, r: 4.0, i: 0.6, c: th.warm, flicker: true }); }
+    { const [x, y] = X.p(3.5, 0.8); Lt.push({ x, y, r: 3.4, i: 0.95, c: [0.55, 0.7, 1.0] }); }
+    { const [x, y] = X.p(1.45, 0.45); S.spr.push({ k: 'candelabra', x, y }); }
+    S.dial = { x: px + 0.5, y: py + 0.5 }; (S.route = S.route || {}).dial = [[3.5, 6.4], [3.5, 4.5], [3.5, 2.5], [2.4, 0.6], [4.6, 0.6]].map(q => X.p(q[0], q[1]));
+    return Lt;
+  }
+  // B: the stage's rest room: Wayside Shrine + Ansel + the vault door (a 3-cell nook in the slot border). combo = also a small stair with the key.
+  function stampRest(S, X, th, combo) {
+    const E = ex(), st = th.st, Lt = [], ch = th.ch, rpg = M.k.rpg, puz = M.k.puz;
+    fillRoom(S, X, 0, 0, 5, 6, 0, ch, (u, v) => v >= 5 ? th.fl2 : (v <= 2 && u >= 3 ? th.mar : th.fl));
+    if (puz) {
+      const [gx, gy] = X.c(6, 2); const vw = vaultWT(); wallSet(S, gx, gy, vw == null ? 7 : vw);
+      for (const v of [1, 2, 3]) { const [x, y] = X.c(7, v); cellSet(S, x, y, 0, 2.6, th.mar, 0); }
+      const sh = 8 + 2 * st, a1 = X.p(7.5, 1.6), a2 = X.p(7.5, 2.5), a3 = X.p(7.5, 3.4);
+      const contents = st === 5 ? [{ type: 'exvault', x: a2[0], y: a2[1] }, { type: 'shards', amt: sh, x: a1[0], y: a1[1] }] : [{ type: 'shards', amt: sh, x: a2[0], y: a2[1] }];
+      S.vault = { x: gx, y: gy, open: !!E.vault[st], ch: 2.6, ft: th.mar, wt: WT[I(gx, gy)], told: false, contents };
+      S.restLore = a3; S.rooms.push({ id: 'nook', box: boxOf(X, 7, 1, 7, 3), kind: 'vault', entry: X.p(5.5, 2.5) });
+      { const [x, y] = X.p(7.5, 2.5); Lt.push({ x, y, r: 2.4, i: 1.1, c: [0.75, 0.45, 1.0] }); }
+      if (combo) {
+        for (const [u, v, h] of [[0, 5, 0.42], [0, 4, 0.84], [0, 3, 1.26], [0, 2, 1.26], [1, 2, 1.26]]) { const [x, y] = X.c(u, v); cellSet(S, x, y, h, ch, th.mar, 0, th.step); }
+        const ks = X.p(0.55, 2.5); S.keySpot = [ks[0], ks[1], 1.26]; S.tokSpot = X.p(1.5, 2.5);
+        const tp = X.p(1.5, 6.3); S.tips.push({ x: tp[0], y: tp[1], r: 1.5, t: T2.climb });
+      }
+    } else S.restLore = X.p(0.6, 4.4);
+    if (rpg) {
+      const sp = X.p(4.2, 1.4); S.shrine = { x: sp[0], y: sp[1], used: !!E.shrine[st], hold: 0, cool: 0 };
+      const ap = X.p(combo ? 2.6 : 1.5, combo ? 0.9 : 1.6); S.ansel = { x: ap[0], y: ap[1], lines: T2.ansel[st], quips: T2.quip[st], first: false, st };
+    }
+    for (let v = 0; v <= 6; v++) for (let u = 0; u <= 5; u++) { const [x, y] = X.c(u, v); if (Math.abs(FH[I(x, y)]) < 0.05) S.doorOK.add(I(x, y)); }
+    { const [x, y] = X.p(2.6, 2.6); Lt.push({ x, y, r: 4.6, i: 1.05, c: th.warm, flicker: true }); }
+    { const [x, y] = X.p(1.5, 1.5); Lt.push({ x, y, r: 2.4, i: 0.7, c: [0.6, 0.85, 1.0] }); }
+    { const [x, y] = X.p(combo ? 5.5 : 0.45, 0.45); S.spr.push({ k: 'candelabra', x, y }); }
+    (S.route = S.route || {}).rest = [[3.5, 6.4], [5.5, 2.5], [7.5, 2.5], [7.5, 1.6], [7.5, 3.4], [0.55, 5.5], [0.55, 4.5], [0.55, 3.5], [0.55, 2.5]].map(q => X.p(q[0], q[1]));
+    const b = boxOf(X, 0, 0, 5, 6); S.zones.push({ box: b, breather: true, name: 'rest' }); S.rooms.push({ id: 'rest', box: b, kind: 'breather', entry: X.p(3.5, 6.4) });
+    return Lt;
+  }
+  function buildDeep(S, th) {
+    const st = th.st, R = mul(fnv((RUN.seed | 0) + ':exp02:' + st));
+    const path = (LEVEL.rooms || []).filter(r => r.kind === 'path');
+    const s0 = LEVEL.start, gp = LEVEL.gatePath || [0, 0];
+    const roomAt = (x, y) => (LEVEL.rooms || []).find(r => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
+    const gd = LEVEL.doors && LEVEL.doors.gate;
+    const avoid = (x, y) => Math.hypot(x + 0.5 - s0.x, y + 0.5 - s0.y) < 5.5 || Math.hypot(x + 0.5 - gp[0], y + 0.5 - gp[1]) < 4.5 || (gd && Math.hypot(x - gd.x, y - gd.y) < 4.5) || (roomAt(x, y) && roomAt(x, y).style === 'start')
+      || (S.cells.has(I(x, y)) && !S.doorOK.has(I(x, y)));
+    const pidx = (x, y) => { let best = 0, bd = 1e9; path.forEach((r, k) => { const d = Math.hypot((r.x0 + r.x1) / 2 - x, (r.y0 + r.y1) / 2 - y); if (d < bd) { bd = d; best = k; } }); return best; };
+    const n = path.length || 1, usedSlots = new Set();
+    // never north of the boss gate row (the crypt gate seals on P.y < gate.y - 0.4 once open)
+    const gy = gd ? gd.y : -99;
+    function cands(maxLen) {
+      const main = mainRegion(), out = [];
+      for (let cy = 0; cy < 5; cy++) for (let cx = 0; cx < 5; cx++) {
+        if (usedSlots.has(cx + ',' + cy) || !slotFree(cx, cy) || OY + cy * SS <= gy + 1) continue; const doors = findDoor(cx, cy, main, avoid, maxLen); if (!doors.length) continue;
+        const door = doors[(R() * Math.min(doors.length, 3)) | 0]; const mine = S.cells.has(I(door.tgt[0], door.tgt[1]));
+        const k = mine ? (S.built.find(b => b.cellsHas && b.cellsHas(I(door.tgt[0], door.tgt[1]))) || { k: pidx(door.tgt[0], door.tgt[1]) }).k : pidx(door.tgt[0], door.tgt[1]);
+        const rm = roomAt(door.tgt[0], door.tgt[1]);
+        out.push({ cx, cy, door, k, mine, elite: !!(rm && rm.kind === 'elite'), r: R() });
+      }
+      if (!out.length && !maxLen) return cands(13);
+      return out;
+    }
+    M.lastCands = cands().length;
+    const KR = th.keyR, PZ = th.order;
+    const tries = M.k.puz ? [[[KR, 0.45], [PZ, 0.75], ['rest', 0.3]], [[PZ, 0.75], [KR, 0.45], ['rest', 0.3]], [['rest', 0.3], [KR, 0.45], [PZ, 0.75]], [[KR, 0.45], ['rest', 0.3]], [['rest', 0.3], [KR, 0.45]], [['combo', 0.4]]] : [[['rest', 0.4]]];
+    let Lt = [];
+    for (const order of tries) {
+      Lt = []; let okAll = true;
+      for (const [kind, want] of order) {
+        const cs = cands(); let c = null, bs = 1e9;
+        for (const q of cs) { const sc = Math.abs(q.k / n - want) + (q.elite ? 0.15 : 0) + (q.mine ? 0.12 : 0) + q.r * 0.05; if (sc < bs) { bs = sc; c = q; } }
+        if (!c) { okAll = false; break; }
+        const sx = OX + c.cx * SS, sy = OY + c.cy * SS, X = xf(sx, sy, c.door.d); const before = new Set(S.cells);
+        try {
+          const lt = kind === 'hop' ? stampHop(S, X, th) : kind === 'climb' ? stampClimb(S, X, th) : (kind === 'skull' || kind === 'bell') ? stampOrder(S, X, th, R) : kind === 'dial' ? stampDial(S, X, th) : stampRest(S, X, th, kind === 'combo');
+          for (const [x, y] of c.door.cells) cellSet(S, x, y, 0, 2.7, 1, 0);
+          const mineCells = new Set([...S.cells].filter(i => !before.has(i)));
+          S.built.push({ kind, slot: [c.cx, c.cy], door: c.door.tgt, k: c.k, chained: c.mine, cellsHas: i => mineCells.has(i) });
+          usedSlots.add(c.cx + ',' + c.cy); Lt.push(...lt);
+        } catch (e) { fail('stamp2 ' + kind, e); okAll = false; break; }
+      }
+      if (okAll) break;
+      undo(S); usedSlots.clear(); LEVEL.pickups = LEVEL.pickups.filter(p => !(p.type === 'exkey' || p.type === 'excandle' || p.type === 'exbell'));
+      const fresh = newS(st); for (const k of Object.keys(S)) if (!(k in fresh)) delete S[k]; for (const k of Object.keys(fresh)) S[k] = fresh[k]; cnt('repack2');
+    }
+    for (const b of S.built) delete b.cellsHas;
+    const E = ex();
+    if (M.k.puz && S.vault && S.keySpot && !E.keys[st] && !E.vault[st]) { LEVEL.pickups.push({ type: 'exkey', x: S.keySpot[0], y: S.keySpot[1] }); S.keyAt = S.keySpot; }
+    if (M.k.rpg && !S.tokenPos && S.tokSpot) {   // no token puzzle room fitted: the token waits in the key room
+      const tp = st === 3 ? (!E.tokens[st] ? 'excandle' : null) : (!(E.bells && E.bells[st]) ? 'exbell' : null);
+      if (tp) { LEVEL.pickups.push({ type: tp, x: S.tokSpot[0], y: S.tokSpot[1] }); S.tokenPos = S.tokSpot; }
+    }
+    S.lorePos = S.orderLore || S.restLore || null;
+    for (const r of S.rooms) { const b = r.box; Lt.push({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, r: 5.2, i: 0.55, c: [0.85, 0.8, 0.95] }); }
+    addLights(Lt, S);
+  }
+  // ---- per frame (stages 3-5 only): rising islands, the held moon plate, the order puzzles, Ansel's act beats, resume state
+  function solveOrder(S, O, silent) {
+    O.solved = true; const st = S.st, E = ex(); E.used['ord' + st] = 1; const [x, y] = O.wall, i = I(x, y);
+    const fin = () => { WT[i] = 0; FT[i] = O.ft; CH[i] = 2.4; SOLID[i] = 0; FH[i] = 0; };
+    if (silent) fin(); else { animCell(x, y, 2.4, 0, 0.8, fin); try { SFX.ev('secret_wall', 1, ['stone']); SFX.play('stone'); SFX.play('secret', 0.6); } catch (e) { } G.shake += 2; const t = T2.solved[O.kind]; toast(t[0], t[1], '#ffe0a0', 3.2); }
+    for (const it of O.items) { const p = mkPickup(it.type, it.x, it.y); p.drop = false; G.pickups.push(p); }
+    LEVEL.hooks = LEVEL.hooks.map(q => O.hooks.includes(q) ? DUMMY : q); orderHooks(S); row(st, 'order'); cnt('orderSolved');
+  }
+  function hitOrder(h) {
+    const S = L(), O = S && S.order; if (!O || O.solved || h.lit) return;
+    const f = O.kind === 'bell' ? [196, 262, 349][h.rank] : [392, 494, 587][h.n]; tone(f, 0.16, O.kind === 'bell' ? 2.2 : 1.0); h.swing = 1;
+    if (h.n === O.seq[O.got]) { h.lit = true; O.got++; sparks(h.x, h.y, h.z, 14, RGB(255, 220, 120)); cnt('orderHit'); if (O.got >= 3) setTimeout(() => { try { if (L() === S && !O.solved) solveOrder(S, O); } catch (e) { fail('solve', e); } }, 450); }
+    else { for (const q of O.hooks) q.lit = false; O.got = 0; O.errT = 1.2; O.demo = 0; sparks(h.x, h.y, h.z, 16, RGB(255, 60, 60)); G.shake += 1; const t = T2.wrong[O.kind]; toast(t[0], t[1], '#ffb0a0', 2.4); try { SFX.play('block', 0.5); } catch (e) { } cnt('orderWrong'); }
+  }
+  M.hitOrder = hitOrder;
+  function tick2(dt) {
+    const S = L(); if (!S || S.st < 3 || G.state !== 'play' || G.paused) return;
+    const t = G.time || 0, E = ex();
+    if (!S.restored2) {   // resume: a solved puzzle stays solved, nothing re-farms
+      S.restored2 = true;
+      for (const g of S.gates) if (g.perm && g.wasOpen) { g.state = 'open'; g.latched = true; const i = I(g.x, g.y); SOLID[i] = 0; FH[i] = 0; WT[i] = 0; FT[i] = g.ft; CH[i] = g.ch; }
+      if (S.order && S.order.solved) solveOrder(S, S.order, true);
+    }
+    // rising islands: a forward wave (each one lags the last by 0.55 s)
+    const onCell = cellAt(P.x, P.y);
+    for (const lid of S.lids) {
+      if (!lid.cyc || M.freezeLids) continue;
+      const c = lid.cyc, lt = (((t + c.ph) % c.per) + c.per) % c.per; let fh = 0;
+      const below = onCell === lid.i && P.z < -0.2;
+      if (lt < 1.8) { lid.st = 'up'; lid.t = lt; fh = 0; }
+      else if (lt < 2.3) { lid.st = 'warn'; lid.t = (lt - 1.8) * 1.2; fh = -0.03 * Math.sin(t * 60); if (!lid.rattled) { lid.rattled = 1; if (Math.hypot(lid.x + 0.5 - P.x, lid.y + 0.5 - P.y) < 6) try { SFX.play('rattle', 0.3); } catch (e) { } } }
+      else if (lt < 3.5) { lid.rattled = 0; lid.st = 'sink'; lid.t = lt - 2.3; fh = -1.2 * Math.min(1, (lt - 2.3) / 0.35); }
+      else { lid.st = 'rise'; lid.t = lt - 3.5; fh = below ? -1.2 : -1.2 * (1 - (lt - 3.5) / 0.4); }
+      FH[lid.i] = fh;
+    }
+    // the moon plate: hold still 1.5 s
+    for (const pl of S.plates) {
+      if (!pl.hold) continue; const g = S.gates.find(q => q.id === pl.gate); const i = I(pl.x, pl.y);
+      const on = Math.floor(P.x) === pl.x && Math.floor(P.y) === pl.y && P.z - FH[i] < 0.15, mv = Math.hypot(P.vx || 0, P.vy || 0);
+      if (on && g && g.state === 'closed') { if (!pl.down) { pl.down = true; FH[i] = 0; try { SFX.play('block', 0.4); } catch (e) { } } pl.ht = mv < 1.4 ? pl.ht + dt : Math.max(0, pl.ht - dt);
+        if (pl.ht >= pl.hold) { openGate(g); g.latched = true; E.used['dial' + S.st] = 1; tone(659, 0.12, 2.0); row(S.st, 'dial'); cnt('dialOpen'); } }
+      else { pl.ht = Math.max(0, pl.ht - dt * 2); if (pl.down && !on) { pl.down = false; FH[i] = 0.04; } }
+    }
+    // order puzzles: the skulls show their order (glow + a sung note), again after every mistake
+    const O = S.order;
+    if (O && !O.solved) {
+      for (const h of O.hooks) if (h.swing > 0) h.swing = Math.max(0, h.swing - dt * 0.7);
+      if (O.errT > 0) O.errT -= dt;
+      const near = Math.hypot(P.x - O.hooks[1].x, P.y - O.hooks[1].y) < 6.5;
+      if (O.kind === 'skull' && O.got === 0 && O.errT <= 0 && near) {
+        const prev = O.blink; O.demo += dt; const ph = O.demo % 3.65, k = Math.floor(ph / 0.75); O.blink = (k < 3 && ph - k * 0.75 < 0.6) ? O.seq[k] : -1;
+        if (O.blink >= 0 && O.blink !== prev) tone([392, 494, 587][O.blink], 0.06, 0.8);
+      } else O.blink = -1;
+    }
+    // Ansel: stage 3 closes Act I (the candles), stage 4 hands out the bells errand
+    const A = S.ansel;
+    if (A && A.said && Math.hypot(P.x - A.x, P.y - A.y) < 2.6 && t - A.saidT > 2.8) {
+      if (A.st === 3) {
+        const nC = Object.keys(E.tokens || {}).length;
+        if (nC >= 3 && E.met.act1 !== 'full') { E.met.act1 = 'full'; toast(T2.act1[0], T2.act1[1], '#ffd890', 4.6); tone(392, 0.1, 2.4); try { const s = SV(); s.acts = Math.max(s.acts | 0, 1); if (typeof writeSave === 'function') writeSave(); } catch (e) { } ach('exansel1'); row(3, 'act1'); cnt('act1'); }
+        else if (nC > 0 && nC < 3 && !E.met.act1) { E.met.act1 = 'part'; const tt = T2.act1p(nC); toast(tt[0], tt[1], '#ffd890', 3.6); cnt('act1p'); }
+      } else if (A.st === 4 && !E.met.errand2) { E.met.errand2 = 1; toast(T2.errand2[0], T2.errand2[1], '#ffd890', 4); cnt('errand2'); }
+    }
+  }
+  if (window.M9 && M9.on) M9.on('tick', dt => { try { tick2(dt); } catch (e) { fail('tick2', e); } });
+  if (typeof collectSprites === 'function') {
+    const _cs2 = collectSprites;
+    collectSprites = function (cam) {
+      const S0 = _cs2.apply(this, arguments);
+      try {
+        const S = L(); if (!S || S.st < 3 || (G.state !== 'play' && G.state !== 'pick')) return S0;
+        const t = G.t || 0, gl = (x, y, z, w, h, al, c) => S0.push({ tex: 'glow_w', x, y, z, w, h, add: true, alpha: al, lit: false, tint: [c[0], c[1], c[2], 1] });
+        const O = S.order;
+        if (O && !O.solved) for (const h of O.hooks) {
+          const hot = h.lit || O.blink === h.n, c = h.lit ? [255, 215, 110] : O.blink === h.n ? [180, 255, 190] : O.kind === 'bell' ? [255, 200, 120] : [90, 255, 140];
+          if (O.kind === 'skull') { S0.push({ tex: 'skullgreen', x: h.x, y: h.y, z: h.z - 0.18, w: 0.36, h: 0.36, lit: false, glow: 0.6, tint: h.lit ? [255, 210, 90, 0.6] : null }); gl(h.x, h.y, h.z - 0.2, hot ? 1.3 : 0.8, hot ? 1.3 : 0.8, hot ? 0.75 : 0.3 + 0.1 * Math.sin(t * 4 + h.n), c); }
+          else { const sw = Math.sin(t * 9) * 0.08 * h.swing, sz = 0.5 + 0.12 * (2 - h.rank); S0.push({ tex: 'p_bell', x: h.x + sw, y: h.y, z: h.z - sz * 0.8, w: sz * 0.68 * 1.4, h: sz * 1.4 * 0.8, lit: true, glow: hot ? 0.4 : 0.08 }); gl(h.x, h.y, h.z - 0.3, hot ? 1.2 : 0.7, hot ? 1.2 : 0.7, hot ? 0.6 : 0.16, c); }
+        }
+        for (const pl of S.plates) if (pl.hold) { const g = S.gates.find(q => q.id === pl.gate), done = g && g.state === 'open', k = Math.min(1, pl.ht / pl.hold);
+          gl(pl.x + 0.5, pl.y + 0.5, FH[I(pl.x, pl.y)] + 0.03, 1.25, 0.32, done ? 0.25 : 0.45 + 0.4 * k + 0.08 * Math.sin(t * 2), [170, 200, 255]); if (!done) gl(pl.x + 0.5, pl.y + 0.5, 1.4, 0.5 + 0.6 * k, 2.6, 0.12 + 0.25 * k, [190, 215, 255]); }
+        if (S.st === 3) for (const i of S.pits) { const x = i % MW + 0.5, y = ((i / MW) | 0) + 0.5; if (Math.abs(x - P.x) + Math.abs(y - P.y) < 9) gl(x, y, -0.35, 1.1, 0.9, 0.2 + 0.05 * Math.sin(t * 2 + x), [255, 40, 50]); }
+      } catch (e) { fail('sprites2', e); }
+      return S0;
+    }; copy(_cs2, collectSprites);
+  }
+  if (window.M8DRAW) M8DRAW.push(function (ctx) {
+    try {
+      if (G.state !== 'play' || G.paused || !RUN.on || RUN.hub) return false; const S = L(); if (!S || S.st < 3) return false; let drew = false;
+      for (const pl of S.plates) if (pl.hold && pl.ht > 0.02) { const g = S.gates.find(q => q.id === pl.gate); if (g && g.state === 'closed') { panel(ctx, 'MOON DIAL', 'Hold still in the moonlight', '#c0d8ff', pl.ht / pl.hold * 0.8); drew = true; } }
+      const O = S.order; if (O && !O.solved && O.got > 0 && O.hooks.some(h => Math.hypot(h.x - P.x, h.y - P.y) < 7)) { text(ctx, (O.kind === 'bell' ? 'BELLS  ' : 'NOTES  ') + O.got + ' / 3', W / 2, H - 92, '#ffe0a0', 'center', 1); drew = true; }
+      return drew;
+    } catch (e) { fail('hud2', e); return false; }
+  });
+  (function featPoll2(n) { try { if (window.ACH && ACH.list) { if (!ACH.list.find(a => a.id === 'exansel1')) ACH.list.push({ id: 'exansel1', n: "ANSEL'S LIGHT", d: 'Bring Ansel all three candles.' }); return; } } catch (e) { } if ((n || 0) < 100) setTimeout(() => featPoll2((n || 0) + 1), 200); })();
+
   // ================================================================ build hook
+  function wantSt(st) { return st === 1 || st === 2 || (st >= 3 && st <= 5 && !!M.k['s' + st]); }
   function build() {
     try {
       M.why = [typeof LEVEL, RUN.on, RUN.hub, inFloor(), abyssOn(), stageOf(), LEVEL && LEVEL.kind].join(',');
       if (typeof LEVEL === 'undefined' || !RUN.on || RUN.hub || inFloor() || abyssOn()) return;
       ensureArt();
-      const st = stageOf(); if (st !== 1 && st !== 2) return;
+      const st = stageOf(); if (!wantSt(st)) return;
       ex();
-      if (st === 1 && LEVEL.kind !== 'castle') return; if (st === 2 && LEVEL.kind !== 'crypt') return;
+      if (st === 1 && LEVEL.kind !== 'castle') return; if (st >= 2 && LEVEL.kind !== 'crypt') return;
+      const th2 = st >= 3 ? TH2[(curTheme() || {}).variant] : null; if (st >= 3 && (!th2 || th2.st !== st)) return;
       const S = newS(st); LEVEL.exp01 = S;
-      if (st === 1) buildNave(S); else buildCatacombs(S);
+      if (st === 1) buildNave(S); else if (st === 2) buildCatacombs(S); else buildDeep(S, th2);
       // our hooks: keep a censer at hooks[1] (the engine draws the pendulum + latch line for hooks[1])
       LEVEL.hooks = LEVEL.hooks || [];
       for (const h of S.hooks) LEVEL.hooks.push(h);
+      if (st >= 3 && S.hooks.length && LEVEL.hooks[1] !== DUMMY) LEVEL.hooks.splice(1, 0, DUMMY);   // no censer on 3-5: hooks[1] (drawn as a censer) stays a dummy
       orderHooks(S);
       if (!LEVEL.props) LEVEL.props = [];
       for (const s of S.spr) if (s.k === 'candelabra') LEVEL.props.push({ type: 'candelabra', x: s.x, y: s.y, z: 0, ex: 1 });
@@ -633,6 +941,7 @@
       try {
         if (h && h.ex && h.id === 'censer' && h.lands) { let b = h.lands[0], bd = -1; for (const l of h.lands) { const d = Math.hypot(l.x - P.x, l.y - P.y); if (d > bd) { bd = d; b = l; } } h.land = b; cnt('latch'); try { const S = L(); if (S && S.lids.some(l => l.x === Math.floor(b.x) && l.y === Math.floor(b.y))) S.lidGrace = (G.time || 0) + 1.85; } catch (e) { } }
         if (h && h.id === 'exskull') { openSkull(h); return; }
+        if (h && h.id === 'exorder') { hitOrder(h); return; }
       } catch (e) { fail('hook', e); }
       return _th.apply(this, arguments);
     }; copy(_th, triggerHook);
@@ -648,7 +957,7 @@
   }
 
   if (typeof newRun === 'function') { const _nr = newRun; newRun = function () { try { delete RUN.exp; } catch (e) { } return _nr.apply(this, arguments); }; copy(_nr, newRun); }
-  if (typeof toast === 'function') { const _tf = toast; toast = function (t1) { try { if (t1 === 'The blood sea spits you back out.') { const S = L(); if (S && S.st === 2 && S.zones.some(z => z.pit && inBox(z.box, P.x, P.y))) { arguments[0] = T.fall[0]; arguments[1] = T.fall[1]; } } } catch (e) { } return _tf.apply(this, arguments); }; copy(_tf, toast); }
+  if (typeof toast === 'function') { const _tf = toast; toast = function (t1) { try { if (t1 === 'The blood sea spits you back out.') { const S = L(); if (S && S.st >= 2 && S.zones.some(z => z.pit && inBox(z.box, P.x, P.y))) { const f = (S.st >= 3 && T2.fall[S.st]) || T.fall; arguments[0] = f[0]; arguments[1] = f[1]; } } } catch (e) { } return _tf.apply(this, arguments); }; copy(_tf, toast); }
   // ---------------------------------------------------------------- per frame
   let lastSt = -1;
   const inBox = (b, x, y) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
@@ -683,6 +992,7 @@
     }
     // plates + timed gates
     for (const pl of S.plates) {
+      if (pl.hold) continue;
       const on = Math.floor(P.x) === pl.x && Math.floor(P.y) === pl.y && P.z - FH[I(pl.x, pl.y)] < 0.15;
       const g = S.gates.find(q => q.id === pl.gate);
       if (on && !pl.down) { pl.down = true; FH[I(pl.x, pl.y)] = 0; try { SFX.play('block', 0.5); } catch (e) { } if (g && g.state === 'closed') openGate(g); else if (g && g.state === 'open') g.t = 0; }
@@ -708,7 +1018,7 @@
     // sinking lids
     const onCell = cellAt(P.x, P.y);
     for (const lid of S.lids) {
-      if (M.freezeLids) break;
+      if (M.freezeLids) break; if (lid.cyc) continue;
       const standing = onCell === lid.i && P.z - FH[lid.i] < 0.12;
       if (lid.st === 'up' && standing && !(S.lidGrace && t < S.lidGrace)) { lid.st = 'warn'; lid.t = 0; try { SFX.play('rattle', 0.45); } catch (e) { } }
       if (lid.st === 'warn') { lid.t += dt; FH[lid.i] = -0.03 * Math.sin(lid.t * 60) * (lid.t / 0.6); if (lid.t >= 0.6) { lid.st = 'sink'; lid.t = 0; try { SFX.play('stone', 0.5); } catch (e) { } dust(lid.x + 0.5, lid.y + 0.5, 0, 6); } }
@@ -737,7 +1047,7 @@
       if (A.said && !A.quipped && d < 2.6 && t - A.saidT > 9) { A.quipped = true; const q = A.quips[(RUN.seed >>> 0) % A.quips.length]; toast('ANSEL', q, '#b8e8ff', 3.6); }
     }
   }
-  function openGate(g) { g.state = 'open'; g.t = 0; animCell(g.x, g.y, g.ch, 0, 0.45); try { SFX.ev('door', 1, ['stone']); SFX.play('stone'); } catch (e) { } toast(T.gateopen[0], T.gateopen[1], '#a0ffd0', 2.6); cnt('gateOpen'); }
+  function openGate(g) { g.state = 'open'; g.t = 0; animCell(g.x, g.y, g.ch, 0, 0.45, g.perm ? () => { const i = I(g.x, g.y); WT[i] = 0; FT[i] = g.ft; CH[i] = g.ch; } : undefined); try { SFX.ev('door', 1, ['stone']); SFX.play('stone'); } catch (e) { } const m = g.msg || T.gateopen; toast(m[0], m[1], '#a0ffd0', 2.6); cnt('gateOpen'); }
   function closeGate(g) { g.state = 'closed'; const i = I(g.x, g.y); animCell(g.x, g.y, 0, g.ch, 0.4, () => { SOLID[i] = 1; FH[i] = 99; }); try { SFX.play('stone'); } catch (e) { } toast(T.gateshut[0], T.gateshut[1], '#c8b0c0', 2.4); cnt('gateShut'); }
   function openVault(S, V) {
     V.open = true; const E = ex(); E.vault[S.st] = 1; delete E.keys[S.st]; const i = I(V.x, V.y);
@@ -790,11 +1100,11 @@
       if (E && E.keys && E.keys[stageOf()]) { text(ctx, 'IRON KEY', W - 6, 90, '#c8d4ec', 'right', 0.75); drew = true; }
       if (S && S.shrine && !S.shrine.used && S.shrine.cool <= 0) { const d = Math.hypot(P.x - S.shrine.x, P.y - S.shrine.y); if (d < 2.2) { panel(ctx, 'WAYSIDE SHRINE', 'Stand here a moment to pray', '#ffd090', S.shrine.hold); drew = true; } }
       if (S && !P.latch) {   // whip-swing spot cue: what to press, right under the crosshair
-        let near = null, nd = 1e9; for (const h of LEVEL.hooks) if (h.ex && (h.id === 'censer' || (h.id === 'exskull' && !h.used))) { const d = Math.hypot(h.x - P.x, h.y - P.y); if (d < h.range && d < nd && Math.cos(Math.atan2(h.y - P.y, h.x - P.x) - P.ang) > 0.55 && losCells(P.x, P.y, h.x, h.y) && !S.rooms.some(r => r.kind === 'vault' && inBox(r.box, P.x, P.y))) { nd = d; near = h; } }
+        let near = null, nd = 1e9; for (const h of LEVEL.hooks) if (h.ex && (h.id === 'censer' || (h.id === 'exskull' && !h.used) || (h.id === 'exorder' && !h.used && !h.lit))) { const d = Math.hypot(h.x - P.x, h.y - P.y); if (d < h.range && d < nd && Math.cos(Math.atan2(h.y - P.y, h.x - P.x) - P.ang) > 0.55 && losCells(P.x, P.y, h.x, h.y) && !S.rooms.some(r => r.kind === 'vault' && inBox(r.box, P.x, P.y))) { nd = d; near = h; } }
         if (near) {
           const aim = typeof hookInAim === 'function' ? hookInAim() : null, sw = near.id === 'censer';
           // aimed: the engine already prints RMB: WHIP / TAB: SWAP TO WHIP under the bracket. Not aimed: tell them it's a swing spot.
-          const msg = aim ? null : sw ? 'WHIP SWING POINT  -  AIM AT THE CENSER' : 'A WEEPING SKULL  -  CRACK IT WITH THE WHIP', col = '#ffe080';
+          const msg = aim ? null : sw ? 'WHIP SWING POINT  -  AIM AT THE CENSER' : near.id === 'exorder' ? (near.kind === 'bell' ? 'AN OLD BELL  -  RING IT WITH THE WHIP' : 'A SINGING SKULL  -  WHIP THEM IN ORDER') : 'A WEEPING SKULL  -  CRACK IT WITH THE WHIP', col = '#ffe080';
           if (msg) { text(ctx, msg, W / 2, H / 2 + 44, col, 'center', 0.7); drew = true; }
         }
       }
@@ -849,7 +1159,7 @@
   // debug launches (?stage=N) can start the run while later scripts are still loading: rebuild once so the stage has the rooms
   (function late(n) {
     try {
-      if (typeof G !== 'undefined' && RUN.on && G.state === 'play' && typeof LEVEL !== 'undefined' && !LEVEL.exp01 && (stageOf() === 1 || stageOf() === 2) && !RUN.hub && window.DEBUGRUN && (G.time || 0) < 5) {
+      if (typeof G !== 'undefined' && RUN.on && G.state === 'play' && typeof LEVEL !== 'undefined' && !LEVEL.exp01 && wantSt(stageOf()) && !RUN.hub && window.DEBUGRUN && (G.time || 0) < 5) {
         const hp = P.hp, mh = P.maxhp; newGame(); P.maxhp = mh; P.hp = hp; try { if (window.M9 && M9.emit) M9.emit('stage'); } catch (e) { } cnt('lateBuild'); return;
       }
     } catch (e) { fail('late', e); }
@@ -864,11 +1174,12 @@
     const N = MW * MH, open = i => !SOLID[i], pitI = i => FH[i] < -0.9, stand = i => open(i) && !pitI(i);
     const lidSet = new Set(S.lids.map(l => l.i)); const hs = i => lidSet.has(i) ? 0 : FH[i];
     const gateI = S.vault ? I(S.vault.x, S.vault.y) : -1, skull = LEVEL.hooks.find(h => h.id === 'exskull'), wallI = skull && skull.wall ? I(skull.wall[0], skull.wall[1]) : -1;
+    const ordI = S.order ? I(S.order.wall[0], S.order.wall[1]) : -1; let ordOpen = !!(S.order && S.order.solved);
     const backOf = i => { const z = S.zones.find(zn => zn.pit && inBox(zn.box, i % MW + 0.5, ((i / MW) | 0) + 0.5)); return z ? cellAt(z.back[0], z.back[1]) : -1; };
     function nbrs(i, haveKey, wallOpen) {
       const out = [], x = i % MW, y = (i / MW) | 0, h = hs(i);
-      const pass = j => (open(j) || (j === gateI && haveKey) || (j === wallI && wallOpen) || S.gates.some(g => I(g.x, g.y) === j));
-      const hj = j => (j === gateI || j === wallI || S.gates.some(g => I(g.x, g.y) === j)) ? 0 : hs(j);
+      const pass = j => (open(j) || (j === gateI && haveKey) || (j === wallI && wallOpen) || (j === ordI && ordOpen) || S.gates.some(g => I(g.x, g.y) === j));
+      const hj = j => (j === gateI || j === wallI || j === ordI || S.gates.some(g => I(g.x, g.y) === j)) ? 0 : hs(j);
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const j = I(x + dx, y + dy); if (!inb(x + dx, y + dy)) continue;
         if (pass(j)) { if (pitI(j) && j !== gateI && j !== wallI && !lidSet.has(j)) { const b = backOf(j); if (b >= 0) out.push(b); } else if (hj(j) - h <= 0.62) out.push(j); }
@@ -893,6 +1204,7 @@
     for (let it = 0; it < 3; it++) {
       if (skull && !wallOpen) { const hc = cellAt(skull.x, skull.y); if (R[hc] || [[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dy]) => R[cellAt(skull.x + dx * 0.6, skull.y + dy * 0.6)])) wallOpen = true; }
       if (S.keyAt && !key && R[cellAt(S.keyAt[0], S.keyAt[1])]) key = true;
+      if (S.order && !ordOpen && S.order.hooks.every(h => R[cellAt(h.x, h.y)] || [[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dy]) => R[cellAt(h.x + dx * 0.6, h.y + dy * 0.6)]))) ordOpen = true;
       R = bfs(start, key, wallOpen);
     }
     const res = { key: S.keyAt ? !!R[cellAt(S.keyAt[0], S.keyAt[1])] : null, vault: S.vault ? !!(S.vault.contents || []).every(c => R[cellAt(c.x, c.y)]) : null,
@@ -901,7 +1213,8 @@
       gate: LEVEL.gatePath ? !!R[cellAt(LEVEL.gatePath[0], LEVEL.gatePath[1])] : !!R[cellAt(17.5, 10.5)], soft: [] };
     // softlock: from every reachable cell of ours you can get back to the start (with the key/wall state you'd have)
     for (const i of S.cells) { if (!R[i] || !stand(i)) continue; const B = bfs(i, key, wallOpen); if (!B[start]) res.soft.push([i % MW, (i / MW) | 0]); }
-    res.ok = res.soft.length === 0 && res.gate !== false && [res.key, res.vault, res.shrine, res.ansel, res.candle, res.lore].every(v => v !== false);
+    res.token = S.tokenPos ? !!R[cellAt(S.tokenPos[0], S.tokenPos[1])] : null; res.order = S.order ? ordOpen : null; res.dial = S.dial ? !!R[cellAt(S.dial.x, S.dial.y)] : null;
+    res.ok = res.soft.length === 0 && res.gate !== false && [res.key, res.vault, res.shrine, res.ansel, res.candle, res.lore, res.token, res.order, res.dial].every(v => v !== false);
     return res;
   };
   M.preHash = () => {   // map hash with every exp01-touched cell put back to its pre-stamp value (must equal the ?exp01=0 hash)
@@ -910,5 +1223,5 @@
     return a;
   };
   M.touched = () => { const S = L(); return S ? [...S.undo.keys()] : []; };
-  M.T = T; M.STORY = STORY; M.dbg = () => { const S = L(); return S ? { st: S.st, built: S.built, keyAt: S.keyAt, vault: S.vault && { x: S.vault.x, y: S.vault.y, open: S.vault.open }, shrine: S.shrine, ansel: S.ansel && [S.ansel.x, S.ansel.y], hooks: LEVEL.hooks.map(h => [h.id, +(+h.x).toFixed(2), +(+h.y).toFixed(2), h.used]), lids: S.lids.map(l => [l.x, l.y, l.st]), zones: S.zones, rooms: S.rooms, cells: S.cells.size, exp: RUN.exp, n: M.n, err: M.err } : { none: 1, n: M.n, err: M.err }; };
+  M.T = T; M.STORY = STORY; M.dbg = () => { const S = L(); return S ? { st: S.st, built: S.built, keyAt: S.keyAt, vault: S.vault && { x: S.vault.x, y: S.vault.y, open: S.vault.open }, shrine: S.shrine, ansel: S.ansel && [S.ansel.x, S.ansel.y], hooks: LEVEL.hooks.map(h => [h.id, +(+h.x).toFixed(2), +(+h.y).toFixed(2), h.used]), lids: S.lids.map(l => [l.x, l.y, l.st]), zones: S.zones, rooms: S.rooms, cells: S.cells.size, exp: RUN.exp, n: M.n, err: M.err, order: S.order && { kind: S.order.kind, seq: S.order.seq, got: S.order.got, solved: S.order.solved, wall: S.order.wall, hooks: S.order.hooks.map(h => [+h.x.toFixed(2), +h.y.toFixed(2), h.z, h.n, h.lit]) }, gates: S.gates.map(g => [g.id, g.x, g.y, g.state]), plates: S.plates.map(p => [p.x, p.y, p.hold || 0]), tokenPos: S.tokenPos, lorePos: S.lorePos, dial: S.dial, route: S.route, lids2: S.lids.map(l => [l.x, l.y, l.cyc ? l.cyc.ph : null, l.st]) } : { none: 1, n: M.n, err: M.err }; };
 })();
