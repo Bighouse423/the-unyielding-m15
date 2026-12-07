@@ -103,6 +103,20 @@
       x.putImageData(d, 0, 0); Engine.imgs[name] = c; Engine.tex[name] = { w: c.width, h: c.height, d: new Uint32Array(x.getImageData(0, 0, c.width, c.height).data.buffer) }; return true;
     } catch (e) { fail('tex ' + name, e); return false; }
   }
+  function curseIcon(name, src) {   // m64c (AD signoff-quick #2): curse recolor + 1px #0E0F14 outline + #E8DCC0 bone highlight, so the icon separates from the violet card
+    try {
+      if (Engine.tex[name] && Engine.imgs[name]) return true;
+      const im = Engine.imgs[src]; if (!im || !(im.width > 1)) return false;
+      const sc = Math.max(1, Math.floor(20 / Math.max(im.width, im.height))), W = Math.max(22, im.width * sc + 2), H = Math.max(22, im.height * sc + 2), c = document.createElement('canvas'); c.width = W; c.height = H;
+      const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(im, Math.floor((W - im.width * sc) / 2), Math.floor((H - im.height * sc) / 2), im.width * sc, im.height * sc);
+      const d = x.getImageData(0, 0, W, H), p = d.data, a0 = new Uint8Array(W * H); let lmax = 0;
+      for (let i = 0; i < W * H; i++) if (p[i * 4 + 3] > 40) { a0[i] = 1; lmax = Math.max(lmax, lum(p[i * 4], p[i * 4 + 1], p[i * 4 + 2])); }
+      for (let i = 0; i < W * H; i++) { const q = i * 4; if (a0[i]) { const l = lum(p[q], p[q + 1], p[q + 2]), o = l >= lmax * 0.88 ? [232, 220, 192] : curse(p[q], p[q + 1], p[q + 2]); p[q] = o[0]; p[q + 1] = o[1]; p[q + 2] = o[2]; p[q + 3] = 255; }
+        else { const X0 = i % W, Y0 = (i / W) | 0; let nb = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = X0 + dx, yy = Y0 + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H && a0[yy * W + xx]) nb = true; }
+          if (nb) { p[q] = 14; p[q + 1] = 15; p[q + 2] = 20; p[q + 3] = 255; } else p[q + 3] = 0; } }
+      x.putImageData(d, 0, 0); Engine.imgs[name] = c; Engine.tex[name] = { w: W, h: H, d: new Uint32Array(x.getImageData(0, 0, W, H).data.buffer) }; cnt('curseIcon'); return true;
+    } catch (e) { fail('icon ' + name, e); return false; }
+  }
   function mkTex(name, w, h, draw) {
     if (Engine.tex[name]) return; const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x);
     Engine.imgs[name] = c; const dd = x.getImageData(0, 0, w, h); Engine.tex[name] = { w, h, d: new Uint32Array(dd.data.buffer) };
@@ -112,9 +126,20 @@
   const iron = (r, g, b) => { const l = lum(r, g, b); return [Math.min(255, l * 0.78 + 14), Math.min(255, l * 0.82 + 18), Math.min(255, l * 0.92 + 26)]; };
   // cursed: push the existing icon toward the game's violet/bone curse palette (the Black Chapel purple)
   const curse = (r, g, b) => { const l = lum(r, g, b); return [Math.min(255, l * 0.85 + r * 0.25), Math.min(255, l * 0.55 + g * 0.1), Math.min(255, l * 1.0 + b * 0.25 + 18)]; };
+  const AF = !/[?&](m64c|m64cart)=0(&|$)/.test(Q);   // m64c: AD exp01 quick art fixes (vault door, cursed icons); ?m64cart=0 = m64a art
   function vaultDoorTex() {
     if (Engine.tex.ex_vaultdoor) return Engine.tex.ex_vaultdoor;
     const w = 64, h = 64, d = new Uint32Array(w * h), C = (r, g, b) => 0xff000000 | (b << 16) | (g << 8) | r;
+    if (AF) {   // m64c (AD signoff-quick #1): blackened-iron ramp, 16px planks with 1px seams, 2x2 rivets, lit strap tops, gold keyhole plate, 2-level ordered dither (no XOR moire)
+      const X = h2 => [parseInt(h2.slice(1, 3), 16), parseInt(h2.slice(3, 5), 16), parseInt(h2.slice(5, 7), 16)], P0 = X('#2A2430'), P1 = X('#4A4258'), SE = X('#18161C'), ST = X('#3A3346'), SL = X('#5A5070'), RV = X('#8A8494');
+      const BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], put = (x, y, c) => { d[y * w + x] = C(c[0], c[1], c[2]); };
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const rx = x % 16, v = 0.62 - rx / 16 * 0.7 - y / 64 * 0.12, th = BY[(y & 3) * 4 + (x & 3)] / 16;
+        let c = v > th ? P1 : P0; if (rx === 0) c = SE; if ((y >= 12 && y <= 14) || (y >= 50 && y <= 52)) c = (y === 12 || y === 50) ? SL : ST; if (x < 2 || y < 2 || x > 61 || y > 61) c = SE; put(x, y, c); }
+      for (let ry = 2; ry < 62; ry += 16) for (let rx = 2; rx < 62; rx += 16) { put(rx, ry, RV); put(rx + 1, ry, P1); put(rx, ry + 1, P1); put(rx + 1, ry + 1, SE); }
+      for (let y = 24; y <= 42; y++) for (let x = 25; x <= 38; x++) { const edge = x === 25 || x === 38 || y === 24 || y === 42; d[y * w + x] = y === 24 ? C(200, 160, 80) : edge ? C(160, 136, 80) : (y === 25 ? C(200, 160, 80) : C(120, 100, 60)); }
+      for (let y = 29; y <= 38; y++) for (let x = 30; x <= 33; x++) { const hole = (y <= 32 && Math.hypot(x - 31.5, y - 31) < 2.2) || (y > 32 && x >= 31 && x <= 32); if (hole) d[y * w + x] = C(8, 4, 10); }
+      return (Engine.tex.ex_vaultdoor = { w, h, d, _nm: 'ex_vaultdoor' });
+    }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const n = ((x * 13 + y * 7) ^ (x * y)) & 7; let r = 28 + n, g = 22 + (n >> 1), b = 26 + n;
       const rx = x % 16, ry = y % 16; if (rx === 2 && ry === 2) { r = 70; g = 66; b = 72; }
@@ -131,11 +156,12 @@
   function ensureArt() {
     if (artOk) return true;
     let ok = mkTexFrom('p_exkey', 'p_key', iron);
-    for (const [n, s] of [['ic_exglass', 'p_vial'], ['ic_exchalice', 'p_chalice'], ['ic_excrown', 'ic_gravecoin'], ['ic_exspurs', 'p_mana'], ['ic_exwake', 'ic_ironoath']]) ok = mkTexFrom(n, s, curse) && ok;
+    if (!AF) for (const [n, s] of [['ic_exglass', 'p_vial'], ['ic_exchalice', 'p_chalice'], ['ic_excrown', 'ic_gravecoin'], ['ic_exspurs', 'p_mana'], ['ic_exwake', 'ic_ironoath']]) ok = mkTexFrom(n, s, curse) && ok;
     // Ansel's candle: same parchment/wax palette + flame colours as the m9 lore page and the candelabra flames
     mkTex('p_excandle', 10, 18, x => { const R = (c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
       R('#5a3a20', 2, 15, 6, 3); R('#806048', 3, 15, 4, 1); R('#c8b088', 3, 6, 4, 9); R('#e8d8b0', 3, 6, 2, 9); R('#fff0d0', 3, 6, 1, 7); R('#a08868', 6, 7, 1, 8);
       R('#e8d8b0', 2, 9, 1, 2); R('#3a2010', 4, 4, 1, 2); R('#ff8030', 4, 1, 2, 3); R('#ffd060', 4, 2, 1, 2); R('#fff4c0', 4, 3, 1, 1); });
+    if (AF) for (const [n, s] of [['ic_exglass', 'p_vial'], ['ic_exchalice', 'p_chalice'], ['ic_excrown', 'ic_gravecoin'], ['ic_exspurs', 'p_mana'], ['ic_exwake', 'p_excandle']]) ok = curseIcon(n, s) && ok;   // m64c: WAKE-CANDLE = Ansel's candle
     if (!Engine.tex.m20_oath) mkTex('m20_oath', 24, 40, x => {   // identical pixels to m20b's Oath Shrine (only built here if m20b has not built it yet)
       x.fillStyle = '#2a2430'; x.fillRect(5, 30, 14, 10); x.fillStyle = '#4a4258'; x.fillRect(5, 30, 14, 2); x.fillStyle = '#3a3346'; x.fillRect(8, 16, 8, 14); x.fillStyle = '#5a5070'; x.fillRect(8, 16, 2, 14);
       x.fillStyle = '#6a5a3a'; x.fillRect(3, 12, 18, 4); x.fillStyle = '#a08850'; x.fillRect(3, 12, 18, 1); x.fillStyle = '#c03040'; x.fillRect(11, 20, 2, 6); x.fillRect(9, 22, 6, 2); });

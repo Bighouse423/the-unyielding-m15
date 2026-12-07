@@ -1,5 +1,7 @@
 // M7B debug launch: index.html?stage=9&kit=beefy (m39d: kit=forge = beefy + Forge Hammer + Censer Flail equipped)  -> skips title + Chapel, drops a strong late-run Baron straight into that stage.
 // m63n: kit=all = a NORMAL stage-1 start with every weapon, both shields and every unlock available (in memory only; &full=1 also adds the beefy relics + 250 HP). Keys: , . = sword  ; ' = whip  ` = ranged  / = shield (Starbreaker<>wooden)  \ = hide the panel.
+// m64c: / cycles WOODEN > STARBREAKER > THORNWHEEL > VESPER ROSE > HOLLOW CROWN; kit=all starts holding the Hollow Crown (best). ?m64c=0 = m64a cycle.
+//   Also fixes m64a's full-stack line (the 'if (FULL) for ...' loop had been pasted inside a comment, so kit=all never got the relic stack).
 // Debug runs never write saved progress (shards, unlocks, best stage): every localStorage write except pad settings is ignored.
 (function () {
   const Q = new URLSearchParams(location.search), KIT = Q.get('kit') || '';
@@ -42,7 +44,7 @@
   function setupAll() {   // classify every weapon by what its take() changes, then revert (nothing is held yet)
     const keys = new Set();
     for (const u of UPG) {
-      if (u.kind !== 'WEAPON' || u.id === 'm63shield') continue;
+      if (u.kind !== 'WEAPON' || u.id === 'm63shield' || u.slot === 'shield') continue;   // m64c: shields are cycled by /, not classified
       try {
         const pk = RUN.picks.slice(); const a = snapP(); u.take(); const b = snapP(); const d = deltaP(a, b); applyD(d, 0); RUN.picks = pk;
         let g = u.slot === 'sword' || u.slot === 'whip' ? u.slot : (d.wpn.sword ? 'sword' : d.wpn.whip ? 'whip' : d.wpn.ranged ? 'ranged' : '');
@@ -73,13 +75,19 @@
     setInterval(() => { try { if (AL.el) AL.el.style.opacity = document.getElementById('m21photo') ? '0' : '1'; } catch (e) { } }, 250);
   }
   function giveSh(n) {   // m63.js loads after debug.js: wait for it, then hand over the Starbreaker (the off-hand stays on the whip, as in a normal start)
-    try { if (!(window.M63 && M63.on && M63.give)) { if ((n || 0) < 100) setTimeout(() => giveSh((n || 0) + 1), 100); else AL.err.push('M63 never loaded'); return; }
-      const off = AL.top ? 'shield' : P.off; M63.give(); P.off = off; P.swapT = 0; P.swapTo = null; if (!RUN.picks.includes('m63shield')) RUN.picks.push('m63shield'); if (AL.el) panel(); } catch (e) { AL.err.push('give: ' + (e && e.message)); }
+    try { if (!(window.M63 && M63.on && M63.give) || (!window.M64C && (n || 0) < 60)) { if ((n || 0) < 100) setTimeout(() => giveSh((n || 0) + 1), 100); else AL.err.push('M63 never loaded'); return; }
+      const off = AL.top ? 'shield' : P.off; M63.give(); if (AL.top && EPI().length) { const best = EPI().includes('m64crown') ? 'm64crown' : EPI()[EPI().length - 1]; M63.give(best); AL.best = best; } P.off = off;   /* m64c: start holding the top mythic */ P.swapT = 0; P.swapTo = null; if (!RUN.picks.includes('m63shield')) RUN.picks.push('m63shield'); if (AL.el) panel(); } catch (e) { AL.err.push('give: ' + (e && e.message)); }
   }
+  // m64c: shield cycle
+  const EPI = () => (window.M64C && M64C.on && M64C.ids) ? M64C.ids() : [];
+  const SHN = { wood: 'WOODEN SHIELD', star: 'THE STARBREAKER', m64thorn: 'THE THORNWHEEL', m64rose: 'THE VESPER ROSE', m64crown: 'THE HOLLOW CROWN' };
+  const shCur = () => { const e = window.M64C && M64C.on && M64C.curId ? (EPI().find(id => P.mods && P.mods[id]) || null) : null; return e || (P.mods && P.mods.m63sh ? 'star' : 'wood'); };
+  function setSh(id) { if (window.M64C && M64C.clear) M64C.clear(); if (id === 'wood') { P.mods.m63sh = 0; P.m63out = false; if (M63.S) M63.S.T = null; } else if (id === 'star') M63.give(); else M63.give(id); P.off = 'shield'; P.swapTo = null; P.swapT = 0; }
+  AL.shCur = shCur; AL.setSh = setSh;
   function nameOf(g) { const i = AL.cur[g]; return i < 0 ? (g === 'sword' ? "KAEL'S LONGSWORD" : g === 'whip' ? 'BASE WHIP' : 'HOLY SIDEARM') : AL.grp[g][i].name; }
   function panel() {
     if (!AL.el) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;right:6px;top:34%;z-index:99999;pointer-events:none;font:10px/1.3 monospace;color:#cfe;background:rgba(0,0,0,.5);padding:3px 5px;border:1px solid #4a8;white-space:pre;max-width:34vw;overflow:hidden'; document.body.appendChild(d); AL.el = d; }
-    AL.el.textContent = 'KIT=ALL (not saved)  \\ hides panel\n, .  SWORD : ' + nameOf('sword') + '\n; \'  WHIP  : ' + nameOf('whip') + '\n`     RANGED: ' + nameOf('ranged') + '\n/     SHIELD: ' + (P.mods && P.mods.m63sh ? 'THE STARBREAKER' : 'WOODEN SHIELD') + '   (1 whip / 2 shield / Tab)';
+    AL.el.textContent = 'KIT=ALL (not saved)  \\ hides panel\n, .  SWORD : ' + nameOf('sword') + '\n; \'  WHIP  : ' + nameOf('whip') + '\n`     RANGED: ' + nameOf('ranged') + '\n/     SHIELD: ' + (SHN[shCur()] || shCur()) + '   (1 whip / 2 shield / Tab)';
   }
   function equipG(g, dir) {
     const L = AL.grp[g]; if (!L.length) return; applyD(AL.dl[g], 0); if (AL.dl[g] && AL.dl[g].pk) RUN.picks = RUN.picks.filter(x => !AL.dl[g].pk.includes(x)); AL.dl[g] = null;
@@ -95,7 +103,7 @@
     if (c === 'Comma') equipG('sword', -1); else if (c === 'Period') equipG('sword', 1);
     else if (c === 'Semicolon') equipG('whip', -1); else if (c === 'Quote') equipG('whip', 1);
     else if (c === 'Backquote') equipG('ranged', 1);
-    else if (c === 'Slash') { try { if (P.mods.m63sh) { P.mods.m63sh = 0; P.m63out = false; } else M63.give(); P.off = 'shield'; P.swapTo = null; P.swapT = 0; G.toasts.length = 0; toast('SHIELD', P.mods.m63sh ? 'THE STARBREAKER' : 'WOODEN SHIELD', '#80c8ff', 2); panel(); } catch (x) { AL.err.push('shield: ' + (x && x.message)); } }
+    else if (c === 'Slash') { try { const L = ['wood', 'star'].concat(EPI()), i = L.indexOf(shCur()); setSh(L[(i + 1) % L.length]); G.toasts.length = 0; toast('SHIELD', SHN[shCur()] || shCur(), shCur().startsWith('m64') ? '#ff6070' : '#80c8ff', 2); panel(); } catch (x) { AL.err.push('shield: ' + (x && x.message)); } }
     else if (c === 'Backslash') AL.el.style.display = AL.el.style.display === 'none' ? '' : 'none';
     else return;
     e.preventDefault();
@@ -105,7 +113,8 @@
     try { SFX.init(); } catch (e) { }
     newRun();
     for (const id of (KITS[KIT] || [])) { const u = UPG.find(x => x.id === id); if (u) { u.take(); RUN.picks.push(u.id); } }
-    const FULL = ALLK && Q.get('full') !== '0';   // m64a: full upgrade stack by default (?full=0 opts out) if (FULL) for (const id of KITS.beefy.filter(q => !['crossbow', 'rubysword', 'bloodwhip'].includes(q))) { const u = UPG.find(x => x.id === id); if (u) { u.take(); RUN.picks.push(u.id); } }
+    const FULL = ALLK && Q.get('full') !== '0';   // m64a: full upgrade stack by default (?full=0 opts out)
+    if (FULL) for (const id of KITS.beefy.filter(q => !['crossbow', 'rubysword', 'bloodwhip'].includes(q))) { const u = UPG.find(x => x.id === id); if (u) { u.take(); RUN.picks.push(u.id); } }
     if (FULL) P.maxhp = Math.max(P.maxhp, 250);
     if (KIT === 'beefy' || KIT === 'shield') { P.maxhp = Math.max(P.maxhp, 250); P.off = 'shield'; }
     if (KIT === 'forge') P.maxhp = Math.max(P.maxhp, 250);

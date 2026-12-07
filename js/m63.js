@@ -10,6 +10,8 @@
 //   real wall bounces, curved return, clean catch, thrown-only trails, upright Starbreaker skull. ?badass=0 = the m63 code path exactly.
 //   Sub-flags: ?bdthrow=0 (wooden throw) ?bdwall=0 (bounces/curved return/clean catch -> old stepThrow) ?bdfeel=0 (throw/wall/catch hit-stop+shake)
 //   ?bdtrail=0 (new trail; old 3 ghosts) ?bdskull=0 (old spinning-skull frames). Marked with  // [bd]
+// m64c: optional row fields kb, hit, parryW, bashMul, blk, glow.add, vm, hudI, pingHex and hooks dmgMul/onHit/onThrow/onCatch/draw/local (used by m64c.js, the MYTHIC shields).
+//   A row without them behaves exactly as m64a. Marked with  // [m64c]
 (function () {
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q), off = z('m63');
   const M = window.M63 = { on: !off, k: {}, n: {}, err: [] };
@@ -47,6 +49,7 @@
   addShield({ id: 'm63shield', name: 'THE STARBREAKER', rank: 2, own: has });
   const cur = M.cur = () => { for (const d of SH) { try { if (d.own()) return d; } catch (e) { } } return null; };
   const curT = () => BD.on ? cur() : null;   // null = the old m63 path (Starbreaker only, M63.B)
+  M.curT = curT; const SIDS = M.shieldIds = new Set(['m63shield']);   // [m64c] item ids whose reward card reads SHIELD
   // hit-stop budget for the new hit-stops: at most 0.22 s of added freeze per rolling 1.0 s (badass-pass.md §2)
   const HSQ = []; M.hsUsed = () => { const t = performance.now(); while (HSQ.length && t - HSQ[0][0] > 1000) HSQ.shift(); let u = 0; for (const h of HSQ) u += h[1]; return u; };
   const hstop = M.hstop = v => { if (!BD.feel) return; const cur0 = G.hitstop || 0; if (v <= cur0) return; const add = Math.min(v - cur0, Math.max(0, 0.22 - M.hsUsed())); if (add <= 0.001) { cnt('hsCut'); return; } HSQ.push([performance.now(), add]); G.hitstop = cur0 + add; };
@@ -141,8 +144,10 @@
   // so m9l/m9m stand down on their own. Hand art untouched. ?m63joint=0 = old idle fist.
   poll('joint', () => { if (typeof H3D === 'undefined' || !H3D.vm_ls3d) return false; if (M.k.joint) { H3D.vm_ls3d.frames[0].k = 99; cnt('joint'); } return true; });
   M.sn = () => { if (BD.on && P.m63out && S.T) return 'm63_none';   // [bd] any thrown shield leaves the arm (lockout keeps it shown)
+    { const Kv = curT(); if (Kv && Kv.vm && Engine.imgs[Kv.vm]) return Kv.vm; }   // [m64c] per-row held plate
     return !has() ? 'vm_shield_in' : ((P.m63out && !BD.on) ? 'm63_none' : (artOK ? 'm63_in' : 'vm_shield_in')); };
   M.hud = () => { if (BD.on && !has()) return S.T && Engine.imgs.bd_wood_hudout ? Engine.imgs.bd_wood_hudout : null;
+    { const Kh = curT(); if (Kh && Kh.hudI && Engine.imgs[Kh.hudI]) return (P.m63out && S.T && Engine.imgs[Kh.hudI + 'out']) || Engine.imgs[Kh.hudI]; }   // [m64c]
     return has() && artOK ? (P.m63out && (!BD.on || S.T) ? Engine.imgs.m63_hudout : Engine.imgs.m63_hud) : null; };
   M.refl = p => has() && M.k.parry;
 
@@ -169,7 +174,7 @@
   if (M.k.card) poll('card', () => {
     if (typeof text !== 'function' || !window.M12) return false; if (text._m63) return true;
     const _t = text;
-    text = function (ctx, str) { try { if (typeof str === 'string' && G.state === 'pick' && M12.card && M12.card.id === 'm63shield') { if (str === 'SWORD') { arguments[1] = 'SHIELD'; cnt('cardFix'); } else if (/^replaces (sword|whip|ranged)$/.test(str)) arguments[1] = 'replaces shield'; } } catch (e) { } return _t.apply(this, arguments); };
+    text = function (ctx, str) { try { if (typeof str === 'string' && G.state === 'pick' && M12.card && SIDS.has(M12.card.id)) { if (str === 'SWORD') { arguments[1] = 'SHIELD'; cnt('cardFix'); } else if (/^replaces (sword|whip|ranged)$/.test(str)) arguments[1] = 'replaces shield'; } } catch (e) { } return _t.apply(this, arguments); };
     cp(_t, text); text._m63 = 1; return true;
   });
   // m63b: saves that already reached stage 3 before m63 existed get it unlocked on load (additive)
@@ -206,7 +211,7 @@
   const S = M.S = { chg: null, T: null, fx: [], ghosts: [], hintN: 0, catchT: -9, throwT: -9, readyPing: false, trail: [], lockT: -9, blockLock: -9, offT: -9, offWas: false, catchBig: 1, fl: 0 };   // [bd] trail..fl
   const atkHeld = () => !!(MB[0] || K.KeyJ || (typeof PAD !== 'undefined' && PAD.r2));
   const solidAt = (x, y, zz) => { const c = cellAt(x, y); return c < 0 || SOLID[c] || FH[c] > zz; };
-  function ping(x, y, zz, big, noring) { S.fx.push({ k: 'ping', x, y, z: zz, t: G.t, big, noring }); if (S.fx.length > 24) S.fx.shift(); try { sparks(x, y, zz, big ? 18 : 10, RGB(255, 220, 120)); SFX.play('glint', big ? 0.9 : 0.6); } catch (e) { } }
+  function ping(x, y, zz, big, noring, K) { const ph = K && K.pingHex; S.fx.push({ k: 'ping', x, y, z: zz, t: G.t, big, noring, col: ph }); if (S.fx.length > 24) S.fx.shift(); try { const sc = ph ? K.spark.col : null; sparks(x, y, zz, big ? 18 : 10, sc ? RGB(sc[0], sc[1], sc[2]) : RGB(255, 220, 120)); SFX.play('glint', big ? 0.9 : 0.6); } catch (e) { } }   // [m64c] K.pingHex: row colour, normal blend
   // m63b: the disc only seeks foes it can actually fly to (sampled path at disc height, not just eye LOS) - ?m63los=0 -> m63a
   const pathClear = (x, y, zz, e) => { if (!M.k.los) return true; const ez = Math.max(zz, e.z + e.h * 0.55), dx = e.x - x, dy = e.y - y, L = Math.hypot(dx, dy), n = Math.max(1, Math.ceil(L / 0.2));
     for (let i = 1; i < n; i++) { const f = i / n, px = x + dx * f, py = y + dy * f; if (Math.hypot(e.x - px, e.y - py) < (e.r || 0.4)) break; if (solidAt(px, py, zz + (ez - zz) * f)) return false; } return true; };
@@ -278,7 +283,7 @@
     }
   }
   // [bd] ================= BADASS PASS: throw for every shield, wall bounces, curved return, clean catch =================
-  const offHeld = () => !!(MB[2] || K.KeyK || (typeof PAD !== 'undefined' && PAD.l2));
+  const offHeld = () => !!(MB[2] || K.KeyK || (typeof PAD !== 'undefined' && PAD.l2) || (M.qk && (K.KeyF || K.KeyC || K.KeyL || MB[1])));   // [m64c] M.qk: + game.js quickShield keys
   const rot = (vx, vy, a) => { const c = Math.cos(a), s = Math.sin(a); return [vx * c - vy * s, vx * s + vy * c]; };
   function doThrowBD(lvl, K) {
     const a = P.ang, pz = P.z + 1.0, sp = K.sp0 + K.spK * lvl;
@@ -292,16 +297,19 @@
     P.m63out = true; P.shieldUp = false; P.shieldKick = 1; S.throwT = G.t; S.trail.length = 0; S.ghosts.length = 0; G.shake += 2 + 2 * lvl;
     try { SFX.play('swingH', 0.9); if (lvl > 0.9) SFX.play('glint', 0.8); rumbleFx && rumbleFx('parry'); } catch (e) { }
     cnt('throw'); cnt('throw_' + K.id); M.last = { lvl: +lvl.toFixed(2), max: S.T.max, id: K.id, walls: S.T.wmax };
+    if (K.onThrow) try { K.onThrow(S.T); } catch (e) { fail('onThrow', e); }   // [m64c]
   }
   function hitFoeBD(e, ret) {
     const T = S.T, K = T.K, base = K.dmg0 + K.dmgK * T.lvl, bank = !ret && BD.wall && T.wb > 0;
     let dmg = ret ? base * K.retFrac : base * Math.pow(K.decay, T.hits); if (bank) dmg *= K.bank;
+    if (K.dmgMul) try { dmg *= K.dmgMul(e, T, ret); } catch (er) { fail('dmgMul', er); }   // [m64c]
     const L = Math.hypot(T.vx, T.vy) || 1, boss = e.d && e.d.boss;
-    damageEnemy(e, dmg, { dx: T.vx / L, dy: T.vy / L, dz: 0.3, kb: boss ? 0 : (ret ? 1.5 : 3.4), heavy: !ret, src: 'm63', col: '#ffd060', m63id: K.id });
+    damageEnemy(e, dmg, { dx: T.vx / L, dy: T.vy / L, dz: 0.3, kb: boss ? 0 : (ret ? 1.5 : (K.kb != null ? K.kb : 3.4)), heavy: !ret, src: 'm63', col: K.hit || '#ffd060', m63id: K.id });   // [m64c] K.kb, K.hit
+    if (K.onHit) try { K.onHit(e, T, ret, dmg); } catch (er) { fail('onHit', er); }   // [m64c]
     if (!ret && e.alive && !boss) { e.stagger = Math.max(e.stagger || 0, K.stag); e.state = 'stagger'; e.st = 0; e.atk = null; }
     if (!ret) { if (BD.feel) hstop(T.hits === 0 ? (T.lvl >= 0.95 ? K.hs[2] : K.hs[0]) : K.hs[1]); else G.hitstop = Math.max(G.hitstop || 0, 0.035); }
     if (bank) { T.bank++; try { dmgNum(e.x, e.y, e.z + e.h + 0.35, 'BANK SHOT', '#ffd060'); } catch (er) { } cnt('bank'); }
-    ping(e.x - T.vx / L * 0.3, e.y - T.vy / L * 0.3, T.z, !ret, true); M.dmgLog = (M.dmgLog || 0) + dmg; cnt(ret ? 'retHit' : 'hit');
+    ping(e.x - T.vx / L * 0.3, e.y - T.vy / L * 0.3, T.z, !ret, true, K); M.dmgLog = (M.dmgLog || 0) + dmg; cnt(ret ? 'retHit' : 'hit');
     (M.hitLog = M.hitLog || []).push({ id: e.id || e.type, ret, wb: T.wb, dmg: Math.round(dmg) }); if (M.hitLog.length > 40) M.hitLog.shift();
   }
   function catchBD(silent, missed) {
@@ -319,16 +327,17 @@
     }
     if (T && T.hits >= 4 && has()) ach('m63ricochet');
     M.lastCatch = { clean, t: +T.t.toFixed(2), hits: T.hits, wb: T.wb, bank: T.bank };
+    if (K && K.onCatch) try { K.onCatch(clean, T); } catch (e) { fail('onCatch', e); }   // [m64c]
   }
   function wallFx(T, x, y) {
-    const K = T.K, sp = K.spark; S.fx.push({ k: 'ping', x, y, z: T.z, t: G.t, big: false, noring: true }); if (S.fx.length > 24) S.fx.shift();
+    const K = T.K, sp = K.spark; S.fx.push({ k: 'ping', x, y, z: T.z, t: G.t, big: false, noring: true, col: K.pingHex }); if (S.fx.length > 24) S.fx.shift();   // [m64c] col
     try { sparks(x, y, T.z, sp.n, RGB(sp.col[0], sp.col[1], sp.col[2])); if (K.id === 'wood') dust(x, y, T.z - 0.6, 4); SFX.play('clink', 0.7); SFX.play('block', 0.35); } catch (e) { }
     G.shake += sp.shake; hstop(K.whs);
     try { hitCracked(x, y); } catch (e) { }
   }
   function stepThrowBD(dt) {
     const T = S.T, K = T.K; T.t += dt;
-    if (T.ph === 'back') { T.spinR = Math.min(T.spinMax, T.spinR + T.spinMax * dt / 0.2); } T.spin += dt * T.spinR;
+    if (K.spinFn) K.spinFn(T, dt); else { if (T.ph === 'back') { T.spinR = Math.min(T.spinMax, T.spinR + T.spinMax * dt / 0.2); } T.spin += dt * T.spinR; }   // [m64c] K.spinFn: row-owned spin
     if (G.state !== 'play' || T.t > 3.5) { catchBD(G.state !== 'play', G.state === 'play'); return; }
     S.ghosts.unshift({ x: T.x, y: T.y, z: T.z, f: T.spin }); if (S.ghosts.length > K.trail.ghosts + 1) S.ghosts.pop();
     const spd = Math.hypot(T.vx, T.vy) || 1, steps = Math.max(1, Math.ceil(Math.max(spd, K.back) * dt / 0.1)), h = dt / steps;
@@ -385,7 +394,7 @@
         for (const e of G.enemies) { if (!e.alive || e.hidden || T.rhit.has(e)) continue; if (Math.hypot(e.x - T.x, e.y - T.y) < (e.r || 0.4) + 0.3 && T.z > e.z - 0.2 && T.z < e.z + e.h + 0.3) { T.rhit.add(e); hitFoeBD(e, true); } }
       }
     }
-    if (S.T) { S.trail.push({ x: T.x, y: T.y, z: T.z, t: G.t, ph: T.phase }); /* disc centre (sprite z is its bottom) */ while (S.trail.length && G.t - S.trail[0].t > K.trail.life) S.trail.shift(); if (S.trail.length > 40) S.trail.shift(); if (BD.trail && M.k.fx) flecks(T, dt); }
+    if (S.T) { S.trail.push({ x: T.x, y: T.y, z: T.z, t: G.t, ph: T.phase, seg: T.wb + (T.ph === 'back' ? 100 : 0), f: T.spin });   /* [m64c] seg = bounce count (T.wb++) + turnaround (T.ph='back'), f = spin */ /* disc centre (sprite z is its bottom) */ while (S.trail.length && G.t - S.trail[0].t > K.trail.life) S.trail.shift(); if (S.trail.length > 40) S.trail.shift(); if (BD.trail && M.k.fx) flecks(T, dt); }
   }
   function flecks(T, dt) {   // thrown-only trail particles, <= 24 alive per throw
     const tr = T.K.trail; if (!tr.fleck) return; T.flk += tr.rate * dt; S.fl = S.fl.filter ? S.fl : [];
@@ -409,7 +418,8 @@
   M.throwNow = (lvl) => { const K = curT(); if (!K || P.m63out) return false; doThrow(lvl == null ? 1 : lvl, K); return true; };   // test hook
   function drawDiscBD(Sp, T) {
     const K = T.K, tx = K.tex, fr = (((T.spin / (tx.period / tx.n)) | 0) % tx.n + tx.n) % tx.n, fast = T.ph === 'out' || T.t < 0.3, ph = T.phase;
-    if (K.glow && !ph) Sp.push({ tex: 'glow_w', x: T.x, y: T.y, z: T.z - 0.35, w: 1.0, h: 0.7, add: true, alpha: K.glow.a + 0.25 * T.lvl, lit: false, shadow: false, tint: [K.glow.col[0], K.glow.col[1], K.glow.col[2], 1] });
+    if (K.draw) { try { K.draw(Sp, T, fr); cnt('discDraw'); return; } catch (e) { fail('draw', e); } }   // [m64c] row-owned flight sprites
+    if (K.glow && !ph) Sp.push({ tex: 'glow_w', x: T.x, y: T.y, z: T.z - 0.35, w: 1.0, h: 0.7, add: K.glow.add !== false, alpha: K.glow.a + 0.25 * T.lvl, lit: false, shadow: false, tint: [K.glow.col[0], K.glow.col[1], K.glow.col[2], 1] });
     const tex = tx.blur && fast && (T.t * 30 | 0) % 2 ? tx.blur : tx.pre + fr;
     if (M.k.fx) S.ghosts.forEach((g, i) => { if (i === 0) return; const gf = (((g.f / (tx.period / tx.n)) | 0) % tx.n + tx.n) % tx.n; Sp.push({ tex: !BD.trail && tx.blur ? tx.blur : tx.pre + gf, x: g.x, y: g.y, z: g.z - 0.25, w: 0.5, h: 0.5, lit: false, glow: 0.4, shadow: false, alpha: (ph ? 0.25 : 0.45) / i }); });
     Sp.push({ tex, x: T.x, y: T.y, z: T.z - 0.25, w: 0.5, h: 0.5, lit: false, glow: 0.6, shadow: !ph, alpha: ph ? 0.5 : 1 });
@@ -419,7 +429,7 @@
   poll('trail', () => {
     if (typeof renderParticles !== 'function' || typeof ZB === 'undefined') return false; if (renderParticles._bd) return true;
     const _rp = renderParticles;
-    renderParticles = function (cam) { const r = _rp.apply(this, arguments); try { if (BD.trail && M.k.fx && S.T && S.T.K && S.trail.length > 1 && G.state === 'play') ribbon(cam, S.T.K.trail); } catch (e) { fail('trail', e); } return r; };
+    renderParticles = function (cam) { const r = _rp.apply(this, arguments); try { if (BD.trail && M.k.fx && S.T && S.T.K && !S.T.K.noRibbon && S.trail.length > 1 && G.state === 'play') ribbon(cam, S.T.K.trail); } catch (e) { fail('trail', e); } return r; };
     cp(_rp, renderParticles); renderParticles._bd = 1; return true;
   });
   function ribbon(cam, tr) {
@@ -463,7 +473,7 @@
     update = function (dt) { const r = _u.apply(this, arguments); try { if (G.state === 'play') tick(dt); } catch (e) { fail('tick', e); } return r; };
     cp(_u, update); update._m63 = 1; return true;
   });
-  M.give = () => { P.mods.m63sh = 1; P.m63out = false; if (P.off !== 'shield') { P.off = 'shield'; P.swapT = 0; } return 1; };
+  M.give = (id) => { if (id && M.giveEpic) { if (M.giveEpic(id)) return 1; if (window.M64C && M64C.clear) M64C.clear(); } P.mods.m63sh = 1;   /* [m64c] give(id): a mythic id equips it; anything else (e.g. 'm63shield') clears the mythics -> Starbreaker */ P.m63out = false; if (P.off !== 'shield') { P.off = 'shield'; P.swapT = 0; } return 1; };
 
   // ---------------- parry / bash ----------------
   poll('hurt', () => {
@@ -471,7 +481,8 @@
     const _h = hurtPlayer;
     hurtPlayer = function (dmg, sx, sy, opt) {
       let tw = false, t0 = 0;
-      try { if (M.k.parry && has() && P.shieldUp && !(opt && opt.noparry) && P.shieldT >= 0.22 && P.shieldT < B.parryW) { tw = true; t0 = P.shieldT; P.shieldT = 0.2; } } catch (e) { }
+      try { if (M.k.parry && has() && P.shieldUp && !(opt && opt.noparry) && P.shieldT >= 0.22 && P.shieldT < ((curT() || {}).parryW || B.parryW)) {   /* [m64c] row parryW */ tw = true; t0 = P.shieldT; P.shieldT = 0.2; } } catch (e) { }
+      try { const Kb = has() && curT(); if (Kb && Kb.blk != null && opt && !opt.blockMul) { opt.blockMul = P.mods && P.mods.oath ? 0.05 : Math.max(0.01, 1 - Kb.blk); cnt('blkRow'); } } catch (e) { }   // [m64c] row block absorb (game.js default 0.15)
       const r = _h.apply(this, arguments);
       try { if (tw && P.shieldT === 0.2) P.shieldT = t0; if (tw && r === 'parry') cnt('wideParry');
         if (r === 'parry' && has() && M.k.parry) { if (!P.bash) P.bash = { t: 0.04, done: false }; S.fx.push({ k: 'pbash', t: G.t }); ach('m63bash'); cnt('parryBash'); } } catch (e) { fail('hurt', e); }
@@ -483,7 +494,7 @@
     if (typeof damageEnemy !== 'function') return false; if (damageEnemy._m63) return true;
     const _d = damageEnemy;
     damageEnemy = function (e, dmg, o) {
-      try { if (o && o.src === 'bash' && has()) { dmg *= B.bashMul; o.kb = Math.max(o.kb || 0, 5); if (e && e.alive) S.fx.push({ k: 'ring', x: e.x, y: e.y, z: e.z + e.h * 0.5, t: G.t }); cnt('bash'); } } catch (er) { }
+      try { if (o && o.src === 'bash' && has()) { dmg *= ((curT() || {}).bashMul || B.bashMul);   /* [m64c] row bashMul */ o.kb = Math.max(o.kb || 0, 5); if (e && e.alive) { const Kr = curT(); S.fx.push({ k: 'ring', x: e.x, y: e.y, z: e.z + e.h * 0.5, t: G.t, col: Kr && Kr.pingHex, col2: Kr && Kr.ringHex }); }   /* [m64c] col */ cnt('bash'); } } catch (er) { }
       try { if (M.k.stag && e && e.alive && o && o.heavy && !o.dot && !(e.d && e.d.boss)) { const L = Math.hypot(o.dx || 0, o.dy || 0); if (L > 0.01) { e._m63kb = { x: o.dx / L, y: o.dy / L, t: G.t }; cnt('stag'); } } } catch (er) { }
       return _d.apply(this, arguments);
     };
@@ -529,12 +540,13 @@
           if (f.k === 'pbash') { if (a > 0.3) S.fx.splice(i, 1); continue; }
           const life = f.k === 'ring' ? 0.32 : 0.18; if (a > life || a < 0) { S.fx.splice(i, 1); continue; }
           const pr = project(cam, f.x, f.y, f.z); if (!pr || pr.d < 0.3) continue; const k = a / life, sc = Math.min(3, 2.4 / pr.d);
+          ctx.globalCompositeOperation = f.col ? 'source-over' : 'lighter';   // [m64c] row-coloured pings use normal blend
           if (f.k === 'ping') { // metallic ping: 4-point star + ring
-            const L = (f.big ? 16 : 10) * sc * (1 - k * 0.5); ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ffffff';
+            const L = (f.big ? 16 : 10) * sc * (1 - k * 0.5); ctx.globalAlpha = 1 - k; ctx.fillStyle = f.col || '#ffffff';
             ctx.fillRect(Math.round(pr.x - L), Math.round(pr.y), Math.round(L * 2), Math.max(1, Math.round(2 * sc * (1 - k)))); ctx.fillRect(Math.round(pr.x), Math.round(pr.y - L * 0.8), Math.max(1, Math.round(2 * sc * (1 - k))), Math.round(L * 1.6));
             if (!f.noring) { ctx.strokeStyle = css(GOLD, 1); ctx.lineWidth = Math.max(1, Math.round(2 * (1 - k))); ctx.beginPath(); ctx.ellipse(pr.x, pr.y, 4 + 18 * k * sc, (4 + 18 * k * sc) * 0.6, 0, 0, 6.283); ctx.stroke(); }   // [bd] new code never draws the ring
           } else { // bash impact rings
-            for (let j = 0; j < 3; j++) { const kk = k * 1.3 - j * 0.15; if (kk <= 0 || kk >= 1) continue; ctx.globalAlpha = (1 - kk) * 0.9; ctx.strokeStyle = j === 1 ? '#ffffff' : css(GOLD, 1); ctx.lineWidth = Math.max(1, Math.round(3 * (1 - kk)));
+            for (let j = 0; j < 3; j++) { const kk = k * 1.3 - j * 0.15; if (kk <= 0 || kk >= 1) continue; ctx.globalAlpha = (1 - kk) * 0.9; ctx.strokeStyle = f.col ? (j === 1 ? f.col : f.col2 || f.col) : j === 1 ? '#ffffff' : css(GOLD, 1); ctx.lineWidth = Math.max(1, Math.round(3 * (1 - kk)));
               const rr = (6 + 40 * kk) * sc; ctx.beginPath(); ctx.ellipse(pr.x, pr.y, rr, rr * 0.55, 0, 0, 6.283); ctx.stroke(); } }
         }
         ctx.restore();
@@ -564,6 +576,7 @@
   function local(ctx, sx, sy, rot, sc, ex) {
     const t = G.t, c = P.m63chg || 0, ca = t - S.catchT, cx = 80, cy = 95, Kc = curT(), GOLD = Kc ? Kc.chg[0] : GOLD0, CRIM = Kc ? Kc.chg[1] : CRIM0, cb = Kc ? S.catchBig : 1;   // [bd] per-shield charge colours, clean-catch flash 1.2x
     if (!(S.chg && S.chg.t > 0.12) && !(ca >= 0 && ca < 0.25)) return;
+    if (Kc && Kc.local) { try { Kc.local(ctx, sx, sy, rot, sc, ex, c, ca); } catch (e) { fail('local', e); } return; }   // [m64c] row-owned charge ring / catch burst
     ctx.save(); ctx.translate(Math.round(sx), Math.round(sy)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.globalCompositeOperation = 'lighter';
     if (S.chg && S.chg.t > 0.12) {
       const k = Math.max(c, 0.15), pul = 0.6 + 0.4 * Math.sin(t * (10 + 16 * c));
