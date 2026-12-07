@@ -949,7 +949,7 @@ function updateEnemy(e, dt) {
   if (e.dead) { updateDead(e, dt); return; }
   if (RUN.on && !e.hidden && e.alive) { dt = rogueEnemyTick(e, dt); if (dt <= 0 || !e.alive) return; }
   if (e.hidden) {
-    if (e.ambush && !G.ambushDone && P.y < 23.5 && P.y > 13) { G.ambushDone = true; for (const o of G.enemies) if (o.ambush) { o.hidden = false; o.awake = true; o.riseT = 0; SFX.play('screech'); } toast('AMBUSH!', 'Something sprints out of the dark aisles.', '#ff6070', 1.6); }
+    if (e.ambush && !G.ambushDone && P.y < 23.5 && P.y > 13 && (!window.M64G || M64G.ambushOK())) { G.ambushDone = true; for (const o of G.enemies) if (o.ambush) { o.hidden = false; o.awake = !(window.M64G && M64G.ambush(o)); o.riseT = 0; SFX.play('screech'); } toast('AMBUSH!', 'Something sprints out of the dark aisles.', '#ff6070', 1.6); }
     return;
   }
   if (e.frozen) return;
@@ -1755,6 +1755,7 @@ function drawViewModel(ctx, cam) {
       ctx.save(); ctx.translate(wr2[0], wr2[1]); ctx.rotate(th); ctx.beginPath(); ctx.rect(-600, -600, 1200, 600 + cut); ctx.rotate(-th); ctx.translate(-wr2[0], -wr2[1]); ctx.clip();
       drawH3D(ctx, 'vm_ls3d', gp[0], gp[1], fr, fsc); ctx.restore();
     } else drawH3D(ctx, 'vm_ls3d', gp[0], gp[1], fr, fsc);
+    if (window.M64G && M64G.catchFx) M64G.catchFx(ctx, gp[0], gp[1], sc);   // [m64g] PT#4 catch flash at the fist (?m64gcatch=0 off)
   } else {
     // v2.7 whip: slanted rest (handle ~41 deg up-right toward the centre, mirroring the sword) and a real crack:
     // anticipation (arm up/back, wrist cocked) -> snap (fast, smeared) -> crack at full extension -> follow-through
@@ -2112,14 +2113,16 @@ function drawHUD(ctx, cam, rdt) {
     const o = G.toasts[i]; o.t += rdt; if (o.t > o.dur) { G.toasts.splice(i, 1); continue; }
   }
   for (const o of (G.state === "victory" || G.state === 'pick' || G.state === 'results' || G.paused ? [] : G.toasts)) {
-    const a = Math.min(1, o.t * 6, (o.dur - o.t) * 2.5); ctx.globalAlpha = a;
+    const _g = window.M64G && M64G.ts ? M64G.ts(o, rdt) : null;   // [m64g] stage-intro / AMBUSH toasts: narrow, top, fast fade (?m64gtoast=0 off)
+    const _ty0 = ty; if (_g) ty = _g.y;
+    const a = Math.min(1, o.t * 6, (o.dur - o.t) * 2.5) * (_g ? _g.a : 1); ctx.globalAlpha = a;
     // M7c: long toasts (relic descriptions, Abyss modifiers) wrap to 2 lines / condense instead of running off the screen
-    const TW = (window.HUD2 && HUD2.tw) ? HUD2.tw() : W - 28;   // m20f hud2: clear of the minimap
+    const TW = _g ? _g.tw : (window.HUD2 && HUD2.tw) ? HUD2.tw() : W - 28;   // m20f hud2: clear of the minimap
     const TXN = window.M20I && M20I.txn, T1 = TXN ? TXN(o.t1, 1) : o.t1, T2 = TXN && o.t2 ? TXN(o.t2, 0) : o.t2;   // m20i txt2: one toast style
     const L1 = tfLayout(T1, TW, 1, 2, true), L2 = T2 ? tfLayout(T2, TW, 1, 2, true) : null;
     const bottom = ty + 9 * (L1.length - 1) + (L2 ? 10 + 9 * (L2.length - 1) : 0) + 8, bh = bottom - ty + (L2 ? 4 : 5);
     { const bw = Math.min(TW + 16, W - 12, Math.max(tfLinesW(L1), L2 ? tfLinesW(L2) : 0) + 16); ctx.fillStyle = window.M20I && M20I.read ? 'rgba(14,3,22,0.74)' : 'rgba(20,4,30,0.55)'; ctx.fillRect(W / 2 - bw / 2, ty - 3, bw, bh); ctx.fillStyle = 'rgba(240,192,64,0.6)'; ctx.fillRect(W / 2 - bw / 2, ty - 3, bw, 1); }
-    const y2 = tfLines(ctx, L1, W / 2, ty, o.col); if (L2) tfLines(ctx, L2, W / 2, y2 + 1, '#f0e8f0'); ty += bh + (L2 ? 2 : 1);
+    const y2 = tfLines(ctx, L1, W / 2, ty, o.col); if (L2) tfLines(ctx, L2, W / 2, y2 + 1, '#f0e8f0'); ty += bh + (L2 ? 2 : 1); if (_g) ty = _ty0;
   }
   ctx.globalAlpha = 1; G.toastBot = ty;
   if (G.bigText) {
@@ -2296,7 +2299,7 @@ function render(rdt) {
     let yy = fy + 36;
     L.forEach((it, i) => {
       const sel = i === (G.pmSel || 0);
-      if (sel) { hctx.fillStyle = 'rgba(160,80,255,0.35)'; hctx.fillRect(W / 2 - 118, yy - 3, 236, 13); hctx.fillStyle = '#f0c040'; hctx.fillRect(W / 2 - 118, yy - 3, 2, 13); }
+      if (sel) { const _p = window.M64G && M64G.pause && M64G.pause() ? 1 : 0;   /* [m64g] highlight 1 px tighter (?m64gpause=0) */ hctx.fillStyle = 'rgba(160,80,255,0.35)'; hctx.fillRect(W / 2 - 118, yy - 3 + _p, 236, 13 - 2 * _p); hctx.fillStyle = '#f0c040'; hctx.fillRect(W / 2 - 118, yy - 3 + _p, 2, 13 - 2 * _p); }
       text(hctx, it.label(), W / 2, yy, sel ? '#ffffff' : '#c8b8e0', 'center');
       if (sel && ['sound', 'fx', 'sens', 'psx', 'psy', 'pinv', 'pacc', 'pas', 'pturn', 'pvib'].includes(it.id)) { text(hctx, '<', W / 2 - 110, yy, '#f0c040'); text(hctx, '>', W / 2 + 102, yy, '#f0c040'); }
       yy += stepY;
