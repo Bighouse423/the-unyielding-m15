@@ -19,6 +19,7 @@ function m63jNoStrap(src, strap) {   // the wooden shield with its baked-in fore
 }
 window.__m63l = !/[?&]m63l=0(&|$)/.test(location.search);
 window.__m63m = !/[?&]m63m=0(&|$)/.test(location.search);   // m63m: thin the strap-buckle halo to a 1px outline + move ATTACK: THROW clear of the raised shield (playtester); ?m63m=0 restores m63l   // m63l: resting shield arm = the fist's own forearm continued (no separate sleeve end at the cuff) + every raise transition crossfaded (owner t539); ?m63l=0 restores m63k
+window.__m63n = !/[?&]m63n=0(&|$)/.test(location.search);   // m63n: eased raise/lower curve, opaque forearm blend (no see-through), strap only once the arm is in place, no gold-dash rim on the extruded forearm; ?m63n=0 restores m63m
 let M63L_ARM = null;
 function m63lArm(src) {   // from vm_ls3d frame 1: [top = fist+cuff, stub = its painted forearm below the cuff, ext = that forearm extruded along its own axis (-1,+1) off-screen]; all in a frame padded 128px left/down
   if (!src || !src.width) return null; if (M63L_ARM && M63L_ARM._from === src) return M63L_ARM;
@@ -26,12 +27,13 @@ function m63lArm(src) {   // from vm_ls3d frame 1: [top = fist+cuff, stub = its 
   const S = sx.getImageData(0, 0, F, F).data, mk = () => { const c = document.createElement('canvas'); c.width = W0; c.height = H0; const x = c.getContext('2d'); return [c, x, x.createImageData(W0, H0)]; };
   const T = mk(), O = mk(), X = mk(), yb = s => Math.round(105 + (s - 130) * 0.455);   // bottom row of the cuff's gold band in lane s = x+y (fit over the band, lanes 130-152); lanes run along the forearm's highlight stripe
   const put = (D, X0, Y0, j) => { const i = (Y0 * W0 + X0) * 4; D[i] = S[j]; D[i + 1] = S[j + 1]; D[i + 2] = S[j + 2]; D[i + 3] = S[j + 3]; };
+  const putX = (D, X0, Y0, j) => { const i = (Y0 * W0 + X0) * 4; let r = S[j], g = S[j + 1], b = S[j + 2]; if (window.__m63n && Math.abs(r - 214) < 14 && Math.abs(g - 151) < 14 && b < 70) { r = 22; g = 6; b = 34; } D[i] = r; D[i + 1] = g; D[i + 2] = b; D[i + 3] = S[j + 3]; };   // m63n: the gold rim dots repeated along the extruded edge read as a broken dash; the raised vambrace has a plain dark edge
   for (let Y0 = 0; Y0 < H0; Y0++) for (let X0 = 0; X0 < W0; X0++) {
     const x = X0 - P, y = Y0, s = x + y, b = yb(s), inF = x >= 0 && y < F;
     if (y <= b + 1) { if (inF) put(T[2].data, X0, Y0, (y * F + x) * 4); continue; }
     if (inF) put(O[2].data, X0, Y0, (y * F + x) * 4);
     const yy = b + 3 + ((y - b - 3) & 1), xx = s - yy;   // period-2 sample 3-4 rows under the band keeps the dither
-    if (xx >= 0 && xx < F && yy >= 0 && yy < F) put(X[2].data, X0, Y0, (yy * F + xx) * 4);
+    if (xx >= 0 && xx < F && yy >= 0 && yy < F) putX(X[2].data, X0, Y0, (yy * F + xx) * 4);
   }
   for (const k of [T, O, X]) k[1].putImageData(k[2], 0, 0);
   M63L_ARM = { top: T[0], stub: O[0], ext: X[0], P, _from: src }; return M63L_ARM;
@@ -1671,7 +1673,7 @@ function drawViewModel(ctx, cam) {
     drawRot(ctx, Engine.imgs.vm_pistol, 50, 100, x + 50, y + 100, rot, 1.05);
     if (P.pistol.t < 0.07) drawRot(ctx, Engine.imgs.muzzle, 20, 20, x + 52 + Math.sin(rot) * 100, y + 2, 0, 1.6 + Math.random() * 0.5, 1, 'lighter');
   } else if (P.off === 'shield') {
-    const r = 1 - Math.pow(1 - P.raise, 3);
+    const r = window.__m63n ? P.raise * P.raise * (3 - 2 * P.raise) : 1 - Math.pow(1 - P.raise, 3);   // m63n: smoothstep both ways (old ease-out made frame 1 of the raise 39% of the travel and the lower end on 19%)
     // v2.6 enarme hold: forearm through the strap near the elbow, fist round the hand-grip near the top-middle.
     // Idle: shield low on the left, slightly edge-on. Raised: up + toward the centre, top rim just under eye level.
     let x = lerp(-30, 34, r) + bx * 0.6, y = lerp(130, 110, r) + by * 0.5 + drop, rot = lerp(-0.2, -0.06, r) + swayRot * 0.5, sc = lerp(0.95, 1.3, r), ex = lerp(window.__m63i ? 0.95 : 0.84, 0.95, r);   /* m63i: rest keeps the raised pose's shield/arm proportions (only lower, smaller, tilted), so fist, cuff, forearm and strap stay one rigid arm; ?m63i=0 = old */
@@ -1696,12 +1698,19 @@ function drawViewModel(ctx, cam) {
       wA = [lerp(wr2[0], wr2[0], la), lerp(wr2[1], wr2[1], la), wr2[2] * lerp(0.85, 1, la)]; eA = [lerp(er[0], el[0], la), lerp(er[1], el[1], la)];
     }
     drawArm3(ctx, window.__m63j ? m63jPlain(Engine.imgs.vm_larm3d) : Engine.imgs.vm_larm3d, wA, eA[0], eA[1]);
-    const stA = L ? la : window.__m63j ? clamp((r - 0.5) * 2.5, 0, 1) : 1;   /* m63j: strap (and its buckles) only once the shield is up; at rest its ends stuck out of the sleeve like shards */
+    const stA = L ? (window.__m63n ? clamp((la - 0.6) / 0.25, 0, 1) : la) : window.__m63j ? clamp((r - 0.5) * 2.5, 0, 1) : 1;   /* m63j: strap (and its buckles) only once the shield is up; at rest its ends stuck out of the sleeve like shards */
     if (SN !== 'm63_none' && stA > 0) {   // the enarme strap goes over the forearm. m63g: slid down the forearm (toward the elbow) so it no longer sits on the gauntlet cuff at idle (owner t528)
       const so = window.__m63i ? [0, 0] : (window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]));   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); ctx.globalAlpha = stA; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(window.__m63m ? m63mThin(Engine.imgs.vm_shield_strap) : Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
     if (LX && la < 1) {   // m63l: fist + cuff always; its painted forearm crossfades with the same forearm extruded off-screen (no clip line, no sleeve end at the cuff)
+      if (window.__m63n) {   // m63n: the extruded forearm stays OPAQUE under the fading painted one and is turned (about the wrist) onto the sleeve's current aim, so nothing is ever see-through; it fades only in the last 20% where the sleeve has taken over
+        const er = local(gp[0], gp[1], fr - LF.ang, fsc, LF.arm[0] - LF.c[0] - 212, LF.arm[1] - LF.c[1] + 212), dl = Math.atan2(eA[0] - wA[0], eA[1] - wA[1]) - Math.atan2(er[0] - wA[0], er[1] - wA[1]);
+        const ox = -LF.c[0] - LX.P, oy = -LF.c[1], ae = la < 0.8 ? 1 : (1 - la) / 0.2;
+        ctx.save(); ctx.translate(wA[0], wA[1]); ctx.rotate(-dl); ctx.translate(-wA[0], -wA[1]); ctx.translate(Math.round(gp[0]), Math.round(gp[1])); ctx.rotate(fr - LF.ang); ctx.scale(fsc, fsc); ctx.globalAlpha = ae; ctx.drawImage(LX.ext, ox, oy); ctx.restore();
+        ctx.save(); ctx.translate(Math.round(gp[0]), Math.round(gp[1])); ctx.rotate(fr - LF.ang); ctx.scale(fsc, fsc); if (la > 0) { ctx.globalAlpha = la; ctx.drawImage(LX.stub, ox, oy); } ctx.globalAlpha = 1; ctx.drawImage(LX.top, ox, oy); ctx.restore();
+      } else {
       ctx.save(); ctx.translate(Math.round(gp[0]), Math.round(gp[1])); ctx.rotate(fr - LF.ang); ctx.scale(fsc, fsc); const ox = -LF.c[0] - LX.P, oy = -LF.c[1];
       ctx.drawImage(LX.top, ox, oy); if (la > 0) { ctx.globalAlpha = la; ctx.drawImage(LX.stub, ox, oy); } ctx.globalAlpha = 1 - la; ctx.drawImage(LX.ext, ox, oy); ctx.restore();
+      }
     } else if (L) drawH3D(ctx, 'vm_ls3d', gp[0], gp[1], fr, fsc);
     else if (window.__m63k && r < 0.999) {   // clip the fist's baked forearm stub 8.5 frame-px past the wrist anchor (just below the cuff's gold band: band spans -2..+8); the sleeve under it carries on alone
       const th = Math.atan2(-(el[0] - wr2[0]), el[1] - wr2[1]), cut = 8.5 * fsc;
