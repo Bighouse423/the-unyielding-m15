@@ -49,8 +49,8 @@
         if (s > 0) { const a = unproj(CAT[0], CAT[1], CAT[2]); T.x = lp(T.x, a[0], s); T.y = lp(T.y, a[1], s); T.z = lp(T.z, a[2], s); cnt('catchDraw'); } }
       M.last = [T.x, T.y, T.z, T.ph, +T.t.toFixed(4)]; T._m64in = 1; base(Sp, T);
       if (M.k.ghost && T.K && T.K.draw) { const seg = T.wb + (T.ph === 'back' ? 100 : 0); let k = 0;   // QA#5: at most one new afterimage per drawn frame (distance placement can add 2 in one 60 Hz step)
-        const cap = (gp.T === T && gp.seg === seg) ? gp.n + 1 : 7; for (let i = n0; i < Sp.length; i++) { if (/_t\d+$/.test(Sp[i].tex || '') && ++k > cap) { Sp.splice(i, 1); i--; } }
-        gp.T = T; gp.seg = seg; gp.n = Math.min(k, cap); }
+        const cap = (gp.T === T && gp.seg === seg) ? gp.n + (window.M64E && M64E.k.ghost ? Math.max(0, M64E.sstep() - gp.s) : 1) : 7;   /* [m64e] +1 per SIM step, not per drawn frame */ for (let i = n0; i < Sp.length; i++) { if (/_t\d+$/.test(Sp[i].tex || '') && ++k > cap) { Sp.splice(i, 1); i--; } }
+        gp.T = T; gp.seg = seg; gp.n = Math.min(k, cap); gp.s = window.M64E ? M64E.sstep() : 0; }
       { let ng = 0, ga = 0; for (let i = n0; i < Sp.length; i++) { const tx = Sp[i].tex || ''; if (/_t\d+$/.test(tx)) { ng++; ga = Math.max(ga, Sp[i].alpha || 0); } } M.ng = ng; M.ga = +ga.toFixed(3); }   // debug: drawn ghosts / max ghost alpha
       if (sg) { for (let i = Sp.length - 1; i >= n0; i--) { const tx = Sp[i].tex || ''; if (tx === 'glow_w' || /_g\d*$/.test(tx)) Sp.splice(i, 1); } }
     } catch (e) { fail('disc', e); }

@@ -46,8 +46,8 @@ function m64Strap(present) {   // strap alpha as a timed state, 0 -> 1 in ~3 fra
   const t = G.t, W = window.__m64s || (window.__m64s = { a: 0, t });
   const dt = clamp(t - W.t, 0, 0.1); W.t = t;
   if (!present) { W.a = 0; return 0; }
-  if (P.shieldUp) { if (P.raise >= 0.65) W.a = Math.min(1, W.a + dt / 0.05); }
-  else if (P.raise < 0.85) W.a = window.M64D && M64D.k.buckle ? Math.max(0, W.a - dt / 0.05) : 0;   // [m64d] QA#2: wipe out over 3 frames instead of a 1-frame pop
+  if (P.shieldUp) { if (P.raise >= 0.65) W.a = Math.min(1, W.a + dt / (window.M64E ? M64E.sd() : 0.05)); }
+  else if (P.raise < 0.85) W.a = window.M64D && M64D.k.buckle ? Math.max(0, W.a - dt / (window.M64E ? M64E.sd() : 0.05)) : 0;   // [m64d] QA#2: wipe out over 3 frames instead of a 1-frame pop
   return W.a;
 }
 const m63lA = r => { const u = clamp((r - 0.3) / 0.7, 0, 1); return u * u * (3 - 2 * u); };   // 0 at rest -> 1 raised, eased both ends
@@ -1707,14 +1707,14 @@ function drawViewModel(ctx, cam) {
     drawRot(ctx, Engine.imgs.vm_pistol, 50, 100, x + 50, y + 100, rot, 1.05);
     if (P.pistol.t < 0.07) drawRot(ctx, Engine.imgs.muzzle, 20, 20, x + 52 + Math.sin(rot) * 100, y + 2, 0, 1.6 + Math.random() * 0.5, 1, 'lighter');
   } else if (P.off === 'shield') {
-    const r = window.__m63n ? P.raise * P.raise * (3 - 2 * P.raise) : 1 - Math.pow(1 - P.raise, 3);   // m63n: smoothstep both ways (old ease-out made frame 1 of the raise 39% of the travel and the lower end on 19%)
+    const PR = window.M64E ? M64E.vraise() : P.raise;   /* [m64e] catch ease from the actual pose */ const r = window.__m63n ? PR * PR * (3 - 2 * PR) : 1 - Math.pow(1 - PR, 3);   // m63n: smoothstep both ways (old ease-out made frame 1 of the raise 39% of the travel and the lower end on 19%)
     // v2.6 enarme hold: forearm through the strap near the elbow, fist round the hand-grip near the top-middle.
     // Idle: shield low on the left, slightly edge-on. Raised: up + toward the centre, top rim just under eye level.
     let x = lerp(-30, 34, r) + bx * 0.6, y = lerp(130, 110, r) + by * 0.5 + drop, rot = lerp(-0.2, -0.06, r) + swayRot * 0.5, sc = lerp(0.95, 1.3, r), ex = lerp(window.__m63i ? 0.95 : 0.84, 0.95, r);   /* m63i: rest keeps the raised pose's shield/arm proportions (only lower, smaller, tilted), so fist, cuff, forearm and strap stay one rigid arm; ?m63i=0 = old */
     if (P.blockShake > 0) { x += Math.sin(t * 70) * 5 * P.blockShake; y += 7 * P.blockShake; rot += 0.12 * P.blockShake * Math.sin(t * 45); }
-    if (P.shieldKick > 0) { const k = P.shieldKick; rot -= 0.16 * k; sc += 0.06 * k; y -= 10 * k; x += 10 * k; ex -= 0.06 * k; }
+    if (P.shieldKick > 0) { const k = P.shieldKick * (window.M64E ? M64E.kf() : 1); rot -= 0.16 * k;   /* [m64e] catch kick onset over 2 frames */ sc += 0.06 * k; y -= 10 * k; x += 10 * k; ex -= 0.06 * k; }
     if (window.M64D && M64D.pose) { const q = M64D.pose(r); if (q) { x += q[0]; y += q[1]; rot += q[2]; sc += q[3]; } }   // [m64d] F1 catch ease 0.55 -> pose over 3 f, F2 charge pull-back
-    if (window.M63 && M63.kick) { const q = M63.kick; x += q.dx; y += q.dy; rot += q.rot; sc += q.sc; }   // m64c: mythic catch kick (AD game.js.m63catch.diff; only set by m64c.js, ?m64ckick=0 off)
+    if (window.M63 && M63.kick) { const q = M63.kick, kf = window.M64E ? M64E.kf() : 1; x += q.dx * kf; y += q.dy * kf; rot += q.rot * kf; sc += q.sc * kf; }   // m64c: mythic catch kick (AD game.js.m63catch.diff; only set by m64c.js, ?m64ckick=0 off)
     if (P.bash) { const k = Math.sin(clamp(P.bash.t / 0.38, 0, 1) * Math.PI); x += 55 * k; y -= 24 * k; sc += 0.12 * k; ex += 0.05 * k; }
     const SN = (window.M63 && M63.sn) ? M63.sn() : 'vm_shield_in', SI = Engine.imgs[SN] || Engine.imgs.vm_shield_in;   // m63: Starbreaker disc / empty hand while thrown
     const drawSh = (img, a = 1, op) => { ctx.save(); ctx.globalAlpha = a; if (op) ctx.globalCompositeOperation = op; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(img, 0, 0); ctx.restore(); };
@@ -1737,7 +1737,7 @@ function drawViewModel(ctx, cam) {
     let stA = L ? (window.__m63n ? clamp((la - 0.6) / 0.25, 0, 1) : la) : window.__m63j ? clamp((r - 0.5) * 2.5, 0, 1) : 1;   /* m63j: strap (and its buckles) only once the shield is up; at rest its ends stuck out of the sleeve like shards */
     if (window.__m64a1 && L && window.__m63n) stA = m64Strap(SN !== 'm63_none');   // m64a1: strap fades in BY TIME over 3+ frames once the arm is nearly up (no one-frame pop, no wedge while the forearm turns), hard-off on the lower (no ghost frame)
     if (SN !== 'm63_none' && stA > 0) {   // the enarme strap goes over the forearm. m63g: slid down the forearm (toward the elbow) so it no longer sits on the gauntlet cuff at idle (owner t528)
-      const so = window.__m63i ? [0, 0] : (window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]));   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); if (window.M64D && M64D.buckleOn() && stA < 1) { M64D.buckleClip(ctx, wA, eA, stA, sc); ctx.globalAlpha = 1; } else ctx.globalAlpha = stA; ctx.translate(Math.round(x), Math.round(y));   /* [m64d] QA#4: opaque wipe, never see-through */ ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(window.__m63m ? m63mThin(Engine.imgs.vm_shield_strap) : Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
+      const so = window.__m63i ? [0, 0] : (window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]));   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); if (window.M64D && M64D.buckleOn() && stA < 1 && !(window.M64E && M64E.k.buckle)) { M64D.buckleClip(ctx, wA, eA, stA, sc); ctx.globalAlpha = 1; } else ctx.globalAlpha = stA; ctx.translate(Math.round(x), Math.round(y));   /* [m64d] QA#4: opaque wipe, never see-through */ ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(window.__m63m ? m63mThin(Engine.imgs.vm_shield_strap) : Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
     if (LX && la < 1) {   // m63l: fist + cuff always; its painted forearm crossfades with the same forearm extruded off-screen (no clip line, no sleeve end at the cuff)
       if (window.__m63n) {   // m63n: the extruded forearm stays OPAQUE under the fading painted one and is turned (about the wrist) onto the sleeve's current aim, so nothing is ever see-through; it fades only in the last 20% where the sleeve has taken over
         const er = local(gp[0], gp[1], fr - LF.ang, fsc, LF.arm[0] - LF.c[0] - 212, LF.arm[1] - LF.c[1] + 212), dl = Math.atan2(eA[0] - wA[0], eA[1] - wA[1]) - Math.atan2(er[0] - wA[0], er[1] - wA[1]);

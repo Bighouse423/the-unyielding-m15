@@ -576,7 +576,7 @@
   });
   function local(ctx, sx, sy, rot, sc, ex) {
     const t = G.t, c = P.m63chg || 0, ca = t - S.catchT, cx = 80, cy = 95, Kc = curT(), GOLD = Kc ? Kc.chg[0] : GOLD0, CRIM = Kc ? Kc.chg[1] : CRIM0, cb = Kc ? S.catchBig : 1;   // [bd] per-shield charge colours, clean-catch flash 1.2x
-    if (!(S.chg && S.chg.t > 0.12) && !(ca >= 0 && ca < 0.25)) return;
+    if (!(S.chg && S.chg.t > 0.12) && !(ca >= 0 && ca < 0.25) && !(window.M64E && M64E.k.a && Kc && Kc.heldGlow && window.M64C && M64C.heldRim && M64C.heldRim())) return;   /* [m64e] AD 6c: epics draw their held rim at rest / raised (?m64ea=0 off) */
     if (Kc && Kc.local) { try { Kc.local(ctx, sx, sy, rot, sc, ex, c, ca); } catch (e) { fail('local', e); } return; }   // [m64c] row-owned charge ring / catch burst
     ctx.save(); ctx.translate(Math.round(sx), Math.round(sy)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.globalCompositeOperation = 'lighter';
     if (S.chg && S.chg.t > 0.12) {
