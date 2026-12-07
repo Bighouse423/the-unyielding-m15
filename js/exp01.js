@@ -15,8 +15,9 @@
   'use strict';
   const Q = location.search, z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q);
   const off = z('exp01');
-  const M = window.EXP01 = { on: !off, k: { puz: !off && !z('exp01puz'), rpg: !off && !z('exp01rpg'), story: !off && !z('exp01story') }, n: {}, err: [], v: 'exp02a' };
+  const M = window.EXP01 = { on: !off, k: { puz: !off && !z('exp01puz'), rpg: !off && !z('exp01rpg'), story: !off && !z('exp01story') }, n: {}, err: [], v: 'exp03a' };
   for (const k of [3, 4, 5]) M.k['s' + k] = !off && !z('exp02') && !z('exp02s' + k);
+  for (const k of [6, 7, 8]) M.k['s' + k] = !off && !z('exp03') && !z('exp03s' + k);   // exp03: stages 6-8 (?exp03=0 all off, ?exp03s6|s7|s8=0 one off)
   const fail = (w, e) => { if (M.err.length < 30) M.err.push(w + ': ' + (e && (e.stack || e.message) || e)); };
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };
   if (off) return;
@@ -606,18 +607,23 @@
     belfry: { st: 5, fl: 0, fl2: 1, mar: 5, pit: 3, step: 3, ch: 3.6, warm: [1.0, 0.62, 0.3], pitc: [0.5, 0.35, 0.25], cool: [0.8, 0.75, 0.65], hop: 'crumble', order: 'bell' },
   };
   TH2.ossuary.keyR = 'hop'; TH2.belfry.keyR = 'hop';
+  // exp03 (stages 6-8): same prefab method. Different mechanics from 3-5: a torch trial (whip all three within 12 s), a run gate (plate opens a gate for 3 s), dog skulls (whip left to right)
+  TH2.arena = { st: 6, fl: 0, fl2: 1, mar: 5, pit: 9, step: 3, ch: 3.6, warm: [1.0, 0.6, 0.3], pitc: [1.0, 0.45, 0.15], cool: [0.9, 0.8, 0.6], hop: 'rise', isl: [[3, 4], [5, 4], [5, 2], [3, 2]], per: 4.4, order: 'torch', keyR: 'hop' };
+  TH2.necropolis = { st: 7, fl: 0, fl2: 1, mar: 5, pit: 3, hedge: 1, step: 8, ch: 3.4, warm: [0.8, 0.9, 1.0], pitc: [0.4, 0.6, 0.9], cool: [0.6, 0.75, 1.0], order: 'run', keyR: 'climb' };
+  TH2.kennels = { st: 8, fl: 0, fl2: 1, mar: 5, pit: 9, step: 8, ch: 3.6, warm: [1.0, 0.55, 0.25], pitc: [1.0, 0.3, 0.1], cool: [0.9, 0.7, 0.6], hop: 'crumble', isl: [[3, 4], [1, 4], [1, 2], [3, 2]], order: 'dog', keyR: 'hop' };
   const T2 = {
     hop: { rise: ['Bone islands in a blood pool. They sink in turn.', 'Watch the wave. Jump when the next one is up.'], crumble: ['Rotten planks over a drop. They give way.', 'Keep moving. Do not stop on the boards.'] },
     climb: ['Statue steps up to a balcony.', 'Climb, then RUN and JUMP the gap.'],
-    order: { skull: ['Three skulls in the wall. They sing in turn.', 'Whip them in the order they glow.'], bell: ['Three old bells: low, middle and high.', 'Whip them low, then middle, then high.'] },
-    wrong: { skull: ['Wrong note. The skulls start over.', 'Watch them glow again.'], bell: ['Clang. Wrong order.', 'Low bell first. Then middle. Then high.'] },
-    solved: { skull: ['THE CHOIR IS PLEASED', 'A bone wall sinks away.'], bell: ['THE BELLS RING TRUE', 'A panel slides open behind them.'] },
+    order: { torch: ['Three cold torches on the walls.', 'Light all three with the whip. Be quick!'], dog: ['Three dog skulls. Left, middle, right.', 'Whip them from left to right.'], skull: ['Three skulls in the wall. They sing in turn.', 'Whip them in the order they glow.'], bell: ['Three old bells: low, middle and high.', 'Whip them low, then middle, then high.'] },
+    wrong: { dog: ['Woof. Wrong dog.', 'Start at the left one. Then go right.'], torch: ['The torches went out.', 'Too slow! Light all three together.'], skull: ['Wrong note. The skulls start over.', 'Watch them glow again.'], bell: ['Clang. Wrong order.', 'Low bell first. Then middle. Then high.'] },
+    solved: { torch: ['THE TORCHES BLAZE', 'A stone wall slides away.'], dog: ['THE DOGS WAG THEIR TAILS', 'A hidden door opens.'], skull: ['THE CHOIR IS PLEASED', 'A bone wall sinks away.'], bell: ['THE BELLS RING TRUE', 'A panel slides open behind them.'] },
     dial: ['A pool of moonlight on the flagstones.', 'Stand in it. Hold still. Moons like patience.'],
     dialopen: ['THE HEDGE GATE OPENS', 'It stays open. The moon is in a good mood.'],
-    fall: { 3: ['The blood pool spits you back out.', 'The islands sink in turn. Watch the wave.'], 5: ['You land in the dark. Ow.', 'The boards give way. Keep moving.'] },
-    ansel: { 3: ['Ansel. Bones everywhere. None of them are mine.', 'Got my candles? Three would be lovely.'], 4: ['Right. I also lost the bells. I am like this.', 'Three bells. They are loud, at least.'], 5: ['Ansel again. This tower is all stairs and teeth.', 'One more bell up here. Mind the gargoyles.'] },
-    quip: { 3: ['All these bones, and not one of them is useful.', 'That big one is several people. Awkward at parties.'], 4: ["Silver's for the wolf. I haven't got any. Typical.", "If it howls, it's not the wind. I checked the wind."], 5: ["Don't trust the statues. One of them blinked at me.", 'I rang a bell once. The whole loft tried to eat me.'] },
+    fall: { 6: ['Ow. The sand pit spits you out.', 'The pillars sink in turn. Watch them.'], 7: ['Down you go. Up you come.', 'Climb the steps. Run. Then jump.'], 8: ['Hot! The cage tops give way.', 'Keep moving. Do not stop.'], 3: ['The blood pool spits you back out.', 'The islands sink in turn. Watch the wave.'], 5: ['You land in the dark. Ow.', 'The boards give way. Keep moving.'] },
+    ansel: { 6: ['Ansel. A sandy room. I like it. Loud, though.', 'Bells? Oh, you found them. Three! Lovely.'], 7: ['Ansel. Quiet here. Just us and the old bones.', 'The moon is out. I like the moon.'], 8: ['Ansel. Dogs. Big ones. I stay over here.', 'We are nearly at the bottom. You are brave.'], 3: ['Ansel. Bones everywhere. None of them are mine.', 'Got my candles? Three would be lovely.'], 4: ['Right. I also lost the bells. I am like this.', 'Three bells. They are loud, at least.'], 5: ['Ansel again. This tower is all stairs and teeth.', 'One more bell up here. Mind the gargoyles.'] },
+    quip: { 6: ['The big horned one is grumpy. Just a bit.', 'I heard the crowd cheer once. It was for him.'], 7: ['The witch is old and sad. And a bit rude.', 'A candle, a bell, a moon. I collect things.'], 8: ['Three heads. Three times the barking.', 'Good dogs? Hmm. No. But loud ones.'], 3: ['All these bones, and not one of them is useful.', 'That big one is several people. Awkward at parties.'], 4: ["Silver's for the wolf. I haven't got any. Typical.", "If it howls, it's not the wind. I checked the wind."], 5: ["Don't trust the statues. One of them blinked at me.", 'I rang a bell once. The whole loft tried to eat me.'] },
     errand2: ["ANSEL'S BELLS", 'Find his three lost bells. One a floor, roughly.'],
+    act2: ['ANSEL RINGS HIS BELLS', 'All three. Ding, dong, dang. Thanks, Kael.'],
     act1: ["ANSEL'S THREE CANDLES", 'He lights all three. Warm, for once. Thanks, Kael.'],
     act1p: n => ['ANSEL COUNTS CANDLES: ' + n + ' OF 3', 'Still brighter in here. Thanks for trying.'],
     bell: n => ["ANSEL'S BELL  " + n + ' / 3', n >= 3 ? 'All three. He will ring them badly. Forever.' : 'Small, cracked, still rings. Keep it.'],
@@ -631,12 +637,12 @@
   function okRow6(S, X, u0, u1) { for (let v = 0; v <= 6; v++) for (let u = u0; u <= u1; u++) { const [x, y] = X.c(u, v); const i = I(x, y); if (S.cells.has(i) && !SOLID[i] && Math.abs(FH[i]) < 0.05) S.doorOK.add(i); } }
   // P: Bone Islands (rise: they sink and rise in a forward wave) / Rotten Planks (crumble: they give way under you) -> the Iron Key
   function stampHop(S, X, th) {
-    const Lt = [], ch = th.ch + 0.2, ISL = [[3, 4], [5, 4], [5, 2]], rise = th.hop === 'rise';
+    const Lt = [], ch = th.ch + 0.2, ISL = th.isl || [[3, 4], [5, 4], [5, 2]], rise = th.hop === 'rise';
     for (let v = 0; v <= 6; v++) for (let u = 0; u <= 6; u++) {
       const [x, y] = X.c(u, v), k = ISL.findIndex(q => q[0] === u && q[1] === v);
       if (v === 6) cellSet(S, x, y, 0, ch, th.fl2, 0);
       else if (v === 0 && u >= 2) cellSet(S, x, y, 0, ch, th.mar, 0);
-      else if (k >= 0) { cellSet(S, x, y, 0, ch, th.fl, 0, th.step); S.lids.push({ i: I(x, y), x, y, st: 'up', t: 0, h: 0, cyc: rise ? { per: 3.9, ph: -0.55 * k } : null }); }
+      else if (k >= 0) { cellSet(S, x, y, 0, ch, th.fl, 0, th.step); S.lids.push({ i: I(x, y), x, y, st: 'up', t: 0, h: 0, cyc: rise ? { per: th.per || 3.9, ph: -0.55 * k } : null }); }
       else { cellSet(S, x, y, -1.2, ch, th.pit, 0); S.pits.push(I(x, y)); }
     }
     for (let u = 0; u <= 6; u++) { const [x, y] = X.c(u, 6); S.doorOK.add(I(x, y)); }
@@ -644,11 +650,11 @@
     const ent = X.p(3.5, 6.45); const tp = X.p(3.5, 6.5); S.tips.push({ x: tp[0], y: tp[1], r: 1.5, t: T2.hop[th.hop] });
     const b = boxOf(X, 0, 0, 6, 6); S.zones.push({ box: b, pit: true, entry: ent, back: ent }); S.rooms.push({ id: 'hop', box: b, kind: 'puzzle', entry: ent });
     for (const [u, v] of [[1.5, 3.5], [4.5, 3.0], [3.5, 1.5]]) { const [x, y] = X.p(u, v); Lt.push({ x, y, r: 2.8, i: rise ? 0.9 : 0.5, c: th.pitc }); }
-    for (const [u, v] of [[3.5, 4.5], [5.5, 4.5], [5.5, 2.5]]) { const [x, y] = X.p(u, v); Lt.push({ x, y, r: 1.3, i: 0.7, c: [1.0, 0.75, 0.45] }); }
+    for (const [u, v] of ISL.map(q => [q[0] + 0.5, q[1] + 0.5])) { const [x, y] = X.p(u, v); Lt.push({ x, y, r: 1.3, i: 0.7, c: [1.0, 0.75, 0.45] }); }
     { const [x, y] = X.p(3.5, 6.3); Lt.push({ x, y, r: 3.4, i: 1.1, c: th.warm, flicker: true }); }
     { const [x, y] = X.p(4.4, 0.45); Lt.push({ x, y, r: 3.2, i: 1.1, c: th.warm, flicker: true }); }
     { const [x, y] = X.p(6.6, 6.6); S.spr.push({ k: 'candelabra', x, y }); }
-    S.hopEntry = ent; (S.route = S.route || {}).hop = [[3.5, 6.5], [3.5, 4.5], [5.5, 4.5], [5.5, 2.5], [5.5, 0.5], [2.6, 0.55]].map(q => X.p(q[0], q[1])); return Lt;
+    S.hopEntry = ent; (S.route = S.route || {}).hop = [[3.5, 6.5], ...ISL.map(q => [q[0] + 0.5, q[1] + 0.5]), [ISL[ISL.length - 1][0] + 0.5, 0.5], [2.6, 0.55]].map(q => X.p(q[0], q[1])); return Lt;
   }
   // P: Statue Steps / Charnel Ledge: 0.42 / 0.84 / 1.26 up the east side, a 2-tile gap at the top, a balcony with the Iron Key
   function stampClimb(S, X, th) {
@@ -672,23 +678,24 @@
     fillRoom(S, X, 1, 1, 5, 6, 0, ch, (u, v) => v >= 5 ? th.fl2 : (v <= 2 ? th.mar : th.fl));
     const [fx, fy] = X.c(3, 0); wallSet(S, fx, fy, 12); const [nx, ny] = X.c(3, -1); cellSet(S, nx, ny, 0, 2.4, th.mar, 0);
     let pos; if (kind === 'skull') pos = [[1.06, 2.6, 1.45], [5.94, 2.6, 1.45], [4.6, 1.06, 1.45]];
-    else { const zs = [1.55, 2.25, 2.95], o = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = o[i]; o[i] = o[j]; o[j] = t; } pos = [[2.0, 2.8, zs[o[0]]], [3.5, 3.9, zs[o[1]]], [5.0, 2.8, zs[o[2]]]]; }
+    else { const zs = kind === 'bell' ? [1.55, 2.25, 2.95] : [2.1, 2.1, 2.1], o = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = o[i]; o[i] = o[j]; o[j] = t; } pos = [[2.0, 2.8, zs[o[0]]], [3.5, 3.9, zs[o[1]]], [5.0, 2.8, zs[o[2]]]]; }
     const hooks = pos.map(([u, v, z], n) => { const [x, y] = X.p(u, v); return { id: 'exorder', ex: 1, kind, x, y, z, range: kind === 'bell' ? 5.4 : 4.8, minZ: -9, n, lit: false, swing: 0 }; });
-    let seq; if (kind === 'bell') seq = [0, 1, 2].sort((a, b) => hooks[a].z - hooks[b].z); else { seq = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = seq[i]; seq[i] = seq[j]; seq[j] = t; } }
+    let seq; if (kind === 'bell') seq = [0, 1, 2].sort((a, b) => hooks[a].z - hooks[b].z); else if (kind === 'torch') seq = [0, 1, 2]; else if (kind === 'dog') seq = [0, 1, 2].sort((a, b) => pos[a][0] - pos[b][0]); else { seq = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = seq[i]; seq[i] = seq[j]; seq[j] = t; } }
     if (kind === 'bell') hooks.forEach(h => { h.rank = seq.indexOf(h.n); });
     const solved = !!E.used['ord' + st];
     if (M.k.puz && !solved) for (const h of hooks) S.hooks.push(h);
     const items = []; const tk = X.p(3.3, -0.5);
-    if (rpg) { if (kind === 'skull' && !E.tokens[st]) items.push({ type: 'excandle', x: tk[0], y: tk[1] }); if (kind === 'bell' && !(E.bells && E.bells[st])) items.push({ type: 'exbell', x: tk[0], y: tk[1] }); }
+    if (rpg) { if (kind === 'skull' && !E.tokens[st]) items.push({ type: 'excandle', x: tk[0], y: tk[1] }); if ((kind === 'bell' || kind === 'torch') && !(E.bells && E.bells[st])) items.push({ type: 'exbell', x: tk[0], y: tk[1] }); }
+    if (kind === 'dog') items.push({ type: 'shards', amt: 6, x: tk[0], y: tk[1] });
     S.order = { kind, seq, got: 0, solved, wall: [fx, fy], niche: [nx, ny], hooks, items, demo: 0, errT: 0, blink: -1, ft: th.mar };
-    if (items.length) S.tokenPos = tk; S.orderLore = X.p(3.7, -0.45);
+    if (items.length && kind !== 'dog') S.tokenPos = tk; S.orderLore = X.p(3.7, -0.45);
     const tp = X.p(3.5, 6.4); S.tips.push({ x: tp[0], y: tp[1], r: 1.6, t: T2.order[kind], need: () => !S.order.solved });
     (S.route = S.route || {}).order = [[3.5, 5.5], [3.5, 2.5], [3.5, 0.5], [3.3, -0.5]].map(q => X.p(q[0], q[1]));
     const b = boxOf(X, 1, -1, 5, 6); S.rooms.push({ id: 'order', box: b, kind: 'puzzle', entry: X.p(3.5, 6.4) });
     okRow6(S, X, 1, 5);
     { const [x, y] = X.p(3.5, 3.5); Lt.push({ x, y, r: 4.4, i: 0.95, c: th.warm, flicker: true }); }
     { const [x, y] = X.p(3.5, -0.5); Lt.push({ x, y, r: 1.8, i: 0.9, c: [1.0, 0.8, 0.4] }); }
-    for (const h of hooks) Lt.push({ x: h.x, y: h.y, r: 1.6, i: 0.6, c: kind === 'bell' ? [1.0, 0.8, 0.45] : [0.3, 1.0, 0.45] });
+    for (const h of hooks) Lt.push({ x: h.x, y: h.y, r: 1.6, i: 0.6, c: kind === 'bell' ? [1.0, 0.8, 0.45] : kind === 'torch' ? [1.0, 0.6, 0.25] : [0.3, 1.0, 0.45] });
     { const [x, y] = X.p(1.45, 5.6); S.spr.push({ k: 'candelabra', x, y }); }
     return Lt;
   }
@@ -715,6 +722,29 @@
     S.dial = { x: px + 0.5, y: py + 0.5 }; (S.route = S.route || {}).dial = [[3.5, 6.4], [3.5, 4.5], [3.5, 2.5], [2.4, 0.6], [4.6, 0.6]].map(q => X.p(q[0], q[1]));
     return Lt;
   }
+  // P: Run Gate (stage 7): step on the moon-stone and a gate opens for only 3 s. Run through; once you are inside it stays open. A lore page + a few shards wait in the garden.
+  function stampRun(S, X, th) {
+    const E = ex(), st = th.st, Lt = [], ch = th.ch;
+    fillRoom(S, X, 1, 3, 5, 6, 0, ch, (u, v) => v >= 5 ? th.fl2 : th.fl);
+    fillRoom(S, X, 1, 0, 5, 1, 0, ch, th.fl2);
+    for (let u = 0; u <= 6; u++) if (u !== 3) { const [x, y] = X.c(u, 2); wallSet(S, x, y, th.hedge != null ? th.hedge : 0); }
+    const [gx, gy] = X.c(3, 2); wallSet(S, gx, gy, 7);
+    const [px, py] = X.c(1, 5); cellSet(S, px, py, 0.04, ch, th.mar, 0, th.step);
+    const open = !!E.used['run' + st];
+    S.gates.push({ id: 'run', x: gx, y: gy, ch, state: 'closed', t: 0, dur: 3.2, ft: th.fl2, wt: 7, inside: boxOf(X, 1, 0, 5, 1), latched: false, wasOpen: open, label: 'RUN GATE', msg: ['THE GATE OPENS. RUN!', 'It shuts again in 3 seconds.'] });
+    S.plates.push({ x: px, y: py, gate: 'run', down: false });
+    S.runBox = boxOf(X, 1, 0, 5, 1); S.runGift = X.p(2.4, 0.6);
+    S.orderLore = X.p(4.6, 0.6);
+    const tp = X.p(3.5, 6.4); S.tips.push({ x: tp[0], y: tp[1], r: 1.7, t: ['A moon-stone on the floor, far from the gate.', 'Step on it, then RUN through the gate!'], need: () => !S.gates.some(g => g.id === 'run' && g.latched) });
+    S.rooms.push({ id: 'run', box: boxOf(X, 1, 0, 5, 6), kind: 'puzzle', entry: X.p(3.5, 6.4) });
+    okRow6(S, X, 1, 5);
+    { const [x, y] = X.p(1.5, 5.5); Lt.push({ x, y, r: 1.8, i: 1.0, c: [0.6, 0.75, 1.0] }); }
+    { const [x, y] = X.p(3.5, 4.0); Lt.push({ x, y, r: 4.0, i: 0.6, c: th.warm, flicker: true }); }
+    { const [x, y] = X.p(3.5, 0.8); Lt.push({ x, y, r: 3.4, i: 0.95, c: [0.6, 0.75, 1.0] }); }
+    { const [x, y] = X.p(5.5, 6.5); S.spr.push({ k: 'candelabra', x, y }); }
+    (S.route = S.route || {}).run = [[3.5, 6.4], [1.5, 5.5], [3.5, 3.5], [3.5, 1.5], [2.4, 0.6], [4.6, 0.6]].map(q => X.p(q[0], q[1]));
+    return Lt;
+  }
   // B: the stage's rest room: Wayside Shrine + Ansel + the vault door (a 3-cell nook in the slot border). combo = also a small stair with the key.
   function stampRest(S, X, th, combo) {
     const E = ex(), st = th.st, Lt = [], ch = th.ch, rpg = M.k.rpg, puz = M.k.puz;
@@ -723,7 +753,7 @@
       const [gx, gy] = X.c(6, 2); const vw = vaultWT(); wallSet(S, gx, gy, vw == null ? 7 : vw);
       for (const v of [1, 2, 3]) { const [x, y] = X.c(7, v); cellSet(S, x, y, 0, 2.6, th.mar, 0); }
       const sh = 8 + 2 * st, a1 = X.p(7.5, 1.6), a2 = X.p(7.5, 2.5), a3 = X.p(7.5, 3.4);
-      const contents = st === 5 ? [{ type: 'exvault', x: a2[0], y: a2[1] }, { type: 'shards', amt: sh, x: a1[0], y: a1[1] }] : [{ type: 'shards', amt: sh, x: a2[0], y: a2[1] }];
+      const contents = (st === 5 || st === 8) ? [{ type: 'exvault', x: a2[0], y: a2[1] }, { type: 'shards', amt: sh, x: a1[0], y: a1[1] }] : [{ type: 'shards', amt: sh, x: a2[0], y: a2[1] }];
       S.vault = { x: gx, y: gy, open: !!E.vault[st], ch: 2.6, ft: th.mar, wt: WT[I(gx, gy)], told: false, contents };
       S.restLore = a3; S.rooms.push({ id: 'nook', box: boxOf(X, 7, 1, 7, 3), kind: 'vault', entry: X.p(5.5, 2.5) });
       { const [x, y] = X.p(7.5, 2.5); Lt.push({ x, y, r: 2.4, i: 1.1, c: [0.75, 0.45, 1.0] }); }
@@ -781,7 +811,7 @@
         if (!c) { okAll = false; break; }
         const sx = OX + c.cx * SS, sy = OY + c.cy * SS, X = xf(sx, sy, c.door.d); const before = new Set(S.cells);
         try {
-          const lt = kind === 'hop' ? stampHop(S, X, th) : kind === 'climb' ? stampClimb(S, X, th) : (kind === 'skull' || kind === 'bell') ? stampOrder(S, X, th, R) : kind === 'dial' ? stampDial(S, X, th) : stampRest(S, X, th, kind === 'combo');
+          const lt = kind === 'hop' ? stampHop(S, X, th) : kind === 'climb' ? stampClimb(S, X, th) : (kind === 'skull' || kind === 'bell' || kind === 'torch' || kind === 'dog') ? stampOrder(S, X, th, R) : kind === 'dial' ? stampDial(S, X, th) : kind === 'run' ? stampRun(S, X, th) : stampRest(S, X, th, kind === 'combo');
           for (const [x, y] of c.door.cells) cellSet(S, x, y, 0, 2.7, 1, 0);
           const mineCells = new Set([...S.cells].filter(i => !before.has(i)));
           S.built.push({ kind, slot: [c.cx, c.cy], door: c.door.tgt, k: c.k, chained: c.mine, cellsHas: i => mineCells.has(i) });
@@ -795,7 +825,7 @@
     for (const b of S.built) delete b.cellsHas;
     const E = ex();
     if (M.k.puz && S.vault && S.keySpot && !E.keys[st] && !E.vault[st]) { LEVEL.pickups.push({ type: 'exkey', x: S.keySpot[0], y: S.keySpot[1] }); S.keyAt = S.keySpot; }
-    if (M.k.rpg && !S.tokenPos && S.tokSpot) {   // no token puzzle room fitted: the token waits in the key room
+    if (M.k.rpg && !S.tokenPos && S.tokSpot && st <= 6) {   // no token puzzle room fitted: the token waits in the key room
       const tp = st === 3 ? (!E.tokens[st] ? 'excandle' : null) : (!(E.bells && E.bells[st]) ? 'exbell' : null);
       if (tp) { LEVEL.pickups.push({ type: tp, x: S.tokSpot[0], y: S.tokSpot[1] }); S.tokenPos = S.tokSpot; }
     }
@@ -808,13 +838,14 @@
     O.solved = true; const st = S.st, E = ex(); E.used['ord' + st] = 1; const [x, y] = O.wall, i = I(x, y);
     const fin = () => { WT[i] = 0; FT[i] = O.ft; CH[i] = 2.4; SOLID[i] = 0; FH[i] = 0; };
     if (silent) fin(); else { animCell(x, y, 2.4, 0, 0.8, fin); try { SFX.ev('secret_wall', 1, ['stone']); SFX.play('stone'); SFX.play('secret', 0.6); } catch (e) { } G.shake += 2; const t = T2.solved[O.kind]; toast(t[0], t[1], '#ffe0a0', 3.2); }
-    for (const it of O.items) { const p = mkPickup(it.type, it.x, it.y); p.drop = false; G.pickups.push(p); }
+    for (const it of O.items) { const p = mkPickup(it.type, it.x, it.y); p.drop = false; if (it.amt) p.amt = it.amt; G.pickups.push(p); }
     LEVEL.hooks = LEVEL.hooks.map(q => O.hooks.includes(q) ? DUMMY : q); orderHooks(S); row(st, 'order'); cnt('orderSolved');
   }
   function hitOrder(h) {
     const S = L(), O = S && S.order; if (!O || O.solved || h.lit) return;
     const f = O.kind === 'bell' ? [196, 262, 349][h.rank] : [392, 494, 587][h.n]; tone(f, 0.16, O.kind === 'bell' ? 2.2 : 1.0); h.swing = 1;
-    if (h.n === O.seq[O.got]) { h.lit = true; O.got++; sparks(h.x, h.y, h.z, 14, RGB(255, 220, 120)); cnt('orderHit'); if (O.got >= 3) setTimeout(() => { try { if (L() === S && !O.solved) solveOrder(S, O); } catch (e) { fail('solve', e); } }, 450); }
+    if (O.kind === 'torch' ? true : h.n === O.seq[O.got]) {
+      if (O.kind === 'torch' && O.got === 0) O.tl = 12; h.lit = true; O.got++; sparks(h.x, h.y, h.z, 14, RGB(255, 220, 120)); cnt('orderHit'); if (O.got >= 3) setTimeout(() => { try { if (L() === S && !O.solved) solveOrder(S, O); } catch (e) { fail('solve', e); } }, 450); }
     else { for (const q of O.hooks) q.lit = false; O.got = 0; O.errT = 1.2; O.demo = 0; sparks(h.x, h.y, h.z, 16, RGB(255, 60, 60)); G.shake += 1; const t = T2.wrong[O.kind]; toast(t[0], t[1], '#ffb0a0', 2.4); try { SFX.play('block', 0.5); } catch (e) { } cnt('orderWrong'); }
   }
   M.hitOrder = hitOrder;
@@ -823,7 +854,7 @@
     const t = G.time || 0, E = ex();
     if (!S.restored2) {   // resume: a solved puzzle stays solved, nothing re-farms
       S.restored2 = true;
-      for (const g of S.gates) if (g.perm && g.wasOpen) { g.state = 'open'; g.latched = true; const i = I(g.x, g.y); SOLID[i] = 0; FH[i] = 0; WT[i] = 0; FT[i] = g.ft; CH[i] = g.ch; }
+      for (const g of S.gates) if (g.wasOpen && (g.perm || g.id === 'run')) { g.state = 'open'; g.latched = true; const i = I(g.x, g.y); SOLID[i] = 0; FH[i] = 0; WT[i] = 0; FT[i] = g.ft; CH[i] = g.ch; }
       if (S.order && S.order.solved) solveOrder(S, S.order, true);
     }
     // rising islands: a forward wave (each one lags the last by 0.55 s)
@@ -851,6 +882,7 @@
     if (O && !O.solved) {
       for (const h of O.hooks) if (h.swing > 0) h.swing = Math.max(0, h.swing - dt * 0.7);
       if (O.errT > 0) O.errT -= dt;
+      if (O.kind === 'torch' && O.got > 0 && O.got < 3 && O.tl > 0) { O.tl -= dt; if (O.tl <= 0) { for (const q of O.hooks) q.lit = false; O.got = 0; O.errT = 1.2; const t2 = T2.wrong.torch; toast(t2[0], t2[1], '#ffb0a0', 2.4); try { SFX.play('block', 0.4); } catch (e) { } cnt('torchOut'); } }
       const near = Math.hypot(P.x - O.hooks[1].x, P.y - O.hooks[1].y) < 6.5;
       if (O.kind === 'skull' && O.got === 0 && O.errT <= 0 && near) {
         const prev = O.blink; O.demo += dt; const ph = O.demo % 3.65, k = Math.floor(ph / 0.75); O.blink = (k < 3 && ph - k * 0.75 < 0.6) ? O.seq[k] : -1;
@@ -864,7 +896,8 @@
         const nC = Object.keys(E.tokens || {}).length;
         if (nC >= 3 && E.met.act1 !== 'full') { E.met.act1 = 'full'; toast(T2.act1[0], T2.act1[1], '#ffd890', 4.6); tone(392, 0.1, 2.4); try { const s = SV(); s.acts = Math.max(s.acts | 0, 1); if (typeof writeSave === 'function') writeSave(); } catch (e) { } ach('exansel1'); row(3, 'act1'); cnt('act1'); }
         else if (nC > 0 && nC < 3 && !E.met.act1) { E.met.act1 = 'part'; const tt = T2.act1p(nC); toast(tt[0], tt[1], '#ffd890', 3.6); cnt('act1p'); }
-      } else if (A.st === 4 && !E.met.errand2) { E.met.errand2 = 1; toast(T2.errand2[0], T2.errand2[1], '#ffd890', 4); cnt('errand2'); }
+      } else if (A.st === 6 && !E.met.act2 && Object.keys(E.bells || {}).length >= 3) { E.met.act2 = 1; toast(T2.act2[0], T2.act2[1], '#ffd890', 4.6); tone(523, 0.1, 2.4); cnt('act2'); }
+      else if (A.st === 4 && !E.met.errand2) { E.met.errand2 = 1; toast(T2.errand2[0], T2.errand2[1], '#ffd890', 4); cnt('errand2'); }
     }
   }
   if (window.M9 && M9.on) M9.on('tick', dt => { try { tick2(dt); } catch (e) { fail('tick2', e); } });
@@ -878,7 +911,8 @@
         const O = S.order;
         if (O && !O.solved) for (const h of O.hooks) {
           const hot = h.lit || O.blink === h.n, c = h.lit ? [255, 215, 110] : O.blink === h.n ? [180, 255, 190] : O.kind === 'bell' ? [255, 200, 120] : [90, 255, 140];
-          if (O.kind === 'skull') { S0.push({ tex: 'skullgreen', x: h.x, y: h.y, z: h.z - 0.18, w: 0.36, h: 0.36, lit: false, glow: 0.6, tint: h.lit ? [255, 210, 90, 0.6] : null }); gl(h.x, h.y, h.z - 0.2, hot ? 1.3 : 0.8, hot ? 1.3 : 0.8, hot ? 0.75 : 0.3 + 0.1 * Math.sin(t * 4 + h.n), c); }
+          if (O.kind === 'torch') { const fl = 0.8 + 0.2 * Math.sin(t * 11 + h.n); S0.push({ tex: 'p_excandle', x: h.x, y: h.y, z: h.z - 0.4, w: 0.3, h: 0.54, lit: false, glow: h.lit ? 1 : 0.15 }); gl(h.x, h.y, h.z - 0.25, h.lit ? 1.5 * fl : 0.7, h.lit ? 1.5 * fl : 0.7, h.lit ? 0.8 : 0.2, h.lit ? [255, 170, 60] : [120, 140, 200]); }
+          else if (O.kind === 'skull' || O.kind === 'dog') { S0.push({ tex: 'skullgreen', x: h.x, y: h.y, z: h.z - 0.18, w: 0.36, h: 0.36, lit: false, glow: 0.6, tint: h.lit ? [255, 210, 90, 0.6] : null }); gl(h.x, h.y, h.z - 0.2, hot ? 1.3 : 0.8, hot ? 1.3 : 0.8, hot ? 0.75 : 0.3 + 0.1 * Math.sin(t * 4 + h.n), c); }
           else { const sw = Math.sin(t * 9) * 0.08 * h.swing, sz = 0.5 + 0.12 * (2 - h.rank); S0.push({ tex: 'p_bell', x: h.x + sw, y: h.y, z: h.z - sz * 0.8, w: sz * 0.68 * 1.4, h: sz * 1.4 * 0.8, lit: true, glow: hot ? 0.4 : 0.08 }); gl(h.x, h.y, h.z - 0.3, hot ? 1.2 : 0.7, hot ? 1.2 : 0.7, hot ? 0.6 : 0.16, c); }
         }
         for (const pl of S.plates) if (pl.hold) { const g = S.gates.find(q => q.id === pl.gate), done = g && g.state === 'open', k = Math.min(1, pl.ht / pl.hold);
@@ -892,14 +926,14 @@
     try {
       if (G.state !== 'play' || G.paused || !RUN.on || RUN.hub) return false; const S = L(); if (!S || S.st < 3) return false; let drew = false;
       for (const pl of S.plates) if (pl.hold && pl.ht > 0.02) { const g = S.gates.find(q => q.id === pl.gate); if (g && g.state === 'closed') { panel(ctx, 'MOON DIAL', 'Hold still in the moonlight', '#c0d8ff', pl.ht / pl.hold * 0.8); drew = true; } }
-      const O = S.order; if (O && !O.solved && O.got > 0 && O.hooks.some(h => Math.hypot(h.x - P.x, h.y - P.y) < 7)) { text(ctx, (O.kind === 'bell' ? 'BELLS  ' : 'NOTES  ') + O.got + ' / 3', W / 2, H - 92, '#ffe0a0', 'center', 1); drew = true; }
+      const O = S.order; if (O && !O.solved && O.got > 0 && O.hooks.some(h => Math.hypot(h.x - P.x, h.y - P.y) < 7)) { text(ctx, (O.kind === 'bell' ? 'BELLS  ' : O.kind === 'torch' ? 'TORCHES  ' : O.kind === 'dog' ? 'DOGS  ' : 'NOTES  ') + O.got + ' / 3' + (O.kind === 'torch' && O.tl > 0 ? '   ' + Math.ceil(O.tl) + 's' : ''), W / 2, H - 92, '#ffe0a0', 'center', 1); drew = true; }
       return drew;
     } catch (e) { fail('hud2', e); return false; }
   });
   (function featPoll2(n) { try { if (window.ACH && ACH.list) { if (!ACH.list.find(a => a.id === 'exansel1')) ACH.list.push({ id: 'exansel1', n: "ANSEL'S LIGHT", d: 'Bring Ansel all three candles.' }); return; } } catch (e) { } if ((n || 0) < 100) setTimeout(() => featPoll2((n || 0) + 1), 200); })();
 
   // ================================================================ build hook
-  function wantSt(st) { return st === 1 || st === 2 || (st >= 3 && st <= 5 && !!M.k['s' + st]); }
+  function wantSt(st) { return st === 1 || st === 2 || (st >= 3 && st <= 8 && !!M.k['s' + st]); }
   function build() {
     try {
       M.why = [typeof LEVEL, RUN.on, RUN.hub, inFloor(), abyssOn(), stageOf(), LEVEL && LEVEL.kind].join(',');
@@ -931,6 +965,17 @@
     LEVEL.hooks = [first, best, ...rest];
   }
   if (typeof buildStage === 'function') { const _bs = buildStage; buildStage = function () { const r = _bs.apply(this, arguments); build(); return r; }; copy(_bs, buildStage); }
+  // exp03: rogueSpawns' density clones pick any non-solid cell within 1.1 of a spawn, so a spawn beside a stamped room could drop a clone INSIDE it and shift the
+  // run's random stream (more foes / different promotions). Show it the pre-stamp grid while it runs: spawns / foes come out exactly as without the rooms.
+  if (typeof rogueSpawns === 'function') {
+    const _rs = rogueSpawns;
+    rogueSpawns = function () {
+      let sv = null;
+      try { const S = L(); if (S && S.undo && S.undo.size) { sv = []; for (const [i, u] of S.undo) { sv.push([i, SOLID[i], FH[i], CH[i], FT[i], CT[i], WT[i], SKY[i]]); SOLID[i] = u[0]; FH[i] = u[1]; CH[i] = u[2]; FT[i] = u[3]; CT[i] = u[4]; WT[i] = u[5]; SKY[i] = u[6]; } } } catch (e) { sv = null; fail('rspawn', e); }
+      try { return _rs.apply(this, arguments); }
+      finally { if (sv) for (const v of sv) { const i = v[0]; SOLID[i] = v[1]; FH[i] = v[2]; CH[i] = v[3]; FT[i] = v[4]; CT[i] = v[5]; WT[i] = v[6]; SKY[i] = v[7]; } }
+    }; copy(_rs, rogueSpawns);
+  }
   // m35 strips any 'censer' hook every 250 ms; ours are the puzzle latches the owner asked back (we strip the old one ourselves)
   try { if (window.M35 && M35.k) M35.k.latch = true; } catch (e) { }
 
@@ -1000,7 +1045,7 @@
     }
     for (const g of S.gates) {
       if (g.state !== 'open') continue;
-      if (inBox(g.inside, P.x, P.y)) { if (!g.latched) { g.latched = true; cnt('gateLatched'); } continue; }
+      if (inBox(g.inside, P.x, P.y)) { if (!g.latched) { g.latched = true; cnt('gateLatched'); if (g.id === 'run') { const E2 = ex(); if (!E2.used['run' + S.st]) { E2.used['run' + S.st] = 1; if (S.runGift) { const p = mkPickup('shards', S.runGift[0], S.runGift[1]); p.drop = false; p.amt = 6; G.pickups.push(p); } row(S.st, 'run'); cnt('runDone'); tone(659, 0.12, 1.6); } } } continue; }
       if (g.latched) continue;
       const prev = g.t; g.t += dt; if (Math.floor(prev) !== Math.floor(g.t) && g.t < g.dur) { try { SFX.play('glint', 0.25 + 0.1 * Math.floor(g.t)); } catch (e) { } }
       const inCell = Math.floor(P.x) === g.x && Math.floor(P.y) === g.y;
@@ -1104,11 +1149,11 @@
         if (near) {
           const aim = typeof hookInAim === 'function' ? hookInAim() : null, sw = near.id === 'censer';
           // aimed: the engine already prints RMB: WHIP / TAB: SWAP TO WHIP under the bracket. Not aimed: tell them it's a swing spot.
-          const msg = aim ? null : sw ? 'WHIP SWING POINT  -  AIM AT THE CENSER' : near.id === 'exorder' ? (near.kind === 'bell' ? 'AN OLD BELL  -  RING IT WITH THE WHIP' : 'A SINGING SKULL  -  WHIP THEM IN ORDER') : 'A WEEPING SKULL  -  CRACK IT WITH THE WHIP', col = '#ffe080';
+          const msg = aim ? null : sw ? 'WHIP SWING POINT  -  AIM AT THE CENSER' : near.id === 'exorder' ? (near.kind === 'bell' ? 'AN OLD BELL  -  RING IT WITH THE WHIP' : near.kind === 'torch' ? 'A COLD TORCH  -  LIGHT IT WITH THE WHIP' : near.kind === 'dog' ? 'A DOG SKULL  -  WHIP LEFT TO RIGHT' : 'A SINGING SKULL  -  WHIP THEM IN ORDER') : 'A WEEPING SKULL  -  CRACK IT WITH THE WHIP', col = '#ffe080';
           if (msg) { text(ctx, msg, W / 2, H / 2 + 44, col, 'center', 0.7); drew = true; }
         }
       }
-      if (S) for (const g of S.gates) if (g.state === 'open' && !g.latched) { const s = Math.max(0, Math.ceil(g.dur - g.t)); text(ctx, 'VESTRY GATE  ' + s, W / 2, H - 92, s <= 2 ? '#ff9080' : '#a0ffd0', 'center', 1); drew = true; }
+      if (S) for (const g of S.gates) if (g.state === 'open' && !g.latched) { const s = Math.max(0, Math.ceil(g.dur - g.t)); text(ctx, (g.label || 'VESTRY GATE') + '  ' + s, W / 2, H - 92, s <= 2 ? '#ff9080' : '#a0ffd0', 'center', 1); drew = true; }
       return drew;
     } catch (e) { fail('hud', e); return false; }
   });
