@@ -182,7 +182,7 @@
       const up = P.shieldUp ? P.raise || 1 : 0, O8 = window.M63O && M63O('8'), O11 = window.M63O && M63O('11'), col = up ? (O8 ? '#c060ff' : '#60ffb0') : '#c090ff', col2 = '#ffd060';
       const SN = (window.M63 && M63.sn) ? M63.sn() : 'vm_shield_in'; if (SN === 'm63_none') return; const g = glowOf(SN, col, 0), g2 = glowOf(SN, col2, 0); const im = Engine.imgs[SN]; if (!g || !im) return;
       x.save(); x.translate(Math.round(sx), Math.round(sy)); x.rotate(rot); x.scale(sc * ex, sc); x.globalCompositeOperation = 'lighter';
-      x.globalAlpha = 0.22 + 0.12 * Math.sin(t * 2.2) + 0.25 * up; x.drawImage(g, -PAD, -PAD);
+      if (!(window.M64C && M64C.heldRim && M64C.heldRim())) { x.globalAlpha = 0.22 + 0.12 * Math.sin(t * 2.2) + 0.25 * up; x.drawImage(g, -PAD, -PAD); }   /* [m64d] AD#6c: epics draw their own source-over rim in m64c local() */
       const cx = im.width / 2, cy = im.height / 2;
       if (P.bash) { const k = Math.min(1, P.bash.t / 0.38); x.globalAlpha = 0.6 * (1 - k); x.drawImage(g2, -PAD, -PAD);
         for (let r = 0; r < 3; r++) { const kk = k * 1.4 - r * 0.18; if (kk <= 0 || kk >= 1) continue; x.globalAlpha = 0.7 * (1 - kk); x.strokeStyle = r === 1 ? (O8 ? '#7846ff' : '#60ffb0') : col2; x.lineWidth = 2 / sc; x.beginPath(); x.ellipse(cx, cy, 30 + kk * 120, 36 + kk * 140, 0, 0, TAU2); x.stroke(); } }

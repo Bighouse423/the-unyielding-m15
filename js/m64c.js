@@ -14,6 +14,7 @@
   const M = window.M64C = { on: !off, k: {}, n: {}, err: [], v: 'm64c' };
   for (const k of ['thorn', 'rose', 'crown']) M.k[k] = !off && !z('m64' + k);
   for (const k of ['kick', 'fx', 'ghost', 'spec', 'offer', 'unl', 'qk']) M.k[k] = !off && !z('m64c' + k);
+  const A64 = M.k.dart = !off && !/[?&]m64d=0(&|$)/.test(Q) && !z('m64dart');   // [m64d] AD art fixes 6a/6b/6c/7 (?m64dart=0 or ?m64d=0 = m64b art)
   if (off) return;
   // ---------------- TU Art Director generator (final/js/m63_epic_shields.js, verbatim) ----------------
 // m63_epic_shields.js - THORNWHEEL / VESPER ROSE / HOLLOW CROWN: face + back generators, spin frames, HUD/card icons, thrown glow/ghost textures,
@@ -62,7 +63,7 @@ const EPIC = (function (cv, BAYER, hexc) {
     if (rr > rim) { const a = mod(Math.atan2(c.rv, c.ru) / (2 * PI / (c.rx < 40 ? 16 : 32)), 1); if (!c.blur && Math.min(a, 1 - a) < 0.10) return H('#0c0c12'); return tone(lb, th, '#7a8098', '#3e4256', '#17181f'); }
     if (rr > rim - (c.rx < 40 ? 0.045 : 0.03)) return H('#0c0c12');
     let col = tone(lb, th, '#4a4e60', '#2e313e', '#17181f');
-    if (rr < 0.62) { const kq = 1 - rr / 0.62; if (kq > 0.55 + (th - 0.5) * 0.5) col = H('#5a0814'); }   // dried-blood haze round the eye
+    if (rr < 0.62 && !(A64 && back)) { const kq = 1 - rr / 0.62;   /* [m64d] AD#7: no dithered #5a0814 haze on the held back (smudged the cuff) */ if (kq > 0.55 + (th - 0.5) * 0.5) col = H('#5a0814'); }   // dried-blood haze round the eye
     if (!c.blur) {
       for (let i = 0; i < 7; i++) { const [s, w, h, tp] = THORNS[i], tip = (s + w * tp) * D2R, a = tip - 1.0 * (0.76 - rr);          // blood channels curve into each thorn
         if (rr > 0.34 && rr < 0.76) { const d = Math.abs(mod(ang - a + PI, 2 * PI) - PI) * rr * TRB * c.rx, wd = (0.4 + 2.1 * Math.pow(rr - 0.34, 1.1)) * K * (back ? 1.3 : 1.15);
@@ -132,21 +133,21 @@ const EPIC = (function (cv, BAYER, hexc) {
   }
   const pyRound = v => { const f = Math.floor(v), d = v - f; return d < 0.5 ? f : d > 0.5 ? f + 1 : (f % 2 === 0 ? f : f + 1); };   // Python round(): half to even (parity with py/esx.py)
   const COLORFN = { thornwheel: thornColor, vesper: vesperColor, crown: crownColor };
-  const FACE_OUT = { thornwheel: 'steel', vesper: 'ink', crown: 'ink' }, BACK_OUT = { thornwheel: ['steel', 'ink'], vesper: ['ink', 'ink'], crown: ['ink', 'ink'] };
+  const FACE_OUT = { thornwheel: A64 ? 'inkc' : 'steel', vesper: 'ink', crown: 'ink' }, BACK_OUT = { thornwheel: ['steel', 'ink'], vesper: ['ink', 'ink'], crown: ['ink', 'ink'] };
   // ---- 1px silhouette pass: 'ink' #120a04 (face) / #1a1008 (plate), 'steel' = rim-light: silver on the lit side, #3e4256 on the shade side ----
-  function ring(d, m, Lc, w, h, mode) {
+  function ring(d, m, Lc, w, h, mode) {   // [m64d] mode 'inkc' = #0e0f14 (AD#6a Thornwheel flight outline)
     const edge = new Uint8Array(w * h), at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (m[y * w + x] && !(at(x, y - 1) && at(x, y + 1) && at(x - 1, y) && at(x + 1, y))) edge[y * w + x] = 1;
-    for (let i = 0; i < w * h; i++) if (edge[i]) { const q = mode === 'ink' ? H('#120a04') : mode === 'inkp' ? H('#1a1008') : H(Lc[i] > 0.40 ? '#7a8098' : '#3e4256'); d[i * 4] = q[0]; d[i * 4 + 1] = q[1]; d[i * 4 + 2] = q[2]; d[i * 4 + 3] = 255; m[i] = 0; }
+    for (let i = 0; i < w * h; i++) if (edge[i]) { const q = mode === 'ink' ? H('#120a04') : mode === 'inkc' ? H('#0e0f14') : mode === 'inkp' ? H('#1a1008') : H(Lc[i] > 0.40 ? '#7a8098' : '#3e4256'); d[i * 4] = q[0]; d[i * 4 + 1] = q[1]; d[i * 4 + 2] = q[2]; d[i * 4 + 3] = 255; m[i] = 0; }
   }
   // RGBA pixel data -> canvas
   const toCanvas = o => { const c = cv(o.w, o.h), x = c.getContext('2d'), id = x.createImageData(o.w, o.h); id.data.set(o.d); x.putImageData(id, 0, 0); return c; };
   // ---- face: squashed ellipse, `spin` rotates body only (centrepiece stays upright) ----
-  function faceData(id, S, squash, spin, blur) {
+  function faceData(id, S, squash, spin, blur, flight) {
     const fn = COLORFN[id], d = new Uint8ClampedArray(S * S * 4), m = new Uint8Array(S * S), Lc = new Float64Array(S * S);
     for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) { const c = mk(px, py, S, squash, spin, blur, false); if (c.r > 1) continue; const col = fn(c); if (!col) continue;
       const i = py * S + px; d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = 255; m[i] = 1; Lc[i] = c.l; }
-    ring(d, m, Lc, S, S, FACE_OUT[id]); return { w: S, h: S, d };
+    ring(d, m, Lc, S, S, (id === 'thornwheel' && A64 && !flight) ? 'steel' : FACE_OUT[id]); return { w: S, h: S, d };   // [m64d] ink flight outline only on the thrown disc frames (flight=true); the card icon keeps steel
   }
   // ---- back: the held 160x190 plate (same frame + grip bar as discBack()/vm_shield_in) ----
   function backData(id) {
@@ -203,7 +204,7 @@ const EPIC = (function (cv, BAYER, hexc) {
   const SH = {
     starbreaker: { name: 'THE STARBREAKER', rarity: 'legendary', B: { dmg0: 36, dmgK: 30, decay: 0.85, bounce: 3, retFrac: 0.3, sp: 15, back: 19, range: 9, seek: 7, bashMul: 2, parryW: 0.30, chg0: 0.25, chgFull: 0.75, stagger: 0.55, kb: 3.4, pierce: 0, bleed: 0, slow: 0, block: 0.85 } },
     thornwheel:  { name: 'THE THORNWHEEL', rarity: 'mythic', B: { dmg0: 32, dmgK: 24, decay: 0.88, bounce: 4, retFrac: 0.40, sp: 16, back: 20, range: 10, seek: 8, bashMul: 2, parryW: 0.30, chg0: 0.25, chgFull: 0.70, stagger: 0.35, kb: 2.4, pierce: 0, bleed: 1, slow: 0, block: 0.85 } },
-    vesper:      { name: 'THE VESPER ROSE', rarity: 'mythic', B: { dmg0: 36, dmgK: 28, decay: 0.90, bounce: 4, retFrac: 0.40, sp: 17, back: 22, range: 9, seek: 7, bashMul: 2, parryW: 0.34, chg0: 0.20, chgFull: 0.60, stagger: 0.45, kb: 3.0, pierce: 3, bleed: 0, slow: 2.5, block: 0.88 } },
+    vesper:      { name: 'THE VESPER ROSE', rarity: 'mythic', B: { dmg0: 36, dmgK: 28, decay: 0.90, bounce: 4, retFrac: 0.40, sp: 17, back: 22, range: 9, seek: 7, bashMul: 2, parryW: 0.34, chg0: 0.20, chgFull: 0.60, stagger: 0.45, kb: 3.0, pierce: 0, bleed: 0, slow: 2.5, block: 0.88 } },
     crown:       { name: 'THE HOLLOW CROWN', rarity: 'mythic', B: { dmg0: 50, dmgK: 36, decay: 0.85, bounce: 3, retFrac: 0.40, sp: 13, back: 17, range: 8, seek: 6, bashMul: 3, parryW: 0.28, chg0: 0.30, chgFull: 0.90, stagger: 1.20, kb: 5.0, pierce: 0, bleed: 0, slow: 0, block: 0.92 } },
   };
   return { ids: ['thornwheel', 'vesper', 'crown'], faceData, backData, glowData, ghostData, crownGlowData, crownGhostData, toCanvas, icon66, FXC, SPIN, STEP, SPINRATE, SH,
@@ -228,6 +229,7 @@ const EPIC = (function (cv, BAYER, hexc) {
       chg0: 0.25, chgFull: 0.70, dmg0: 30, dmgK: 24, decay: 0.88, bounce: 4, bounceFull: 1, walls: 3, seek: 7, range: 10,
       sp0: 14, spK: 4, back: 20, retFrac: 0.30, stag: 0.35, bank: 1.15, lock: 0, spin0: 16, spinK: 6, turn: 9, mana: 4,
       tex: { pre: 'm64c_thornwheel_d', n: 16, period: Math.PI * 2, blur: null },
+      heldGlow: '#c8203a', heldGlowRest: '#5a0814',
       glow: { col: [200, 32, 58], a: 0.25, add: false }, chg: [[232, 48, 72], [90, 8, 20]],
       spark: { n: 16, col: [255, 96, 112], shake: 1.8 },
       trail: { ghosts: 8, col: [200, 32, 58], col2: [90, 8, 20], a: 0.5, life: 0.15, w: 0.26, add: false, fleck: 'star', fcols: [[255, 96, 112], [200, 32, 58]], rate: 90 },
@@ -237,6 +239,7 @@ const EPIC = (function (cv, BAYER, hexc) {
       chg0: 0.25, chgFull: 0.70, dmg0: 32, dmgK: 27, decay: 0.85, bounce: 3, bounceFull: 1, walls: 3, seek: 7, range: 9,
       sp0: 13, spK: 4, back: 21, retFrac: 0.15, stag: 0.45, bank: 1.15, lock: 0, spin0: 11, spinK: 5, turn: 10, mana: 6,
       tex: { pre: 'm64c_vesper_d', n: 8, period: Math.PI / 4, blur: null },
+      heldGlow: '#c060ff', heldGlowRest: '#7846ff',
       glow: { col: [120, 70, 255], a: 0.25, add: false }, chg: [[120, 70, 255], [57, 48, 83]],
       spark: { n: 16, col: [216, 144, 255], shake: 1.8 },
       trail: { ghosts: 8, col: [120, 70, 255], col2: [57, 48, 83], a: 0.45, life: 0.15, w: 0.26, add: false, fleck: 'star', fcols: [[216, 144, 255], [120, 70, 255]], rate: 90 },
@@ -247,12 +250,14 @@ const EPIC = (function (cv, BAYER, hexc) {
       sp0: 11, spK: 3, back: 17, retFrac: 0.40, stag: 0.90, bank: 1.15, lock: 0.50, spin0: 13, spinK: 4.5, turn: 7, mana: 4,
       hs: [0.05, 0.03, 0.07], catchHs: 0.04,
       tex: { pre: 'm64c_crown_d', n: 16, period: Math.PI * 2, blur: null },
+      heldGlow: '#60a0ff', heldGlowRest: '#2a7ae0',
       glow: { col: [96, 160, 255], a: 0.25, add: false }, chg: [[96, 160, 255], [96, 208, 255]],
       spark: { n: 18, col: [96, 208, 255], shake: 2.0 },
       trail: { ghosts: 8, col: [96, 208, 255], col2: [42, 122, 224], a: 0.6, life: 0.15, w: 0.30, add: false, fleck: null, fcols: [[96, 208, 255], [96, 160, 255]], rate: 70 },
       kb: 5.0, parryW: 0.28, bashMul: 3, blk: 0.90, hit: '#80d8ff', pingHex: '#60d0ff', ringHex: '#60a0ff', fx: { crown: { mul: 1.10, t: 6.0, minHits: 1 } },
       unlock: { win: 1 }, desc: 'MYTHIC SHIELD. A slow, crushing single-target throw: 2 foes, heavy stagger. Catch it CLEAN after a hit and your next throw is CROWNED (+10% first hit).' },
   ];
+  if (!A64) for (const r of ROWS) { delete r.heldGlow; delete r.heldGlowRest; }   // [m64d] ?m64dart=0 / ?m64d=0: rows exactly as m64b
   const ROW = {}; for (const r of ROWS) ROW[r.id] = r;
   const live = ROWS.filter(r => M.k[r.id.slice(3)]);   // per-shield flags ?m64thorn=0 ?m64rose=0 ?m64crown=0
   M.ids = () => live.map(r => r.id);
@@ -269,7 +274,7 @@ const EPIC = (function (cv, BAYER, hexc) {
     Engine.imgs['m64c_in_' + A] = EPIC.back(A);
     const hud = EPIC.hud22(A); Engine.imgs['m64c_hud_' + A] = hud; const ho = cvs(22, 22), hx = ho.getContext('2d'); hx.globalAlpha = 0.35; hx.drawImage(hud, 0, 0); Engine.imgs['m64c_hud_' + A + 'out'] = ho;
     Engine.imgs['ic_' + id] = EPIC.icon66(A);
-    for (let k = 0; k < n; k++) { const f = EPIC.faceData(A, 60, 0.62, k * st, false);
+    for (let k = 0; k < n; k++) { const f = EPIC.faceData(A, 60, 0.62, k * st, false, true);
       toTex(pre + '_d' + k, EPIC.toCanvas(f));
       toTex(pre + '_t' + k, EPIC.toCanvas(A === 'crown' ? EPIC.crownGhostData(60, 0.62, k * st) : EPIC.ghostData(A, f)));
       if (A === 'crown') toTex(pre + '_g' + k, EPIC.toCanvas(EPIC.crownGlowData(60, 0.62, k * st))); }
@@ -283,32 +288,46 @@ const EPIC = (function (cv, BAYER, hexc) {
   M.ghostsOf = T => ghostsOf(T);   // tests
   function ghostsOf(T) {   // walk the trail back from the head, same segment only (cleared ONLY at T.wb++ bounces and the T.ph='back' turnaround, never on heading change: the curved return keeps its trail), <= 150 ms old
     const tr = S63().trail, seg = T.wb + (T.ph === 'back' ? 100 : 0), out = []; let px = T.x, py = T.y, pz = T.z, pf = T.spin, acc = 0, want = GAP;
-    for (let i = tr.length - 1; i >= 0 && out.length < 7; i--) { const q = tr[i]; if (q.seg !== seg || G.t - q.t > 0.15) break;
+    for (let i = tr.length - 1; i >= 0 && out.length < 7; i--) { const q = tr[i]; if (q.seg !== seg || (!(window.M64D && M64D.k.ghost) && G.t - q.t > 0.15)) break;   /* [m64d] QA#5: no wall-clock age cap */
       const dx = q.x - px, dy = q.y - py, dz = q.z - pz, L = Math.hypot(dx, dy);
       while (L > 1e-6 && acc + L >= want && out.length < 7) { const f = (want - acc) / L; out.push({ x: px + dx * f, y: py + dy * f, z: pz + dz * f, f: pf + ((q.f == null ? pf : q.f) - pf) * f, s: out.length + 1 }); want += GAP; }
       acc += L; px = q.x; py = q.y; pz = q.z; pf = q.f == null ? pf : q.f; }
     return out;
   }
   function draw(Sp, T, fr) {
-    const K = T.K, A = ART[K.id]; if (!artDone[K.id]) buildArt(K.id); const pre = 'm64c_' + A, crown = A === 'crown', ph = T.phase, tx = K.tex, vl = Math.hypot(T.vx, T.vy) || 1, off = crown ? 0.12 : 0;
+    const K = T.K, A = ART[K.id]; if (!artDone[K.id]) buildArt(K.id); const pre = 'm64c_' + A, crown = A === 'crown', ph = T.phase, tx = K.tex, vl = Math.hypot(T.vx, T.vy) || 1, off = crown && !A64 ? 0.12 : 0, gl0 = A64 && A === 'thornwheel';   // [m64d] AD#6b crown glow centred; AD#6a thornwheel glow:0 (the _g texture already carries the crimson)
     const frOf = a => ((Math.floor(a / (tx.period / tx.n)) % tx.n) + tx.n) % tx.n;
     if (!ph) Sp.push({ tex: crown ? pre + '_g' + fr : pre + '_g', x: T.x - T.vx / vl * off, y: T.y - T.vy / vl * off, z: T.z - (crown ? 0.42 : 0.35), w: crown ? 0.84 : 1.0, h: crown ? 0.84 : 0.7, alpha: Math.min(0.5, 0.30 + 0.20 * T.lvl), lit: false, shadow: false });
     if (M.k.ghost) for (const g of ghostsOf(T)) { const sz = 0.6 * (1 - 0.035 * g.s);
-      Sp.push({ tex: pre + '_t' + frOf(g.f), x: g.x, y: g.y, z: g.z - sz / 2, w: sz, h: sz, lit: false, glow: 0.4, shadow: false, alpha: (ph ? 0.5 : 1) * 0.50 * Math.pow(1 - g.s / 8, 1.3) }); cnt('ghost'); }
-    Sp.push({ tex: pre + '_d' + fr, x: T.x, y: T.y, z: T.z - 0.3, w: 0.6, h: 0.6, lit: false, glow: 0.6, shadow: !ph, alpha: ph ? 0.5 : 1 });
+      Sp.push({ tex: pre + '_t' + frOf(g.f), x: g.x, y: g.y, z: g.z - sz / 2, w: sz, h: sz, lit: false, glow: gl0 ? 0 : 0.4, shadow: false, alpha: (ph ? 0.5 : 1) * (window.M64D && M64D.k.trail ? Math.min(0.5, K.trail.a) : 0.50) * Math.pow(1 - g.s / 8, 1.3) });   /* [m64d] AD#4: trail.a applies (cap 0.5) */ cnt('ghost'); }
+    Sp.push({ tex: pre + '_d' + fr, x: T.x, y: T.y, z: T.z - 0.3, w: 0.6, h: 0.6, lit: false, glow: gl0 ? 0 : 0.6, shadow: !ph, alpha: ph ? 0.5 : 1 });
   }
   // epicSpin (TU Animator): rev/s per leg, scaled by disc speed, ~90 ms exponential smoothing, accumulates on game dt, no phase reset at the turnaround
   const SPINR = { m64thorn: [3.0, 3.4], m64rose: [2.2, 2.8], m64crown: [2.4, 3.1] };
   function spinFn(K, T, dt) { const r = SPINR[K.id], out = T.ph === 'out', leg = out ? (T.sp0 || 1) : K.back, spd = Math.hypot(T.vx, T.vy) || leg, tgt = r[out ? 0 : 1] * 2 * Math.PI * Math.min(1.3, spd / leg);
     T.w = T.w == null ? tgt : T.w + (tgt - T.w) * (1 - Math.exp(-dt / 0.09)); T.spin += T.w * dt; }
   // ---- charge ring + catch burst on the held plate: pixel rings in the shield colours, normal blend, never a fill ----
+  // [m64d] AD#6c held-plate rim: 3px band around the plate silhouette (2 solid rings + a checker ring), cached per plate image + colour
+  const RIMW = 3, RIMC = {};
+  function rimOf(vm, hex) { const key = vm + hex; if (RIMC[key]) return RIMC[key]; const im = Engine.imgs[vm]; if (!im || !im.width || !hex) return null;
+    const w = im.width + 2 * RIMW, h = im.height + 2 * RIMW, c = cvs(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, RIMW, RIMW); const id = x.getImageData(0, 0, w, h), d = id.data, op = new Uint8Array(w * h), q = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16));
+    for (let i = 0; i < w * h; i++) op[i] = d[i * 4 + 3] > 100 ? 1 : 0;
+    const out = x.createImageData(w, h), o = out.data;
+    for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { const i = y * w + xx; if (op[i]) continue; let best = 9;
+      for (let dy = -RIMW; dy <= RIMW; dy++) for (let dx = -RIMW; dx <= RIMW; dx++) { const X = xx + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h || !op[Y * w + X]) continue; const e = Math.hypot(dx, dy); if (e < best) best = e; }
+      if (best > RIMW + 0.2) continue; if (best > 2.2 && ((xx + y) & 1)) continue;
+      o[i * 4] = q[0]; o[i * 4 + 1] = q[1]; o[i * 4 + 2] = q[2]; o[i * 4 + 3] = 255; }
+    x.clearRect(0, 0, w, h); x.putImageData(out, 0, 0); RIMC[key] = c; return c; }
+  M.heldRim = () => A64 && !!curRow();   // m9b.js WFX.shield skips its additive glow for the epics when true
   function local(ctx, sx, sy, rot, sc, ex, c, ca) {
     const K = curRow(); if (!K) return; const S = S63(), f = FX[ART[K.id]], t = G.t, cx = 80, cy = 95, HP = Math.PI / 2, crown = K.id === 'm64crown';
     ctx.save(); ctx.translate(Math.round(sx), Math.round(sy)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
+    if (A64) { try { const up = P.shieldUp ? (P.raise == null ? 1 : P.raise) : 0, rim = rimOf(K.vm, up > 0.5 ? K.heldGlow : K.heldGlowRest);   // [m64d] AD#6c: the epic's own held glow = a pixel rim, source-over, never additive
+        if (rim) { ctx.globalAlpha = cl(0.28 + 0.20 * up, 0, 1); ctx.drawImage(rim, -RIMW, -RIMW); cnt('heldRim'); } } catch (er) { fail('rim', er); } }
     if (S.chg && S.chg.t > 0.12) { const k = Math.max(c, 0.15), pul = 0.6 + 0.4 * Math.sin(t * (10 + 16 * c));
-      ctx.globalAlpha = 0.35 * k * pul; ctx.strokeStyle = css(f.ring2, 1); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, 88, 102, 0, 0, 6.283); ctx.stroke();
+      ctx.globalAlpha = 0.35 * k * pul * (window.M64D && M64D.k.ring && crown && c >= 1 ? cl(1 - (S.chg.t - K.chgFull) / 0.12, 0, 1) : 1); ctx.strokeStyle = css(f.ring2, 1);   /* [m64d] AD#3: outer ring goes with the flash */ ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, 88, 102, 0, 0, 6.283); ctx.stroke();
       let ra = 0.6 + 0.4 * k, rw = c >= 1 ? 4 : 3;
-      if (crown && c >= 1) { const fa = cl((S.chg.t - K.chgFull) / 0.12, 0, 1); ra = 0.9 - 0.65 * fa; rw = 2; cnt('crownRing'); }   // AD watch item: the Crown's #60a0ff full ring stays thin and fades fast
+      if (crown && c >= 1) { const fa = cl((S.chg.t - K.chgFull) / 0.12, 0, 1); ra = window.M64D && M64D.k.ring ? 0.9 * (1 - fa) : 0.9 - 0.65 * fa; rw = 2;   /* [m64d] AD#3 */ cnt('crownRing'); }   // AD watch item: the Crown's #60a0ff full ring stays thin and fades fast
       ctx.globalAlpha = ra; ctx.strokeStyle = css(f.ring, 1); ctx.lineWidth = rw; ctx.beginPath(); ctx.ellipse(cx, cy, 80, 94, 0, -HP, -HP + 6.283 * Math.max(0.05, c)); ctx.stroke();
       for (let i = 0; i < 14; i++) { const a = i * 0.449 + t * 2.4, d = (1 - ((t * 1.8 + i * 0.071) % 1)) * 50 + 82; ctx.globalAlpha = 0.6 + 0.4 * k; ctx.fillStyle = f.sparkHex[i & 1]; ctx.fillRect(Math.round(cx + Math.cos(a) * d) - 1, Math.round(cy + Math.sin(a) * d * 1.15) - 1, 3, 3); }
       if (c >= 1 && !crown) { ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 30); ctx.strokeStyle = css(f.ring2, 1); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, 74, 88, 0, 0, 6.283); ctx.stroke(); }

@@ -394,7 +394,7 @@
         for (const e of G.enemies) { if (!e.alive || e.hidden || T.rhit.has(e)) continue; if (Math.hypot(e.x - T.x, e.y - T.y) < (e.r || 0.4) + 0.3 && T.z > e.z - 0.2 && T.z < e.z + e.h + 0.3) { T.rhit.add(e); hitFoeBD(e, true); } }
       }
     }
-    if (S.T) { S.trail.push({ x: T.x, y: T.y, z: T.z, t: G.t, ph: T.phase, seg: T.wb + (T.ph === 'back' ? 100 : 0), f: T.spin });   /* [m64c] seg = bounce count (T.wb++) + turnaround (T.ph='back'), f = spin */ /* disc centre (sprite z is its bottom) */ while (S.trail.length && G.t - S.trail[0].t > K.trail.life) S.trail.shift(); if (S.trail.length > 40) S.trail.shift(); if (BD.trail && M.k.fx) flecks(T, dt); }
+    if (S.T) { S.trail.push({ x: T.x, y: T.y, z: T.z, t: G.t, ph: T.phase, seg: T.wb + (T.ph === 'back' ? 100 : 0), f: T.spin });   /* [m64c] seg = bounce count (T.wb++) + turnaround (T.ph='back'), f = spin */ /* disc centre (sprite z is its bottom) */ const m64g = window.M64D && M64D.k.ghost && K.draw; while (S.trail.length > 1 && (m64g ? M64D.trim(S.trail, T) : G.t - S.trail[0].t > K.trail.life)) S.trail.shift();   /* [m64d] QA#5: epics trim by path length */ if (S.trail.length > 40) S.trail.shift(); if (BD.trail && M.k.fx) flecks(T, dt); }
   }
   function flecks(T, dt) {   // thrown-only trail particles, <= 24 alive per throw
     const tr = T.K.trail; if (!tr.fleck) return; T.flk += tr.rate * dt; S.fl = S.fl.filter ? S.fl : [];
@@ -417,6 +417,7 @@
   }
   M.throwNow = (lvl) => { const K = curT(); if (!K || P.m63out) return false; doThrow(lvl == null ? 1 : lvl, K); return true; };   // test hook
   function drawDiscBD(Sp, T) {
+    if (window.M64D && M64D.disc && !T._m64in) return M64D.disc(Sp, T, drawDiscBD);   // [m64d] arm release/catch, 144 Hz interp (?m64drel/catch/interp=0)
     const K = T.K, tx = K.tex, fr = (((T.spin / (tx.period / tx.n)) | 0) % tx.n + tx.n) % tx.n, fast = T.ph === 'out' || T.t < 0.3, ph = T.phase;
     if (K.draw) { try { K.draw(Sp, T, fr); cnt('discDraw'); return; } catch (e) { fail('draw', e); } }   // [m64c] row-owned flight sprites
     if (K.glow && !ph) Sp.push({ tex: 'glow_w', x: T.x, y: T.y, z: T.z - 0.35, w: 1.0, h: 0.7, add: K.glow.add !== false, alpha: K.glow.a + 0.25 * T.lvl, lit: false, shadow: false, tint: [K.glow.col[0], K.glow.col[1], K.glow.col[2], 1] });
