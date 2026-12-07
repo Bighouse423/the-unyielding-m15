@@ -1437,7 +1437,8 @@ function enemyVisual(e) {
   const wuDur = d.boss ? (BOSS_WU[e.atk] || 0.7) / (e.phase2 ? 1.25 : 1) : d.windup;
   if (e.state === 'windup') {
     const k = clamp(e.st / wuDur, 0, 1);
-    h *= 1 + 0.13 * k; w *= 1 - 0.08 * k; lean -= 0.28 * k; skew += (Math.random() - 0.5) * 0.05 * k - e.side * 0.1 * k; legs = 0;
+    if (!(window.M64B && M64B.k.wu)) { h *= 1 + 0.13 * k; w *= 1 - 0.08 * k; lean -= 0.28 * k; skew += (Math.random() - 0.5) * 0.05 * k - e.side * 0.1 * k; }   // m64b fix 5: m64b.js draws one eased wind-up instead (?m64bwu=0 = this)
+    legs = 0;
     const pulse = (0.5 + 0.5 * Math.sin(t * 38)) * k;
     const tc = d.boss ? (e.atk === 'thrust' ? [255, 220, 80] : e.atk === 'sweep' ? [255, 40, 40] : e.atk === 'combo' ? [255, 130, 50] : e.atk === 'mist' ? [190, 60, 255] : e.atk === 'plunge' ? [255, 255, 255] : [255, 60, 160]) : d.ranged ? [255, 160, 40] : [255, 235, 150];
     tint = [tc[0], tc[1], tc[2], 0.15 + 0.35 * pulse]; glow = 0.2 * k;
