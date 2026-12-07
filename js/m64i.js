@@ -140,7 +140,10 @@
       } catch (e) { fail('toast', e); }
       return _t.apply(this, arguments);
     };
-    cp(_t, toast); return true;
+    cp(_t, toast);
+    // ?kit=all can start the run (and post its DEBUG RUN toast) before this file loads: drop it for the first seconds
+    let n = 0; const dropDbg = () => { try { if (M.k.dbg && window.DEBUGALL && DEBUGALL.on && G.toasts) for (let i = G.toasts.length - 1; i >= 0; i--) if (G.toasts[i].t1 === 'DEBUG RUN') { G.toasts.splice(i, 1); cnt('dbg'); } } catch (e) { } if (++n < 60) setTimeout(dropDbg, 200); }; dropDbg();
+    return true;
   });
 
   // ---------- 3. top band: multi-kill banner + SHATTER words ----------
