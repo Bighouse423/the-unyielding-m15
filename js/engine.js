@@ -106,25 +106,42 @@ function losCells(x0, y0, x1, y1) {
   for (let i = 1; i < n; i++) { const t = i / n; const c = cellAt(x0 + dx * t, y0 + dy * t); if (c < 0 || (SOLID[c] && FH[c] > 3)) return false; }
   return true;
 }
+// m63p (TU Performance #6): the stage build calls buildLightmap 5-7x with mostly the SAME lights on the SAME walls. Each light's per-texel LOS result is cached
+// (key = light x,y,r,i,nolos + a hash of the wall grid) and replayed in the same order, so the maps are bit-identical; only new/changed lights pay for LOS.
+// Kill switch: ?m63plm=0 (old code path).
+const LMC = { on: !/[?&]m63p(lm)?=0(&|$)/.test(location.search), sig: '', m: new Map(), n: { hit: 0, miss: 0, builds: 0 } };
+function lmGeoSig() { let h = 17; const n = MW * MH; for (let i = 0; i < n; i++) h = (Math.imul(h, 31) + (SOLID[i] | 0) * 3 + ((FH[i] * 8) | 0)) | 0; return MW + 'x' + MH + ':' + h; }
 function buildLightmap(lights, ambient) {
+  const __t0 = performance.now(); try { return buildLightmap0(lights, ambient); } finally { LMC.n.ms = (LMC.n.ms || 0) + (performance.now() - __t0); }
+}
+function buildLightmap0(lights, ambient) {
   const LW = MW * LR, LH = MH * LR, N = LW * LH;
   LMr = new Float32Array(N); LMg = new Float32Array(N); LMb = new Float32Array(N);
   LTr = new Float32Array(N); LTg = new Float32Array(N); LTb = new Float32Array(N);
   FLK = new Float32Array(N); FLKP = new Float32Array(N);
   for (let i = 0; i < N; i++) { LMr[i] = ambient[0]; LMg[i] = ambient[1]; LMb[i] = ambient[2]; FLKP[i] = Math.random() * 6.28; FLK[i] = 1; }
+  if (LMC.on) { const sg = lmGeoSig(); if (sg !== LMC.sig) { LMC.sig = sg; LMC.m.clear(); } if (LMC.m.size > 300) LMC.m.clear(); LMC.n.builds++; }
   for (const L of lights) {
-    const R = L.r; const x0 = Math.max(0, Math.floor((L.x - R) * LR)), x1 = Math.min(LW - 1, Math.ceil((L.x + R) * LR));
-    const y0 = Math.max(0, Math.floor((L.y - R) * LR)), y1 = Math.min(LH - 1, Math.ceil((L.y + R) * LR));
-    for (let ly = y0; ly <= y1; ly++) for (let lx = x0; lx <= x1; lx++) {
-      const wx = (lx + 0.5) / LR, wy = (ly + 0.5) / LR;
-      const d = Math.hypot(wx - L.x, wy - L.y); if (d > R) continue;
-      const ci = cellAt(wx, wy); if (ci < 0) continue;
-      if (!L.nolos && !losCells(L.x, L.y, wx, wy)) continue;
-      let k = 1 - d / R; k = k * k * L.i;
-      const idx = ly * LW + lx;
-      if (L.flicker) { LTr[idx] += L.c[0] * k; LTg[idx] += L.c[1] * k; LTb[idx] += L.c[2] * k; }
-      else { LMr[idx] += L.c[0] * k; LMg[idx] += L.c[1] * k; LMb[idx] += L.c[2] * k; }
-    }
+    const key = LMC.on ? L.x + ',' + L.y + ',' + L.r + ',' + L.i + ',' + (L.nolos ? 1 : 0) : '';
+    let hit = LMC.on ? LMC.m.get(key) : null;
+    if (!hit) {
+      const R = L.r; const x0 = Math.max(0, Math.floor((L.x - R) * LR)), x1 = Math.min(LW - 1, Math.ceil((L.x + R) * LR));
+      const y0 = Math.max(0, Math.floor((L.y - R) * LR)), y1 = Math.min(LH - 1, Math.ceil((L.y + R) * LR));
+      const ix = [], ik = [];
+      for (let ly = y0; ly <= y1; ly++) for (let lx = x0; lx <= x1; lx++) {
+        const wx = (lx + 0.5) / LR, wy = (ly + 0.5) / LR;
+        const d = Math.hypot(wx - L.x, wy - L.y); if (d > R) continue;
+        const ci = cellAt(wx, wy); if (ci < 0) continue;
+        if (!L.nolos && !losCells(L.x, L.y, wx, wy)) continue;
+        let k = 1 - d / R; k = k * k * L.i;
+        ix.push(ly * LW + lx); ik.push(k);
+      }
+      hit = { ix: Int32Array.from(ix), ik: Float64Array.from(ik) };
+      if (LMC.on) { LMC.m.set(key, hit); LMC.n.miss++; }
+    } else LMC.n.hit++;
+    const ix = hit.ix, ik = hit.ik, c0 = L.c[0], c1 = L.c[1], c2 = L.c[2];
+    if (L.flicker) for (let j = 0; j < ix.length; j++) { const idx = ix[j], k = ik[j]; LTr[idx] += c0 * k; LTg[idx] += c1 * k; LTb[idx] += c2 * k; }
+    else for (let j = 0; j < ix.length; j++) { const idx = ix[j], k = ik[j]; LMr[idx] += c0 * k; LMg[idx] += c1 * k; LMb[idx] += c2 * k; }
   }
 }
 function updateFlicker(t) {

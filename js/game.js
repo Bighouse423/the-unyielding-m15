@@ -647,7 +647,16 @@ function startFinisher(e) {
   e.frozen = true; G.slow = 0.6; SFX.play('glint'); G.zoom = 0.12; rumbleFx('finisher');
   toast('FINISHER', '', '#ff3040', 1.0);
 }
+// m63p (TU Performance #7): the finisher's 150-particle spray + 8 wall splats used to land on ONE frame (2-4x a normal frame). Same totals, same randomness per call,
+// spread over 3 update steps (40/30/30 forward, 0/25/25 back, 3/3/2 wall splats). ?m63pfin=0 = old single-frame burst.
+window.M63P = k => !/[?&]m63p=0(&|$)/.test(location.search) && !new RegExp('[?&]m63p' + k + '=0(&|$)').test(location.search);
+function finSprayTick() {
+  const q = G.finSpray; if (!q) return; const st = q.steps.shift();
+  if (st) { if (st[0]) spray(q.x, q.y, q.z, q.fx, q.fy, 0.8, st[0], 7, 0.6, q.mat, 1.5); if (st[1]) spray(q.x, q.y, q.z, -q.fx, -q.fy, 0.8, st[1], 4, 0.8, q.mat, 1.2); for (let i = 0; i < st[2]; i++) wallSplatNear(q.x, q.y, q.wz); }
+  if (!q.steps.length) G.finSpray = null;
+}
 function updateFinisher(dt) {
+  finSprayTick();
   const F = G.finisher; if (!F) return;
   F.t += dt; const e = F.e;
   const ang = Math.atan2(e.y - F.sy, e.x - F.sx); P.ang = P.ang + angDiff(ang, P.ang) * Math.min(1, dt * 18);
@@ -658,9 +667,12 @@ function updateFinisher(dt) {
     F.done = true; e.frozen = false;
     G.hitstop = 0.14; G.shake += 9; G.flashR = 0.25; SFX.play('finisher'); screenSplat(14, 1.4);
     const fw = { x: Math.cos(P.ang), y: Math.sin(P.ang) };
+    if (window.M63P('fin')) { G.finSpray = { x: e.x, y: e.y, z: e.z + e.h * 0.6, wz: e.z + e.h * 0.5, fx: fw.x, fy: fw.y, mat: e.d.mat, steps: [[40, 0, 3], [30, 25, 3], [30, 25, 2]] }; finSprayTick(); }
+    else {
     spray(e.x, e.y, e.z + e.h * 0.6, fw.x, fw.y, 0.8, 100, 7, 0.6, e.d.mat, 1.5);
     spray(e.x, e.y, e.z + e.h * 0.6, -fw.x, -fw.y, 0.8, 50, 4, 0.8, e.d.mat, 1.2);
     for (let i = 0; i < 8; i++) wallSplatNear(e.x, e.y, e.z + e.h * 0.5);
+    }
     P.hp = Math.min(P.maxhp, P.hp + 12); P.mana = Math.min(P.maxmana, P.mana + 10);
     if (e.d.boss) { e.stagger = 0; e.state = 'recover'; e.st = 0; damageEnemy(e, 150, { dx: fw.x, dy: fw.y, dz: 0.5, kb: 3, heavy: true, src: 'finisher', col: '#ff3040' }); gibs(e.x, e.y, e.z + 1.4, 6, 'flesh', 1); }
     else { e.stagger = 0; damageEnemy(e, 9999, { dx: fw.x, dy: fw.y, dz: 0.5, kb: 3, heavy: true, finisher: true, src: 'finisher', col: '#ff3040' }); }
@@ -1444,9 +1456,14 @@ function enemyVisual(e) {
 }
 
 // ---------- render: sprites ----------
+const PFKG = window.PFK || (window.PFK = { spr: true, vm: true, cull: true }); if (/[?&]pfcull=0(&|$)/.test(location.search)) PFKG.cull = false;
 function collectSprites(cam) {
   const S = []; const t = G.t; const rx = -Math.sin(cam.ang), ry = Math.cos(cam.ang);
+  // m63l pf: skip objects drawSprite would reject anyway (behind the lens / outside the view cone + 2.6 tiles margin) before allocating
+  const cdx = Math.cos(cam.ang), cdy = Math.sin(cam.ang), chw = (W / 2) / PROJ;
+  const culled = (x, y) => { if (!PFKG.cull) return false; const qx = x - cam.x, qy = y - cam.y, dep = qx * cdx + qy * cdy; if (dep < -0.6) return true; const lat = -qx * cdy + qy * cdx; return Math.abs(lat) > (dep > 0 ? dep : 0) * chw + 2.6; };
   for (const pr of LEVEL.props) {
+    if (culled(pr.x, pr.y)) continue;
     if (pr.type === 'torch') {
       S.push({ tex: 'sconce', x: pr.x, y: pr.y, z: pr.z, w: 0.14, h: 0.24 });
       const f = ((t * 11 + pr.x * 3) | 0) % 4; const fl = 1 + Math.sin(t * 17 + pr.y) * 0.08;
@@ -1476,7 +1493,7 @@ function collectSprites(cam) {
     if (near || h === aimH) S.push({ tex: 'halo_glow', x: h.id === 'halo' ? h.x + 0.05 : h.x, y: h.y, z: h.z - 0.22 - (h.id === 'censer' ? 0.45 : 0), w: h === aimH ? 0.55 : 0.4, h: h === aimH ? 0.55 : 0.4, add: true, alpha: h === aimH ? 0.9 : 0.25 + 0.25 * pul, lit: false });
   }
   for (const p of G.pickups) {
-    if (p.taken) continue; const D = PICK[p.type]; const tx = Engine.tex[D.tex];
+    if (p.taken || culled(p.x, p.y)) continue; const D = PICK[p.type]; const tx = Engine.tex[D.tex];
     const spin = 0.25 + 0.75 * Math.abs(Math.cos(p.t * 2.4));
     S.push({ tex: D.tex, x: p.x, y: p.y, z: p.z + 0.12 + Math.sin(p.t * 3) * 0.06, w: D.h * tx.w / tx.h * spin, h: D.h, glow: 0.35 + 0.2 * Math.sin(p.t * 6), lit: false });
     S.push({ tex: 'glow_w', x: p.x, y: p.y, z: p.z - 0.1, w: 0.85, h: 0.85, add: true, alpha: 0.5 + 0.15 * Math.sin(p.t * 5), lit: false, tint: [...(D.gc || [255, 220, 120]), 1] });
@@ -1508,6 +1525,7 @@ function collectSprites(cam) {
     else S.push({ tex: 'bloodwave', x: p.x, y: p.y, z: p.z - 0.25, w: 1.3, h: 0.5, lit: false, glow: 0.3, flip: (G.t * 10 | 0) % 2 === 0 });
   }
   for (const p of G.particles) {
+    if ((p.k === 'gib' || p.k === 'piece' || p.k === 'impact') && culled(p.x, p.y)) continue;
     if ((p.k === 'gib' || p.k === 'piece') && Math.hypot(p.x - cam.x, p.y - cam.y) < 0.8) continue;
     if (p.k === 'gib') S.push({ tex: p.tex, x: p.x, y: p.y, z: p.z, w: p.w, h: p.w * 0.85, rot: p.rest ? p.rot % 1.2 : p.rot, alpha: p.fade !== undefined ? p.fade : 1 });
     else if (p.k === 'impact') { const k = p.life / p.max; S.push({ tex: 'glow_w', x: p.x, y: p.y, z: p.z - p.sz * 0.5 * (1.4 - k * 0.4), w: p.sz * (1.4 - k * 0.4), h: p.sz * (1.4 - k * 0.4), add: true, alpha: 0.9 * k, lit: false, tint: [...p.col, 1] }); }

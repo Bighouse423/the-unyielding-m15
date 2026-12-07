@@ -224,7 +224,7 @@
       const roomy = hard === 0 && M.iv < 20 && iv95 < 20;
       if (over) { bad++; good = 0; } else if (roomy) { good++; bad = Math.max(0, bad - 1); } else { bad = Math.max(0, bad - 1); good = Math.max(0, good - 2); }
       const maxL = 3;
-      const need = drowning ? 1 : 6;
+      const need = drowning ? 1 : (/[?&](m63pgov|m63p)=0(&|$)/.test(location.search) ? 6 : 11);   // m63p: be slower to shed look (bloom/HD) on a transient dip
       if (bad >= need && M.level < maxL) { M.level++; bad = good = 0; M.n.drop++; applyLevel(); }
       else if (good >= 8 && M.level > (qi === 0 ? 2 : 0)) { M.level--; bad = good = 0; M.n.climb++; applyLevel(); }
     }
@@ -232,13 +232,14 @@
 
   if (typeof frame === 'function') {
     const _fr = frame;
-    let capLast = 0;
+    let capLast = 0, ivE = 16.7, lastNow = 0; const HZCAP = !/[?&](hzcap|m63p)=0(&|$)/.test(location.search);   // m63p #8: budget-based 60fps lock (was: skip frames <14.2ms = every 3rd vsync = 48fps on 144Hz). ?hzcap=0 = old
     frame = function (now) {
       try {
         parkOld();
         const qi = qIdx();
         const cap60 = M.gov && qi !== 2; // Auto/Low lock 60; High may run with the panel
-        if (cap60 && capLast && now - capLast < 14.2) { requestAnimationFrame(frame); return; }
+        if (HZCAP) { if (lastNow) ivE = ivE * 0.9 + Math.min(50, Math.max(2, now - lastNow)) * 0.1; lastNow = now; }
+        if (cap60 && capLast && now - capLast < (HZCAP ? (1000 / 60 - ivE * 0.5) : 14.2)) { requestAnimationFrame(frame); return; }
         capLast = now;
       } catch (e) { fail('cap', e); }
       try {
