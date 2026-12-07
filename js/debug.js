@@ -72,7 +72,7 @@
     // m64a: start holding the TOP of every list (legendary/last = best): sword, whip, ranged + the Starbreaker in the off-hand
     if (!/[?&]top=0(&|$)/.test(location.search)) for (const g of ['sword', 'whip', 'ranged']) { AL.cur[g] = -1; try { equipG(g, -1); } catch (e) { AL.err.push('top ' + g + ': ' + (e && e.message)); } }
     G.toasts.length = 0; if (AL.top) { let n = 0; const iv = setInterval(() => { try { if (P.off !== 'shield' && !AL.touched) { P.off = 'shield'; P.swapTo = null; P.swapT = 0; } } catch (e) { } if (++n > 24 || AL.touched) clearInterval(iv); }, 250); addEventListener('keydown', ev => { if (ev.code === 'Digit1' || ev.code === 'Digit2' || ev.code === 'Tab') AL.touched = 1; }, true); }
-    setInterval(() => { try { if (AL.el) AL.el.style.opacity = document.getElementById('m21photo') ? '0' : '1'; } catch (e) { } }, 250);
+    setInterval(() => { try { if (AL.el) { AL.el.style.opacity = document.getElementById('m21photo') ? '0' : '1'; panel(); } } catch (e) { } }, 250);   // [m64h] panel re-reads the live state
   }
   function giveSh(n) {   // m63.js loads after debug.js: wait for it, then hand over the Starbreaker (the off-hand stays on the whip, as in a normal start)
     try { if (!(window.M63 && M63.on && M63.give) || (!window.M64C && (n || 0) < 60)) { if ((n || 0) < 100) setTimeout(() => giveSh((n || 0) + 1), 100); else AL.err.push('M63 never loaded'); return; }
@@ -87,6 +87,14 @@
   function nameOf(g) { const i = AL.cur[g]; return i < 0 ? (g === 'sword' ? "KAEL'S LONGSWORD" : g === 'whip' ? 'BASE WHIP' : 'HOLY SIDEARM') : AL.grp[g][i].name; }
   function panel() {
     if (!AL.el) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;right:6px;top:34%;z-index:99999;pointer-events:none;font:10px/1.3 monospace;color:#cfe;background:rgba(0,0,0,.5);padding:3px 5px;border:1px solid #4a8;white-space:pre;max-width:34vw;overflow:hidden'; document.body.appendChild(d); AL.el = d; }
+    const NEW = !/[?&]m64h(kit)?=0(&|$)/.test(location.search);   // [m64h] PT#6: overlay reads the live equipped state + the right keys (?m64hkit=0 = old text)
+    if (NEW) {
+      const ct = g => { const L = AL.grp[g], i = AL.cur[g]; return i < 0 ? '1/' + (L.length + 1) : (i + 2) + '/' + (L.length + 1); };
+      const live = g => { try { const w = P.wpn && P.wpn[g]; return AL.exp && AL.exp[g] !== undefined && w !== AL.exp[g] ? '  [changed in play: ' + w + ']' : ''; } catch (e) { return ''; } };
+      const offN = P.off === 'shield' ? 'SHIELD' : P.off === 'whip' ? 'WHIP' : String(P.off || '').toUpperCase();
+      const t = 'KIT=ALL (not saved)   \\ hide panel\n, .  SWORD  ' + ct('sword') + ': ' + nameOf('sword') + live('sword') + '\n; \'  WHIP   ' + ct('whip') + ': ' + nameOf('whip') + live('whip') + '\n`     RANGED ' + ct('ranged') + ': ' + nameOf('ranged') + live('ranged') + '\n/     SHIELD ' + (['wood', 'star'].concat(EPI()).indexOf(shCur()) + 1) + '/' + (2 + EPI().length) + ': ' + (SHN[shCur()] || shCur()) + '\nOFF-HAND NOW: ' + offN + '   (1 whip, 2 shield, Tab swap)';
+      if (AL.el.textContent !== t) AL.el.textContent = t; return;
+    }
     AL.el.textContent = 'KIT=ALL (not saved)  \\ hides panel\n, .  SWORD : ' + nameOf('sword') + '\n; \'  WHIP  : ' + nameOf('whip') + '\n`     RANGED: ' + nameOf('ranged') + '\n/     SHIELD: ' + (SHN[shCur()] || shCur()) + '   (1 whip / 2 shield / Tab)';
   }
   function equipG(g, dir) {
@@ -94,6 +102,7 @@
     let i = AL.cur[g] + dir; if (i < -1) i = L.length - 1; if (i >= L.length) i = -1; AL.cur[g] = i;
     if (i >= 0) { const pk0 = RUN.picks.slice(), a = snapP(); try { L[i].take(); } catch (e) { AL.err.push('take ' + L[i].id + ': ' + (e && e.message)); } AL.dl[g] = deltaP(a, snapP()); AL.dl[g].pk = RUN.picks.filter(x => !pk0.includes(x)); }
     P.sw = null; P.whip = null; if (g === 'ranged') P.pistol = false;
+    (AL.exp = AL.exp || {})[g] = P.wpn && P.wpn[g];   // [m64h]
     G.toasts.length = 0; toast(g.toUpperCase(), nameOf(g), '#80ffb0', 2); panel();
   }
   function allKey(e) {
