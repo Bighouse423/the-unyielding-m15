@@ -360,7 +360,7 @@
     ctx.restore();
   }
   function post(ctx) {
-    if (M.k.hint && P.shieldUp && !P.m63out && !S.chg && S.hintN < 400 && typeof text === 'function') { S.hintN++; ctx.save(); ctx.globalAlpha = 0.85; text(ctx, PADON() ? 'HOLD R2: THROW' : 'HOLD ATTACK: THROW', W / 2, H * 0.62, '#ffd060', 'center'); ctx.restore(); }
+    if (M.k.hint && P.shieldUp && !P.m63out && !S.chg && S.hintN < 400 && typeof text === 'function') { S.hintN++; ctx.save(); ctx.globalAlpha = 0.85; const msg = PADON() ? 'HOLD R2: THROW' : 'HOLD ATTACK: THROW'; const hx = window.__m63m ? 252 : W / 2, ha = window.__m63m ? 'left' : 'center'; text(ctx, msg, hx, H * 0.62, '#ffd060', ha); ctx.restore(); }   // m63m: sit to the right of the raised disc so 'ATTACK' is not covered; ?m63m=0 restores centered
   }
   M.st = () => ({ on: M.on, k: M.k, n: M.n, err: M.err, has: has(), out: !!P.m63out, unl: unlocked(), art: artOK });
 })();

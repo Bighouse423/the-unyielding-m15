@@ -17,7 +17,8 @@ function m63jNoStrap(src, strap) {   // the wooden shield with its baked-in fore
     D[i * 4] = S[j]; D[i * 4 + 1] = S[j + 1]; D[i * 4 + 2] = S[j + 2]; D[i * 4 + 3] = S[i * 4 + 3]; }
   x.putImageData(d, 0, 0); c._src = 'vm_shield_in'; c._from = src; M63J_NOSTRAP = c; return c;
 }
-window.__m63l = !/[?&]m63l=0(&|$)/.test(location.search);   // m63l: resting shield arm = the fist's own forearm continued (no separate sleeve end at the cuff) + every raise transition crossfaded (owner t539); ?m63l=0 restores m63k
+window.__m63l = !/[?&]m63l=0(&|$)/.test(location.search);
+window.__m63m = !/[?&]m63m=0(&|$)/.test(location.search);   // m63m: thin the strap-buckle halo to a 1px outline + move ATTACK: THROW clear of the raised shield (playtester); ?m63m=0 restores m63l   // m63l: resting shield arm = the fist's own forearm continued (no separate sleeve end at the cuff) + every raise transition crossfaded (owner t539); ?m63l=0 restores m63k
 let M63L_ARM = null;
 function m63lArm(src) {   // from vm_ls3d frame 1: [top = fist+cuff, stub = its painted forearm below the cuff, ext = that forearm extruded along its own axis (-1,+1) off-screen]; all in a frame padded 128px left/down
   if (!src || !src.width) return null; if (M63L_ARM && M63L_ARM._from === src) return M63L_ARM;
@@ -36,6 +37,18 @@ function m63lArm(src) {   // from vm_ls3d frame 1: [top = fist+cuff, stub = its 
   M63L_ARM = { top: T[0], stub: O[0], ext: X[0], P, _from: src }; return M63L_ARM;
 }
 const m63lA = r => { const u = clamp((r - 0.3) / 0.7, 0, 1); return u * u * (3 - 2 * u); };   // 0 at rest -> 1 raised, eased both ends
+let M63M_STRAP = null;
+function m63mThin(src) {   // drop the outer rings of the near-black halo around the enarme strap and its buckles, leave a 1px outline (pixels 8-adjacent to leather/gold)
+  if (!src || !src.width) return src; if (M63M_STRAP && M63M_STRAP._from === src) return M63M_STRAP;
+  const W0 = src.width, H0 = src.height, c = document.createElement('canvas'); c.width = W0; c.height = H0; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  const d = x.getImageData(0, 0, W0, H0), D = d.data, core = new Uint8Array(W0 * H0);
+  for (let i = 0; i < W0 * H0; i++) { const o = i * 4; if (D[o + 3] > 8 && !(D[o] < 40 && D[o + 1] < 20)) core[i] = 1; }
+  for (let i = 0; i < W0 * H0; i++) { const o = i * 4; if (D[o + 3] <= 8 || core[i] || !(D[o] < 40 && D[o + 1] < 20)) continue;
+    const px = i % W0, py = i / W0 | 0; let keep = 0;
+    for (let oy = -1; oy <= 1 && !keep; oy++) for (let ox = -1; ox <= 1; ox++) { if (!ox && !oy) continue; const xx = px + ox, yy = py + oy; if (xx >= 0 && yy >= 0 && xx < W0 && yy < H0 && core[yy * W0 + xx]) keep = 1; }
+    if (!keep) D[o + 3] = 0; }
+  x.putImageData(d, 0, 0); c._from = src; M63M_STRAP = c; return c;
+}
 let M63J_PLAIN = null;
 function m63jPlain(src) {   // the vambrace with only its plain armour rows (rows 5-22 tiled; keeps cylinder shading, light spine stripe and 9-row rivets): no red gem panels, no gold bands
   if (!src || !src.width) return src; if (M63J_PLAIN && M63J_PLAIN._from === src) return M63J_PLAIN;
@@ -1669,7 +1682,7 @@ function drawViewModel(ctx, cam) {
     const drawSh = (img, a = 1, op) => { ctx.save(); ctx.globalAlpha = a; if (op) ctx.globalCompositeOperation = op; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(img, 0, 0); ctx.restore(); };
     const SL = (lx, ly) => local(x, y, rot, 1, lx * sc * ex, ly * sc);
     const L = window.__m63l, la = L ? m63lA(r) : 1;
-    if (L && window.__m63j && SI === Engine.imgs.vm_shield_in) { if (la < 1) drawSh(m63jNoStrap(SI, Engine.imgs.vm_shield_strap)); if (la > 0) drawSh(SI, la); }   // m63l: baked strap fades in with the raise (was a hard swap at r=0.5)
+    if (L && window.__m63j && SI === Engine.imgs.vm_shield_in) { if (window.__m63m) drawSh(m63jNoStrap(SI, Engine.imgs.vm_shield_strap)); else { if (la < 1) drawSh(m63jNoStrap(SI, Engine.imgs.vm_shield_strap)); if (la > 0) drawSh(SI, la); } }   // m63m: one strap only (overlay); m63l: baked strap fades in with the raise
     else drawSh(window.__m63j && r < 0.5 && SI === Engine.imgs.vm_shield_in ? m63jNoStrap(SI, Engine.imgs.vm_shield_strap) : SI);   // m63j: at rest no baked strap/buckles poking out beside the sleeve
     if (P.parryFlash > 0) drawSh(tinted(SN, '#ffe9a0'), P.parryFlash * 0.4, 'lighter');
     if (P.shieldUp && P.shieldT < 0.22) drawSh(tinted(SN, '#ffffff'), 0.18 * (1 - P.shieldT / 0.22), 'lighter');
@@ -1685,7 +1698,7 @@ function drawViewModel(ctx, cam) {
     drawArm3(ctx, window.__m63j ? m63jPlain(Engine.imgs.vm_larm3d) : Engine.imgs.vm_larm3d, wA, eA[0], eA[1]);
     const stA = L ? la : window.__m63j ? clamp((r - 0.5) * 2.5, 0, 1) : 1;   /* m63j: strap (and its buckles) only once the shield is up; at rest its ends stuck out of the sleeve like shards */
     if (SN !== 'm63_none' && stA > 0) {   // the enarme strap goes over the forearm. m63g: slid down the forearm (toward the elbow) so it no longer sits on the gauntlet cuff at idle (owner t528)
-      const so = window.__m63i ? [0, 0] : (window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]));   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); ctx.globalAlpha = stA; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
+      const so = window.__m63i ? [0, 0] : (window.__sto || (window.__sto = /[?&]m63gstrap=0(&|$)/.test(location.search) ? [0, 0] : [-24, 19]));   /* ~30px along the forearm; ?m63gstrap=0 = old spot */ ctx.save(); ctx.globalAlpha = stA; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(window.__m63m ? m63mThin(Engine.imgs.vm_shield_strap) : Engine.imgs.vm_shield_strap, Math.round(so[0] * (1 - r)), Math.round(so[1] * (1 - r)));   /* full slide at idle, 0 when raised (raised pose unchanged) */ ctx.restore(); }
     if (LX && la < 1) {   // m63l: fist + cuff always; its painted forearm crossfades with the same forearm extruded off-screen (no clip line, no sleeve end at the cuff)
       ctx.save(); ctx.translate(Math.round(gp[0]), Math.round(gp[1])); ctx.rotate(fr - LF.ang); ctx.scale(fsc, fsc); const ox = -LF.c[0] - LX.P, oy = -LF.c[1];
       ctx.drawImage(LX.top, ox, oy); if (la > 0) { ctx.globalAlpha = la; ctx.drawImage(LX.stub, ox, oy); } ctx.globalAlpha = 1 - la; ctx.drawImage(LX.ext, ox, oy); ctx.restore();
