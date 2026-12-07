@@ -415,7 +415,7 @@
         t1 = back ? 'BACK TO THE STAGE' : 'THE WAY FORWARD'; t2 = back ? 'Stand here to return where you came in' : FL.cleared ? 'Stand here: it lets out further along the stage' : 'Locked until the ' + (def.toughName || 'guardian') + ' falls';
         col = back ? '#d0c8ff' : FL.cleared ? '#ffd060' : '#c08070';
       }
-      const y = H - 74; ctx.save(); ctx.fillStyle = 'rgba(8,2,14,0.72)'; ctx.fillRect(W / 2 - 150, y - 4, 300, 26); ctx.restore();
+      const y = (window.M64I && M64I.floorY) ? M64I.floorY(H - 74) : H - 74; /* [m64i] floor prompt in the top band (?m64ifloor=0) */ ctx.save(); ctx.fillStyle = 'rgba(8,2,14,0.72)'; ctx.fillRect(W / 2 - 150, y - 4, 300, 26); ctx.restore();
       text(ctx, t1, W / 2, y, col, 'center', 0.9); text(ctx, t2, W / 2, y + 11, '#bdb4c8', 'center', 0.75);
       if (FL.hold > 0.02) { const k = Math.min(1, FL.hold / 0.8); ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(W / 2, H / 2, 9, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke(); ctx.restore(); }
       return true;

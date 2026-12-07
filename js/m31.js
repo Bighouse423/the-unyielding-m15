@@ -277,7 +277,7 @@
     } else {
       LO.t += rdt; if (LO.t > LO.dur) { LO.s = null; return; }
       if (G.boss && G.boss.alive && G.boss.awake) return;
-      y = 118; a = Math.max(0, Math.min(1, (LO.t - 0.35) * 3, (LO.dur - LO.t) * 1.6));
+      y = (window.M64I && M64I.loreY) ? M64I.loreY(118) : 118; /* [m64i] lore line in the top band (?m64ilore=0) */ a = Math.max(0, Math.min(1, (LO.t - 0.35) * 3, (LO.dur - LO.t) * 1.6));
     }
     if (LO.t > 4.4) { LO.s = null; return; }
     if (a <= 0) return true;
