@@ -1,0 +1,888 @@
+// ===== exp01: EXPANSION 01 "The Long Road Down", first slice (stages 1 + 2) =====
+// Spec: /workspace/newgame/design/expansion-01/ (README, stages, story, first-slice, replayability). Owner sign-off t548.
+// Adds optional puzzle / breather / vault rooms AROUND the fights. Combat is locked: no enemy, boss, weapon, whip,
+// stageCfg or boon numbers change. Every fight room keeps its spawns. Existing secrets and hidden walls untouched.
+//   ?exp01=0       -> everything off: stages are byte-identical to before (no stamp, no hooks run)
+//   ?exp01puz=0    -> no rooms / puzzles / keys / vaults / latch (story + shrine-less)
+//   ?exp01rpg=0    -> no Ansel, shrines, pacts, candles (rooms still stamp, without the RPG props)
+//   ?exp01story=0  -> old story text everywhere
+// Stage 1 (hand-built nave): placed by hand. Stage 2 (procedural catacombs): prefabs stamped into free 9x9 grid slots
+// after generation with their own RNG fnv(seed+':exp01:2') -> Daily / seeds keep their fight layout.
+// Whip latch swing is back for the jump puzzles only (owner t548: "Bring the whip swing back for puzzles"); the old
+// stage-1 clerestory censer stays removed (m35).
+(function () {
+  'use strict';
+  const Q = location.search, z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q);
+  const off = z('exp01');
+  const M = window.EXP01 = { on: !off, k: { puz: !off && !z('exp01puz'), rpg: !off && !z('exp01rpg'), story: !off && !z('exp01story') }, n: {}, err: [], v: 'exp01a' };
+  const fail = (w, e) => { if (M.err.length < 30) M.err.push(w + ': ' + (e && (e.stack || e.message) || e)); };
+  const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };
+  if (off) return;
+  const copy = (a, b) => { for (const x of Object.keys(a)) b[x] = a[x]; return b; };
+  const DBG = () => typeof DEBUGRUN !== 'undefined' && !!window.DEBUGRUN;
+
+  // ---------------------------------------------------------------- RNG
+  const fnv = s => { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+  const mul = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+  // ---------------------------------------------------------------- story (story.md, current version)
+  const STORY = {
+    intro: [['The Lich King stole the sun and stuffed it in a box.', 'Night has been going on rather a long time.'],
+      ['He keeps the box at the bottom of his castle.', 'Ten dead lieutenants mind the stairs.'],
+      ['This is Baron Kael. He has already died three times.', 'He gets up anyway. They call him THE UNYIELDING.']],
+    ending: [['The crown hits the floor and rolls under a pew.', 'The Lich King is slightly less king now.'],
+      ['Kael opens the box. The sun comes out, squinting.', 'Morning, after a fashion.'],
+      ['Under the throne, something is still breathing.', 'Kael sighs, and starts looking for a shovel.']],
+    m13alt: [['Under the throne a knight kneels. He has your face.', 'He is the Kael who stayed kneeling.'],
+      ['You can burn a banner twice, it turns out.', 'This one screams on the way down.'],
+      ['A new flag goes up. No crown. Just a sun.', 'THE UNYIELDING has nothing left to kneel to.']],
+    toast: { 1: 'He took the sun. You are here to pinch it back.', 2: 'Kill the Brood Mother before her children eat you.', 3: 'Bring down the Ossuary Colossus. It is mostly people.',
+      4: 'Hunt the Alpha under the blood moon. Silver burns it.', 5: 'Find the Gargoyle Matriarch before she finds you.', 6: 'Survive the champions. Then kill the Minotaur.',
+      7: 'Stop Morwen before she stands the whole graveyard up.', 8: 'Jump the lava. Then kill Cerberax, all three heads.', 9: 'Beat Sir Valcor. He has been on duty four centuries.',
+      10: 'The Lich King has the box. Take it off him.' },
+    lore: { 1: 'Kael used to kneel here. The pews still smell of blood.', 2: 'The walls weep. Something in the dark is hungry.', 3: 'Every bone in this hall was somebody, once.',
+      4: 'The hedges are moving. That is not the wind.', 5: 'The bells have not rung in a century. Mind the statues.', 6: 'The crowd is only bones. They still want a show.',
+      7: 'Green fire over the graves. Nobody here stays buried.', 8: 'The forges never cooled. Neither did the hounds.', 9: 'Rain through the broken glass. The throne is close.',
+      10: 'The Reliquary hums. He already knows your name.', abyss: 'It keeps going down. So, unfortunately, do you.' },
+    lines: { vknight: ['"Another pilgrim. Kneel, and I will make it quick."', '"The blood was never mine to keep, was it?"'], spider: ['"Little fly. My children are so hungry."', '"Eat... him... my... no, wait..."'],
+      colossus: ['"I am built from ten thousand who tried before you."', '"Put me back in the ground. Please."'], alphawolf: ['"The moon is ours, Baron. Run."', '"The pack will remember your scent."'],
+      matriarch: ['"Stone does not bleed. Stone does not forgive."', '"The belfry falls silent at last."'], minotaur: ['"The crowd wants your head. I aim to please."', '"No cheering? Rude."'],
+      witch: ['"Your bones will make a fine servant, Kael."', '"He promised I would never die..."'], cerberax: ['"Three heads. Three deaths. Choose."', '"The kennel gate is open. Good luck."'],
+      uknight: ['"I swore an oath. I have kept it four hundred years."', '"Go on, then. Do what I could not."'], lich: ['"Kneel, Baron. Even the sun knelt, eventually."', '"Put that back. I was using the dark."'] },
+    remap: { 'The vault ahead reeks of old blood.': 'Something large is practicing behind this door.', '"You burned the banner, Kael. I am what you left behind."': '"Look close, Kael. I have your face."' },
+    gate: { lich: 'There he is. On the throne. Looking pleased.', blackbaron: 'A knight in black kneels here. He has your face.' },
+  };
+  // expansion lines (story.md "Signs and toasts", "Ansel", quips). Everything <= 56 chars.
+  const T = {
+    respite: ['RESPITE', "Nobody's trying to kill you. Enjoy it."],
+    shrine: ['A shrine. Pick something.', 'I would pick wrong.'],
+    key: ['IRON KEY', "Opens one door on this floor. That's the lot."],
+    vault: ['THE VAULT OPENS', "You got it open. I'd have rattled at it for a week."],
+    locked: ['Locked. Iron key, by the look of it.', 'Somewhere on this floor. Up high, probably.'],
+    ansel1: ["Ansel. Local ghost. Candle's nearly out, sorry.", "I lost three candles. Don't look at me like that."],
+    errand: ["ANSEL'S ERRAND", 'Find his three candles. One a floor, roughly.'],
+    ansel2: ['Ansel again. Still dead. Still no candles.', 'One more candle on the next floor. Probably.'],
+    quip1: ['Nice church. Shame about all the blood in the font.', "If you die, I'll... well, I'll still be here."],
+    quip2: ["I wouldn't lick the walls. They're weeping for a reason.", "Spider's upstairs. I checked. Then I ran. I'm a ghost."],
+    candle: n => ["ANSEL'S CANDLE  " + n + ' / 3', n >= 3 ? 'That is all of them. He will cry. Ghost tears.' : 'Cold wax, still smells of him. Keep it.'],
+    leap: ['A dry chapel past the blood. RUN and JUMP.', 'Or whip the censer and swing across.'],
+    loft: ['The organ loft. The stairs are mostly pews.', 'Climb. Mind the missing boards.'],
+    plate: ['A loose stone under the green window.', 'Stand on it. Something down the hall clanks.'],
+    gateopen: ['THE VESTRY GATE OPENS', 'It shuts again in 6 seconds. Run.'],
+    gateshut: ['The vestry gate slams shut.', 'Try the loose stone again. Faster.'],
+    skull: ['A skull in the wall is weeping green.', 'Whip it. It has clearly had a bad day.'],
+    skullopen: ['The skull wall slides away.', 'Something small and waxy behind it.'],
+    lids: ['Tomb lids over a pit. They sink when you land.', 'Keep moving. Whip the censer for the last gap.'],
+    tomb: ['A climb up the old tombs.', 'The dead here were buried high. Rude of them.'],
+    fall: ['The pit spits you back out.', 'Tomb lids do not wait. Neither should you.'],
+    pactend: ['THE PACT ENDS', 'The boss gets the plain version of you.'],
+  };
+
+  // ---------------------------------------------------------------- run state (saved: RUN.exp, via the m18sv hook)
+  function ex() {
+    if (!RUN.exp || RUN.exp.seed !== RUN.seed) RUN.exp = { v: 1, seed: RUN.seed, keys: {}, tokens: {}, shrine: {}, vault: {}, act: 1, choice: {}, mercy: false, met: {}, pact: null, rest: 0, used: {} };
+    return RUN.exp;
+  }
+  M.ex = ex;
+  const SV = () => { try { if (!SAVE.exp || typeof SAVE.exp !== 'object') SAVE.exp = { acts: 0, vaults: {}, lore: {}, rows: {} }; return SAVE.exp; } catch (e) { return { acts: 0, vaults: {}, lore: {}, rows: {} }; } };
+  const row = (st, k) => { try { const s = SV(); const r = s.rows['s' + st] = s.rows['s' + st] || {}; if (!r[k]) { r[k] = 1; if (typeof writeSave === 'function') writeSave(); } } catch (e) { fail('row', e); } };
+  const ach = id => { try { if (window.ACH && ACH.unlock && !DBG()) ACH.unlock(id); cnt('ach_' + id); } catch (e) { } };
+  const stageOf = () => RUN.stage | 0;
+  const abyssOn = () => { try { return typeof abyssDepth === 'function' && abyssDepth() > 0; } catch (e) { return false; } };
+  const inFloor = () => !!(window.M20 && M20.FL && M20.FL.cur);
+  const L = () => (typeof LEVEL !== 'undefined' && LEVEL.exp01 && LEVEL.exp01.MW === MW && LEVEL.exp01.st === stageOf() && !inFloor()) ? LEVEL.exp01 : null;
+
+  // ---------------------------------------------------------------- art: recolors / variants of existing pixels only
+  function mkTexFrom(name, src, fn) {   // copy an existing image, run a per-pixel recolor, register as tex + img
+    try {
+      if (Engine.tex[name] && Engine.imgs[name]) return true;
+      const im = Engine.imgs[src]; if (!im || !(im.width > 1)) return false;
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) if (p[i + 3]) { const o = fn(p[i], p[i + 1], p[i + 2]); p[i] = o[0]; p[i + 1] = o[1]; p[i + 2] = o[2]; }
+      x.putImageData(d, 0, 0); Engine.imgs[name] = c; Engine.tex[name] = { w: c.width, h: c.height, d: new Uint32Array(x.getImageData(0, 0, c.width, c.height).data.buffer) }; return true;
+    } catch (e) { fail('tex ' + name, e); return false; }
+  }
+  function mkTex(name, w, h, draw) {
+    if (Engine.tex[name]) return; const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x);
+    Engine.imgs[name] = c; const dd = x.getImageData(0, 0, w, h); Engine.tex[name] = { w, h, d: new Uint32Array(dd.data.buffer) };
+  }
+  const lum = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
+  // cold iron: desaturate the gold reliquary key, cool + darken it
+  const iron = (r, g, b) => { const l = lum(r, g, b); return [Math.min(255, l * 0.78 + 14), Math.min(255, l * 0.82 + 18), Math.min(255, l * 0.92 + 26)]; };
+  // cursed: push the existing icon toward the game's violet/bone curse palette (the Black Chapel purple)
+  const curse = (r, g, b) => { const l = lum(r, g, b); return [Math.min(255, l * 0.85 + r * 0.25), Math.min(255, l * 0.55 + g * 0.1), Math.min(255, l * 1.0 + b * 0.25 + 18)]; };
+  function vaultDoorTex() {
+    if (Engine.tex.ex_vaultdoor) return Engine.tex.ex_vaultdoor;
+    const w = 64, h = 64, d = new Uint32Array(w * h), C = (r, g, b) => 0xff000000 | (b << 16) | (g << 8) | r;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const n = ((x * 13 + y * 7) ^ (x * y)) & 7; let r = 28 + n, g = 22 + (n >> 1), b = 26 + n;
+      const rx = x % 16, ry = y % 16; if (rx === 2 && ry === 2) { r = 70; g = 66; b = 72; }
+      if (x < 2 || y < 2 || x > 61 || y > 61) { r = 18; g = 16; b = 20; }
+      if ((y >= 12 && y <= 14) || (y >= 50 && y <= 52)) { r = 46; g = 40; b = 48; }                  // straps
+      d[y * w + x] = C(r, g, b);
+    }
+    for (let y = 24; y <= 42; y++) for (let x = 25; x <= 38; x++) { const edge = x === 25 || x === 38 || y === 24 || y === 42; d[y * w + x] = edge ? C(106, 90, 58) : (y === 25 ? C(160, 136, 80) : C(120, 100, 60)); }
+    for (let y = 29; y <= 38; y++) for (let x = 30; x <= 33; x++) { const hole = (y <= 32 && x >= 30 && x <= 33 && Math.hypot(x - 31.5, y - 31) < 2.2) || (y > 32 && x >= 31 && x <= 32); if (hole) d[y * w + x] = C(8, 4, 10); }
+    return (Engine.tex.ex_vaultdoor = { w, h, d, _nm: 'ex_vaultdoor' });
+  }
+  function vaultWT() { try { if (typeof WALLDEFS === 'undefined') return null; let k = WALLDEFS.findIndex(q => q && q._ex); if (k < 0) { WALLDEFS.push({ base: vaultDoorTex(), tall: null, _ex: 1 }); k = WALLDEFS.length - 1; } return k; } catch (e) { fail('vaultWT', e); return null; } }
+  let artOk = false;
+  function ensureArt() {
+    if (artOk) return true;
+    let ok = mkTexFrom('p_exkey', 'p_key', iron);
+    for (const [n, s] of [['ic_exglass', 'p_vial'], ['ic_exchalice', 'p_chalice'], ['ic_excrown', 'ic_gravecoin'], ['ic_exspurs', 'p_mana'], ['ic_exwake', 'ic_ironoath']]) ok = mkTexFrom(n, s, curse) && ok;
+    // Ansel's candle: same parchment/wax palette + flame colours as the m9 lore page and the candelabra flames
+    mkTex('p_excandle', 10, 18, x => { const R = (c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
+      R('#5a3a20', 2, 15, 6, 3); R('#806048', 3, 15, 4, 1); R('#c8b088', 3, 6, 4, 9); R('#e8d8b0', 3, 6, 2, 9); R('#fff0d0', 3, 6, 1, 7); R('#a08868', 6, 7, 1, 8);
+      R('#e8d8b0', 2, 9, 1, 2); R('#3a2010', 4, 4, 1, 2); R('#ff8030', 4, 1, 2, 3); R('#ffd060', 4, 2, 1, 2); R('#fff4c0', 4, 3, 1, 1); });
+    if (!Engine.tex.m20_oath) mkTex('m20_oath', 24, 40, x => {   // identical pixels to m20b's Oath Shrine (only built here if m20b has not built it yet)
+      x.fillStyle = '#2a2430'; x.fillRect(5, 30, 14, 10); x.fillStyle = '#4a4258'; x.fillRect(5, 30, 14, 2); x.fillStyle = '#3a3346'; x.fillRect(8, 16, 8, 14); x.fillStyle = '#5a5070'; x.fillRect(8, 16, 2, 14);
+      x.fillStyle = '#6a5a3a'; x.fillRect(3, 12, 18, 4); x.fillStyle = '#a08850'; x.fillRect(3, 12, 18, 1); x.fillStyle = '#c03040'; x.fillRect(11, 20, 2, 6); x.fillRect(9, 22, 6, 2); });
+    artOk = ok; return ok;
+  }
+
+  // ---------------------------------------------------------------- pickups
+  PICK.exkey = { tex: 'p_exkey', h: 0.4, gc: [190, 205, 235], f(p) { const E = ex(); E.keys[stageOf()] = 1; toast(T.key[0], T.key[1], '#c8d4ec', 3.4); try { SFX.play('glint'); SFX.play('secret', 0.5); } catch (e) { } row(stageOf(), 'key'); cnt('key'); return true; } };
+  PICK.excandle = { tex: 'p_excandle', h: 0.4, gc: [255, 200, 110], f(p) {
+    const E = ex(); E.tokens[stageOf()] = 1; const n = Object.keys(E.tokens).length; const t = T.candle(n); toast(t[0], t[1], '#ffd890', 3.6);
+    try { SFX.play('glint'); SFX.play('secret', 0.4); } catch (e) { } row(stageOf(), 'candle'); cnt('candle'); return true; } };
+  PICK.exvault = { tex: 'p_reliq', h: 0.55, gc: [190, 90, 255], f(p) { setTimeout(() => { try { if (G.state === 'play') vaultPick(); } catch (e) { fail('vaultpick', e); } }, 250); return true; } };
+  if (!PICK.shards) PICK.shards = { tex: 'p_shard', h: 0.34, gc: [200, 110, 255], f(p) { if (typeof shardGain === 'function') shardGain(p.amt || 10, null); return true; } };
+
+  // ---------------------------------------------------------------- the Cursed Reliquary (5 relics, vault-only until first found)
+  const CURSED = [
+    { id: 'exglass', name: 'GLASS ROSARY', icon: 'ic_exglass', desc: '+25% damage with every weapon. You take +20% damage.', take() { P.mods.exglass = 1; } },
+    { id: 'exchalice', name: 'HUNGRY CHALICE', icon: 'ic_exchalice', desc: '+40 max health. Pickups heal 30% less.', take() { P.mods.exchalice = 1; P.maxhp += 40; P.hp += 40; } },
+    { id: 'excrown', name: "PAUPER'S CROWN", icon: 'ic_excrown', desc: '+75% Reliquary Shards this run. -15 max health.', take() { P.mods.excrown = 1; P.maxhp = Math.max(30, P.maxhp - 15); P.hp = Math.min(P.hp, P.maxhp); } },
+    { id: 'exspurs', name: 'ASHEN SPURS', icon: 'ic_exspurs', desc: '+15% move speed, rolls recover 20% faster. -20 max health.', take() { P.mods.exspurs = 1; P.mods.spd += 0.15; P.maxhp = Math.max(30, P.maxhp - 20); P.hp = Math.min(P.hp, P.maxhp); } },
+    { id: 'exwake', name: 'WAKE-CANDLE', icon: 'ic_exwake', desc: 'Parry window +30%. Kills no longer drop blood vials.', take() { P.mods.exwake = 1; } },
+  ];
+  for (const c of CURSED) { c.kind = 'RELIC'; c.r = 'rare'; c.cursed = true; c.ok = () => !(P.mods && P.mods[c.id]); if (!UPG.find(u => u.id === c.id)) UPG.push(c); try { LOCKED.add(c.id); } catch (e) { fail('locked', e); } }
+  M.CURSED = CURSED;
+  let pickMode = null;   // 'shrine' | 'vault' while our pick screen is up
+  function openPick(mode, cards) {
+    ensureArt(); pickMode = mode; RUN.mini = true; RUN.m36keep = false; RUN.choices = cards; RUN.sel = 0; RUN.pickT = 0; RUN.picked = null;
+    G.state = 'pick'; try { releaseAll && releaseAll(); } catch (e) { } if (document.exitPointerLock) document.exitPointerLock(); try { SFX.play('secret'); } catch (e) { }
+  }
+  function vaultPick() {
+    const E = ex(), st = stageOf(); const have = CURSED.filter(c => c.ok());
+    const R = mul(fnv((RUN.seed | 0) + ':exvault:' + st)); const pool = have.slice(), out = [];
+    while (out.length < 2 && pool.length) out.push(pool.splice((R() * pool.length) | 0, 1)[0]);
+    if (!out.length) { const v = shardGain(25, null); toast('THE RELIQUARY IS BARE', '+' + v + ' shards for your trouble.', '#d090ff', 3); return; }   // never the heal-to-full fallback
+    openPick('vault', out); cnt('vaultPick');
+  }
+  // the 'choose' hook: shrine cards are not boons (keep them out of RUN.picks); a cursed relic joins the normal pool for good
+  if (typeof choose === 'function') {
+    const _ch = choose;
+    choose = function (i) {
+      const u = RUN.choices && RUN.choices[i]; const was = RUN.picked; const r = _ch.apply(this, arguments);
+      try {
+        if (!was && RUN.picked && u) {
+          if (u.exShrine) { const k = RUN.picks.lastIndexOf(u.id); if (k >= 0) RUN.picks.splice(k, 1); }
+          if (u.cursed) { try { if (!SAVE.unl[u.id]) { SAVE.unl[u.id] = 1; if (typeof writeSave === 'function') writeSave(); toast('THE CURSED RELIQUARY', u.name + ' can now turn up in any run.', '#c890ff', 3.4); } } catch (e) { } }
+        }
+      } catch (e) { fail('choose', e); }
+      return r;
+    }; copy(_ch, choose);
+  }
+  // titles on our pick screens: same card screen, our words
+  if (typeof drawPick === 'function' && typeof text === 'function') {
+    const _dp = drawPick;
+    drawPick = function (ctx) {
+      if (!pickMode || G.state !== 'pick' || !RUN.mini) { pickMode = G.state === 'pick' && RUN.mini ? pickMode : null; return _dp.apply(this, arguments); }
+      const MAP = pickMode === 'shrine' ? { 'ELITE SPOILS': 'WAYSIDE SHRINE', 'CLAIM ONE RELIC': 'PICK ONE, OR WALK AWAY', RELIC: 'SHRINE', COMMON: 'NOTHING', RARE: 'A PRICE', 'A/D or ARROWS choose   ENTER / CLICK / 1-3 take': 'A/D choose   ENTER take   ESC walk away' } : { 'ELITE SPOILS': 'THE VAULT', 'CLAIM ONE RELIC': 'CLAIM ONE CURSED RELIC', RELIC: 'CURSED RELIC', RARE: 'CURSED' };
+      const _t = text; text = function (c, s) { if (typeof s === 'string' && MAP[s]) arguments[1] = MAP[s]; return _t.apply(this, arguments); };
+      try { return _dp.apply(this, arguments); } finally { text = _t; }
+    }; copy(_dp, drawPick);
+  }
+
+  if (typeof pickInput === 'function') {
+    const _pi = pickInput;
+    pickInput = function (rdt) {
+      try {
+        if (pickMode === 'shrine' && G.state === 'pick' && RUN.mini && !RUN.picked && RUN.pickT >= 0.6 && (KP.Escape || KP.Backspace || KP.PadBack)) {
+          RUN.mini = false; RUN.choices = null; G.state = 'play'; pickMode = null; try { releaseAll && releaseAll(); } catch (e) { } try { SFX.play('swing', 0.25); } catch (e) { } cnt('leave');
+          for (const k of ['Escape', 'Backspace', 'PadBack']) KP[k] = false; return;
+        }
+      } catch (e) { fail('leave', e); }
+      return _pi.apply(this, arguments);
+    }; copy(_pi, pickInput);
+  }
+  // ---------------------------------------------------------------- combat-adjacent effects (pacts + cursed relics only; base numbers untouched)
+  const pact = () => { const E = RUN.exp; return (RUN.on && E && E.pact && E.pact.st === stageOf()) ? E.pact.k : null; };
+  // the castle boss gate keys off P.y alone (row 10 opens it, y<8.2 seals it). The loft and the crypt vault sit on/above
+  // that row, so hold the gate still while the player stands in an Expansion cell.
+  if (typeof updateDoors === 'function') {
+    const _ud = updateDoors;
+    updateDoors = function (dt) {
+      let g = null, s0 = null;
+      try { const S = L(); const D = LEVEL.doors; if (S && S.st === 1 && D && D.gate && (D.gate.state === 'closed' || D.gate.state === 'open') && S.cells.has(cellAt(P.x, P.y))) { g = D.gate; s0 = g.state; g.state = 'ex_hold'; } } catch (e) { }
+      try { return _ud.apply(this, arguments); } finally { if (g && g.state === 'ex_hold') g.state = s0; }
+    }; copy(_ud, updateDoors);
+  }
+  // our latch points hang high over pits: with the engine's pitch clamp (+-150) a censer straight overhead falls out of the
+  // 0.93 aim cone. For Expansion hooks only, looking up (pitch >= 60) and facing it within the same cone (yaw) is enough.
+  if (typeof hookInAim === 'function') {
+    const _ha = hookInAim;
+    hookInAim = function () {
+      const r = _ha.apply(this, arguments); if (r) return r;
+      try {
+        if (!L() || P.pitch < 60) return r; const ez = P.z + 0.62; let best = null, bd = 1e9;
+        for (const h of LEVEL.hooks) {
+          if (!h || !h.ex || h.used) continue; const dx = h.x - P.x, dy = h.y - P.y, dz = h.z - ez, hd = Math.hypot(dx, dy), d = Math.hypot(hd, dz);
+          if (d > h.range || P.z < h.minZ || dz < 0.4 || hd < 0.05) continue;
+          if ((dx * Math.cos(P.ang) + dy * Math.sin(P.ang)) / hd < 0.93) continue;
+          if (Math.atan2(dz, hd) < Math.atan(P.pitch / PROJ) - 0.2) continue;   // must actually be above where you look... roughly
+          if (!losCells(P.x, P.y, h.x, h.y)) continue;
+          if (d < bd) { bd = d; best = h; }
+        }
+        if (best) cnt('aimAssist'); return best || r;
+      } catch (e) { return r; }
+    }; copy(_ha, hookInAim);
+  }
+  if (typeof damageEnemy === 'function') {
+    const _de = damageEnemy;
+    damageEnemy = function (e, dmg, o) {
+      try { if (RUN.on && typeof dmg === 'number') { let k = 1; if (pact() === 'blood') k *= 1.12; if (P.mods && P.mods.exglass) k *= 1.25; if (k !== 1) { dmg *= k; cnt('dmgK'); cnt('dmgK_' + ((o && o.src) || 'melee')); } } } catch (er) { }
+      return _de.call(this, e, dmg, o);
+    }; copy(_de, damageEnemy);
+  }
+  if (typeof rogueEnemyDmg === 'function') {
+    const _rd = rogueEnemyDmg;
+    rogueEnemyDmg = function (dmg, opt) {
+      let d = _rd.apply(this, arguments);
+      try { if (RUN.on && !(opt && opt.env)) { let k = 1; if (pact() === 'curse') k *= 1.25; if (P.mods && P.mods.exglass) k *= 1.2; if (k !== 1) d = Math.round(d * k); } } catch (e) { }
+      return d;
+    }; copy(_rd, rogueEnemyDmg);
+  }
+  if (typeof hurtPlayer === 'function') {   // Wake-Candle: parry window +30% (shield raise time scaled for this one check)
+    const _hp = hurtPlayer;
+    hurtPlayer = function (dmg, sx, sy, opt) {
+      let sc = 0;
+      try { if (RUN.on && P.mods && P.mods.exwake && P.shieldUp && P.shieldT > 0) { sc = P.shieldT; P.shieldT = P.shieldT / 1.3; } } catch (e) { }
+      try { return _hp.apply(this, arguments); } finally { if (sc && P.shieldUp) P.shieldT = sc; }
+    }; copy(_hp, hurtPlayer);
+  }
+  if (typeof shardGain === 'function') { const _sg = shardGain; shardGain = function (n, e) { try { if (RUN.on && P.mods && P.mods.excrown && n > 0) n = n * 1.75; } catch (er) { } return _sg.call(this, n, e); }; copy(_sg, shardGain); }
+  let killing = 0;
+  if (typeof killEnemy === 'function') { const _ke = killEnemy; killEnemy = function () { killing++; try { return _ke.apply(this, arguments); } finally { killing--; } }; copy(_ke, killEnemy); }
+  if (typeof mkPickup === 'function') { const _mp = mkPickup; mkPickup = function (type) { const p = _mp.apply(this, arguments); try { if (killing && type === 'vial' && RUN.on && P.mods && P.mods.exwake) { p.taken = true; cnt('wakeVial'); } } catch (e) { } return p; }; copy(_mp, mkPickup); }
+  for (const k of Object.keys(PICK)) { const D = PICK[k]; if (!D || typeof D.f !== 'function' || D._ex) continue; const f0 = D.f; D.f = function (p) { const h0 = P.hp; const r = f0.apply(this, arguments); try { if (r && RUN.on && P.mods && P.mods.exchalice && P.hp > h0) { P.hp -= Math.round((P.hp - h0) * 0.3); cnt('chalice'); } } catch (e) { } return r; }; D._ex = 1; }
+
+  // ---------------------------------------------------------------- the shrine
+  function shrineCards() {
+    const st = stageOf(), cost = 10 + 2 * st, gain = 20 + 3 * st, out = [];
+    if (P.hp <= P.maxhp * 0.6 && (RUN.shardsRun || 0) >= cost) out.push({ id: 'exs_rest', exShrine: 1, kind: 'RELIC', r: 'rare', name: 'REST', icon: 'p_vial', desc: '+25 health. Costs ' + cost + ' shards from this run.',
+      ok: () => true, take() { RUN.shardsRun = Math.max(0, (RUN.shardsRun || 0) - cost); P.hp = Math.min(P.maxhp, P.hp + 25); const E = ex(); E.shrine[st] = 'rest'; E.rest++; cnt('rest'); } });
+    if (P.hp > 20) out.push({ id: 'exs_blood', exShrine: 1, kind: 'RELIC', r: 'rare', name: 'BLOOD PACT', icon: 'ic_berserk', desc: 'Lose 15 health now. +12% damage with every weapon until the boss gate.',
+      ok: () => true, take() { P.hp = Math.max(20, P.hp - 15); const E = ex(); E.shrine[st] = 'blood'; E.pact = { k: 'blood', st }; G.flashR = 0.3; cnt('blood'); } });
+    out.push({ id: 'exs_curse', exShrine: 1, kind: 'RELIC', r: 'rare', name: 'CURSE PACT', icon: 'ic_gravecoin', desc: '+' + gain + ' shards now. Foes hit 25% harder until the boss gate.',
+      ok: () => true, take() { RUN.shardsRun = (RUN.shardsRun || 0) + gain; RUN.shardFlash = 0.6; const E = ex(); E.shrine[st] = 'curse'; E.pact = { k: 'curse', st }; cnt('curse'); } });
+    // walking away: ESC / Backspace / pad Circle closes the shrine (pickInput wrapper below)
+    return out;
+  }
+
+  // ---------------------------------------------------------------- map helpers
+  const I = (x, y) => y * MW + x;
+  const inb = (x, y) => x >= 1 && y >= 1 && x < MW - 1 && y < MH - 1;
+  function cellSet(S, x, y, fh, ch, ft, ct, wt) {   // carve one open cell (remember the old one so a failed room can be undone)
+    const i = I(x, y); if (!S.undo.has(i)) S.undo.set(i, [SOLID[i], FH[i], CH[i], FT[i], CT[i], WT[i], SKY[i]]);
+    SOLID[i] = 0; FH[i] = fh; CH[i] = ch; FT[i] = ft; CT[i] = ct || 0; WT[i] = wt || 0; SKY[i] = 0; S.cells.add(i);
+  }
+  function wallSet(S, x, y, wt, solid) { const i = I(x, y); if (!S.undo.has(i)) S.undo.set(i, [SOLID[i], FH[i], CH[i], FT[i], CT[i], WT[i], SKY[i]]); if (solid !== false) { SOLID[i] = 1; FH[i] = 99; } WT[i] = wt; }
+  function undo(S) { for (const [i, v] of S.undo) { SOLID[i] = v[0]; FH[i] = v[1]; CH[i] = v[2]; FT[i] = v[3]; CT[i] = v[4]; WT[i] = v[5]; SKY[i] = v[6]; } S.undo.clear(); S.cells.clear(); }
+  // Expansion lights are cheap "fills": no LOS rays and no entry in LEVEL.lights, stamped only on our own cells (so nothing
+  // bleeds into the original map). They are re-stamped after any later buildLightmap of the same level; nothing here ever
+  // triggers a rebuild (TU Performance: each LEVEL.lights entry costs 10-13 ms per build and the map is rebuilt 5-7x).
+  function stampFills(S) {
+    const LW = MW * LR, LH = MH * LR;
+    for (const Lt of S.fills) {
+      const R = Lt.r; const x0 = Math.max(0, Math.floor((Lt.x - R) * LR)), x1 = Math.min(LW - 1, Math.ceil((Lt.x + R) * LR)), y0 = Math.max(0, Math.floor((Lt.y - R) * LR)), y1 = Math.min(LH - 1, Math.ceil((Lt.y + R) * LR));
+      for (let ly = y0; ly <= y1; ly++) for (let lx = x0; lx <= x1; lx++) {
+        const wx = (lx + 0.5) / LR, wy = (ly + 0.5) / LR, d = Math.hypot(wx - Lt.x, wy - Lt.y); if (d > R) continue;
+        const ci = cellAt(wx, wy); if (ci < 0 || !S.fmask.has(ci)) continue;
+        let k = 1 - d / R; k = k * k * Lt.i; const j = ly * LW + lx;
+        if (Lt.flicker) { LTr[j] += Lt.c[0] * k; LTg[j] += Lt.c[1] * k; LTb[j] += Lt.c[2] * k; } else { LMr[j] += Lt.c[0] * k; LMg[j] += Lt.c[1] * k; LMb[j] += Lt.c[2] * k; }
+      }
+    }
+  }
+  function addLights(list, S) {
+    try { S.fills = list.slice(); S.lmRef = LEVEL.lights; S.fmask = new Set(); for (const i of S.cells) { const x = i % MW, y = (i / MW) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < MW && yy < MH && (dx === 0 && dy === 0 || SOLID[yy * MW + xx])) S.fmask.add(yy * MW + xx); } } stampFills(S); M.n.fills = list.length; } catch (e) { fail('lights', e); }
+  }
+  if (typeof buildLightmap === 'function') {
+    const _bl = buildLightmap;
+    buildLightmap = function (lights) {
+      const r = _bl.apply(this, arguments);
+      try { const S = LEVEL.exp01; if (S && S.fills && S.lmRef && lights === S.lmRef && LEVEL.lights === S.lmRef) { stampFills(S); cnt('refill'); } } catch (e) { fail('refill', e); }
+      return r;
+    }; copy(_bl, buildLightmap);
+  }
+
+  // ---------------------------------------------------------------- the state of one built stage (lives on LEVEL so side floors stash it)
+  function newS(st) {
+    return { st, MW, MH, undo: new Map(), cells: new Set(), zones: [], hooks: [], plates: [], gates: [], lids: [], spr: [], tips: [], keyAt: null, vault: null, shrine: null, ansel: null, lorePos: null, loreDone: false, pits: [], rooms: [], built: [], doorOK: new Set() };
+  }
+
+  // ================================================================ STAGE 1: THE RUINED NAVE (hand placed)
+  function buildNave(S) {
+    const E = ex(), st = 1, puz = M.k.puz, rpg = M.k.rpg;
+    // strip the old stage-1 clerestory censer (m35 removed it; we keep it removed while our own hooks use the latch)
+    LEVEL.hooks = (LEVEL.hooks || []).filter(h => !(h && h.id === 'censer' && !h.ex));
+    LEVEL.signs = (LEVEL.signs || []).filter(s => !(s && /censer hangs/i.test(s.text || '')));
+    const Lt = [], GLD = [1.0, 0.8, 0.25], WARM = [1.0, 0.6, 0.28], RED = [1.0, 0.15, 0.2];
+    if (puz) {
+      // --- P: Transept Leap -> Ansel's first candle. A ledge off the south lip, a 2-tile blood gap, a 3x3 side chapel.
+      for (const [x, y] of [[26, 13], [27, 12], [27, 13]]) cellSet(S, x, y, 0, 3.8, 0, 0);
+      for (const [x, y] of [[28, 12], [29, 12], [28, 13], [29, 13]]) { cellSet(S, x, y, -2.2, 3.8, 6, 0); S.pits.push(I(x, y)); }
+      for (let y = 11; y <= 13; y++) for (let x = 30; x <= 32; x++) cellSet(S, x, y, 0, 3.0, 4, 1);
+      cellSet(S, 32, 12, 0.36, 3.0, 5, 1, 13);   // the little altar
+      S.rooms.push({ id: 'leap', box: [30, 11, 33, 14], kind: 'puzzle', entry: [27.5, 12.9] });
+      Lt.push({ x: 31.5, y: 12.2, r: 3.4, i: 0.95, c: GLD }, { x: 28.95, y: 12.5, r: 3.0, i: 1.25, c: RED }, { x: 28.95, y: 12.55, r: 2.2, i: 0.8, c: GLD, flicker: true }, { x: 26.6, y: 13.2, r: 2.2, i: 0.45, c: WARM });
+      S.spr.push({ k: 'candelabra', x: 30.45, y: 11.35 });
+      if (!(E.tokens[st]) && rpg) LEVEL.pickups.push({ type: 'excandle', x: 32.5, y: 12.5 });
+      S.hooks.push({ id: 'censer', ex: 1, x: 28.95, y: 12.55, z: 2.35, range: 6.0, minZ: -9, lands: [{ x: 27.5, y: 12.95, z: 0 }, { x: 30.65, y: 12.5, z: 0 }], land: { x: 30.65, y: 12.5, z: 0 } });
+      S.tips.push({ x: 26.5, y: 13.6, r: 1.35, t: T.leap });
+      S.zones.push({ box: [26, 12, 33, 14], pit: true, entry: [26.6, 13.5], back: [27.5, 12.95] });
+
+      // --- P: Organ Loft -> the Iron Key. Through the west organ (8,10): pew 0.42, pulpit 0.84, saint 1.26, a missing board, the key.
+      cellSet(S, 8, 10, 0, 3.0, 3, 1);
+      for (let y = 8; y <= 12; y++) for (let x = 5; x <= 7; x++) cellSet(S, x, y, 0, 3.4, 3, 1);
+      for (const [x, y] of [[3, 10], [4, 10]]) cellSet(S, x, y, 0, 3.4, 3, 1);
+      cellSet(S, 6, 12, 0.42, 3.4, 3, 1, 12); cellSet(S, 5, 12, 0.84, 3.4, 3, 1, 12);
+      for (const [x, y] of [[4, 12], [3, 12], [3, 11], [4, 11], [3, 8], [4, 8], [3, 9], [4, 9]]) cellSet(S, x, y, 1.26, 3.4, 2, 1, 0);
+      for (let y = 7; y <= 13; y++) wallSet(S, 2, y, 5); for (let x = 3; x <= 7; x++) wallSet(S, x, 7, 5);
+      S.rooms.push({ id: 'loft', box: [3, 8, 8, 13], kind: 'puzzle', entry: [7.4, 10.5] });
+      Lt.push({ x: 4.0, y: 8.9, r: 3.0, i: 0.9, c: GLD }, { x: 6.6, y: 11.0, r: 3.2, i: 0.6, c: WARM, flicker: true }, { x: 8.5, y: 10.5, r: 2.0, i: 0.4, c: GLD });
+      S.spr.push({ k: 'candelabra', x: 7.5, y: 8.4 });
+      if (!E.keys[st] && !E.vault[st]) { LEVEL.pickups.push({ type: 'exkey', x: 3.55, y: 8.55 }); S.keyAt = [3.55, 8.55, 1.26]; }
+      S.tips.push({ x: 9.4, y: 10.5, r: 1.3, t: T.loft });
+
+      // --- V: The Crypt Door. An iron door at the east end of the north lip; a small vault behind it.
+      { const vw = vaultWT(); wallSet(S, 26, 10, vw == null ? 11 : vw); }
+      cellSet(S, 27, 10, 0, 3.0, 7, 0);
+      for (let y = 6; y <= 9; y++) for (let x = 27; x <= 31; x++) cellSet(S, x, y, 0, 3.0, 5, 0);
+      for (let y = 5; y <= 10; y++) { const i = I(32, y); if (SOLID[i]) wallSet(S, 32, y, 8); }
+      S.vault = { x: 26, y: 10, open: !!E.vault[st], ch: 3.0, ft: 7, wt: WT[I(26, 10)], told: false, contents: [{ type: 'shards', x: 29.5, y: 7.4, amt: 13 }], lore: [30.6, 6.7] };
+      S.rooms.push({ id: 'vault', box: [27, 6, 32, 11], kind: 'vault', entry: [27.5, 10.5] });
+      Lt.push({ x: 29.5, y: 7.5, r: 3.6, i: 0.9, c: [0.75, 0.45, 1.0] }, { x: 27.5, y: 10.3, r: 1.8, i: 0.5, c: GLD });
+      S.spr.push({ k: 'candelabra', x: 31.5, y: 6.45 });
+      S.lorePos = [30.6, 6.7];
+    }
+    // --- B: the Vestry (Ansel + Wayside Shrine) behind a gate in the east chapel, opened by a plate in the nave aisle.
+    if (puz || rpg) {
+      wallSet(S, 29, 30, 10);
+      for (let y = 31; y <= 33; y++) for (let x = 29; x <= 36; x++) cellSet(S, x, y, 0, 3.0, 1, 1);
+      S.gates.push({ id: 'vestry', x: 29, y: 30, ch: 3.0, state: 'closed', t: 0, dur: 6.0, ft: 1, wt: 10, inside: [29, 31, 37, 34], latched: false });
+      S.plates.push({ x: 25, y: 24, gate: 'vestry', down: false });
+      cellSet(S, 25, 24, 0.04, 3.8, 5, 0, 13);
+      S.tips.push({ x: 25.5, y: 24.5, r: 2.2, t: T.plate });
+      S.zones.push({ box: [29, 31, 37, 34], breather: true, name: 'vestry' });
+      Lt.push({ x: 32.5, y: 32.0, r: 4.2, i: 0.95, c: WARM, flicker: true }, { x: 32.5, y: 31.6, r: 2.0, i: 0.8, c: [1.0, 0.7, 0.4] }, { x: 35.3, y: 32.0, r: 2.6, i: 0.8, c: [0.6, 0.85, 1.0] }, { x: 25.5, y: 24.5, r: 1.6, i: 0.45, c: GLD });
+      S.spr.push({ k: 'candelabra', x: 30.0, y: 31.4 }, { k: 'candelabra', x: 36.5, y: 33.6 });
+      if (rpg) { S.shrine = { x: 32.5, y: 31.45, used: !!E.shrine[st], hold: 0, cool: 0 }; S.ansel = { x: 35.3, y: 31.9, lines: T.ansel1, quips: T.quip1, first: true }; }
+    }
+    addLights(Lt, S);
+  }
+
+  // ================================================================ STAGE 2: THE WEEPING CATACOMBS (prefabs into free grid slots)
+  const SS = 9, OX = 2, OY = 12;
+  function slotFree(cx, cy) { for (let y = OY + cy * SS - 1; y <= OY + cy * SS + SS; y++) for (let x = OX + cx * SS - 1; x <= OX + cx * SS + SS; x++) { if (x < 0 || y < 0 || x >= MW || y >= MH) return false; if (!SOLID[I(x, y)]) return false; } return true; }
+  function mainRegion() {   // what you can walk to from the start without breaking a wall
+    const m = new Uint8Array(MW * MH); const q = [I(LEVEL.start.x | 0, LEVEL.start.y | 0)]; m[q[0]] = 1;
+    while (q.length) { const i = q.pop(), x = i % MW, y = (i / MW) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = I(x + dx, y + dy); if (!inb(x + dx, y + dy) || m[j] || SOLID[j]) continue; m[j] = 1; q.push(j); } }
+    return m;
+  }
+  // local 7x7 -> world, with the door side (local +y) facing dir d
+  function xf(sx, sy, d) {
+    const o = (u, v) => d[1] === 1 ? [u, v] : d[1] === -1 ? [6 - u, 6 - v] : d[0] === 1 ? [v, 6 - u] : [6 - v, u];
+    const op = (u, v) => d[1] === 1 ? [u, v] : d[1] === -1 ? [7 - u, 7 - v] : d[0] === 1 ? [v, 7 - u] : [7 - v, u];
+    return { c: (u, v) => { const [a, b] = o(u, v); return [sx + 1 + a, sy + 1 + b]; }, p: (u, v) => { const [a, b] = op(u, v); return [sx + 1 + a, sy + 1 + b]; } };
+  }
+  // find a straight 1-wide corridor from local door column dc to the main region (never touching anything else)
+  function findDoor(cx, cy, main, avoid, maxLen) {
+    maxLen = maxLen || 8;
+    const sx = OX + cx * SS, sy = OY + cy * SS, out = [];
+    for (const d of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const X = xf(sx, sy, d);
+      for (const dc of [3, 2, 4, 5]) {
+        const [x0, y0] = X.c(dc, 6); let x = x0 + d[0], y = y0 + d[1]; const cells = []; let ok = false, tgt = null;
+        for (let k = 0; k <= maxLen; k++) {
+          if (!inb(x, y)) break; const i = I(x, y);
+          if (!SOLID[i]) { if (main[i] && Math.abs(FH[i]) < 0.05 && !avoid(x, y)) { ok = cells.length >= 1; tgt = [x, y]; } break; }
+          // a corridor cell may only touch: the previous cell / the room (first), or the target (last)
+          let bad = false;
+          for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = x + ax, ny = y + ay; if (nx === x - d[0] && ny === y - d[1]) continue; if (nx === x + d[0] && ny === y + d[1]) continue;
+            if (!SOLID[I(nx, ny)]) { bad = true; break; }
+          }
+          if (bad) break;
+          cells.push([x, y]); x += d[0]; y += d[1];
+        }
+        if (ok && cells.length <= maxLen) {
+          // the cell just before the target must not open sideways onto anything but main floor
+          const [lx, ly] = cells[cells.length - 1]; let side = false;
+          for (const [ax, ay] of [[d[1], d[0]], [-d[1], -d[0]]]) { const j = I(lx + ax, ly + ay); if (!SOLID[j] && !main[j]) side = true; }
+          if (!side) out.push({ d, dc, cells, tgt });
+        }
+      }
+    }
+    return out;
+  }
+  // prefab bodies (local coords, door at the bottom, x 0..6, y 0..6). FT: crypt [crypt, crypt2, lid, blood, stone2, marble, altar]
+  function stampShrine(S, X, P0) {   // B: Weeping Shrine + the Weeping Skull false wall (P-WHIP) -> Ansel's candle
+    const E = ex(), st = 2, rpg = M.k.rpg; const Lt = [];
+    for (let v = 1; v <= 6; v++) for (let u = 2; u <= 6; u++) { const [x, y] = X.c(u, v); cellSet(S, x, y, 0, 3.0, v <= 2 ? 5 : 1, 0); }
+    const [nx, ny] = X.c(0, 3); cellSet(S, nx, ny, 0, 2.4, 6, 0);                   // the candle niche
+    const [fx, fy] = X.c(1, 3); wallSet(S, fx, fy, 12);                             // false wall (crypt WT 12 = t_cryptfalse)
+    for (const [u, v] of [[1, 1], [1, 2], [1, 4], [1, 5], [1, 6]]) { const [x, y] = X.c(u, v); wallSet(S, x, y, 2); }   // skull wall along that side
+    const [hx, hy] = X.p(2.06, 3.5);
+    if (M.k.puz) S.hooks.push({ id: 'exskull', ex: 1, x: hx, y: hy, z: 1.45, range: 4.8, minZ: -9, wall: [fx, fy], niche: [nx, ny] });
+    const [cxp, cyp] = X.p(0.5, 3.5); if (rpg && !E.tokens[st]) S.niche = { type: 'excandle', x: cxp, y: cyp };
+    const [sx2, sy2] = X.p(4.5, 1.45); if (rpg) S.shrine = { x: sx2, y: sy2, used: !!E.shrine[st], hold: 0, cool: 0 };
+    { const [x, y] = X.p(6.5, 1.4); S.spr.push({ k: 'candelabra', x, y }); }
+    const [lx, ly] = X.p(4.5, 2.5); Lt.push({ x: lx, y: ly, r: 4.4, i: 0.95, c: [1.0, 0.6, 0.28], flicker: true });
+    const [gx, gy] = X.p(2.3, 3.5); Lt.push({ x: gx, y: gy, r: 2.2, i: 0.75, c: [0.3, 1.0, 0.45] });
+    const [tx, ty] = X.p(4.5, 6.5); S.tips.push({ x: tx, y: ty, r: 1.6, t: T.skull, need: () => S.hooks.some(h => h.id === 'exskull' && !h.used) });
+    for (let v = 1; v <= 6; v++) for (let u = 2; u <= 6; u++) { const [x, y] = X.c(u, v); S.doorOK.add(I(x, y)); }
+    const b = boxOf(X, 0, 1, 6, 6); S.zones.push({ box: b, breather: true, name: 'shrine' }); S.rooms.push({ id: 'shrine', box: b, kind: 'breather', entry: X.p(4.5, 6.4) });
+    return Lt;
+  }
+  function stampTomb(S, X, combo) {   // P: Tomb-Lid Stair -> Iron Key, plus the Ossuary niche breather (Ansel + the stage's lore page)
+    // combo (only 2 free slots on this map): the shrine stands under the tomb ledge and the weeping skull wall is the west wall
+    const E = ex(), st = 2, rpg = M.k.rpg; const Lt = [];
+    for (let v = 0; v <= 6; v++) for (let u = 0; u <= 6; u++) { const [x, y] = X.c(u, v); cellSet(S, x, y, 0, 3.4, v >= 5 ? 1 : (combo && v >= 1 && v <= 2 && u >= 3 && u <= 5) ? 5 : 0, 0); }
+    if (combo) {
+      for (let v = 0; v <= 6; v++) { const [x, y] = X.c(0, v); if (v === 4) wallSet(S, x, y, 12); else wallSet(S, x, y, 2); }
+      const [nx, ny] = X.c(-1, 4); cellSet(S, nx, ny, 0, 2.4, 6, 0);
+      const [fx, fy] = X.c(0, 4); const [hx, hy] = X.p(1.06, 4.5);
+      if (M.k.puz) S.hooks.push({ id: 'exskull', ex: 1, x: hx, y: hy, z: 1.45, range: 4.8, minZ: -9, wall: [fx, fy], niche: [nx, ny] });
+      const [cxp, cyp] = X.p(-0.5, 4.5); if (rpg && !E.tokens[st]) S.niche = { type: 'excandle', x: cxp, y: cyp };
+      const [gx, gy] = X.p(1.3, 4.5); Lt.push({ x: gx, y: gy, r: 2.2, i: 0.75, c: [0.3, 1.0, 0.45] });
+      const [sx2, sy2] = X.p(4.2, 1.35); if (rpg) S.shrine = { x: sx2, y: sy2, used: !!E.shrine[st], hold: 0, cool: 0 };
+      const [tx2, ty2] = X.p(3.5, 5.6); S.tips.push({ x: tx2, y: ty2, r: 1.8, t: T.skull, need: () => S.hooks.some(h => h.id === 'exskull' && !h.used) });
+      if (M.k.puz && !S.vault) {   // a one-cell vault nook in the east wall (local col 7 is inside this slot's border; col 8 stays solid)
+        const [gx, gy] = X.c(6, 5), [vx, vy] = X.c(7, 5); const vw = vaultWT();
+        wallSet(S, gx, gy, vw == null ? 7 : vw); cellSet(S, vx, vy, 0, 2.4, 6, 0);
+        const a1 = X.p(7.5, 5.3), a2 = X.p(7.5, 5.75);
+        S.vault = { x: gx, y: gy, open: !!E.vault[st], ch: 2.4, ft: 6, wt: WT[I(gx, gy)], told: false, contents: [{ type: 'exvault', x: a1[0], y: a1[1] }, { type: 'shards', amt: 12, x: a2[0], y: a2[1] }] };
+        const [lx2, ly2] = X.p(7.5, 5.5); Lt.push({ x: lx2, y: ly2, r: 2.0, i: 1.1, c: [0.75, 0.45, 1.0] });
+        S.rooms.push({ id: 'nook', box: boxOf(X, 7, 5, 7, 5), kind: 'vault', entry: X.p(5.5, 5.5) });
+      }
+    }
+    if (M.k.puz) {
+      for (const [u, v, h] of [[6, 3, 0.42], [6, 2, 0.84], [6, 1, 1.26], [6, 0, 1.26], [4, 0, 1.26], [3, 0, 1.26]]) { const [x, y] = X.c(u, v); cellSet(S, x, y, h, 3.4, 2, 0, 8); }
+      const [kx, ky] = X.p(3.55, 0.55); if (S.vault && !E.keys[st] && !E.vault[st]) { LEVEL.pickups.push({ type: 'exkey', x: kx, y: ky }); S.keyAt = [kx, ky, 1.26]; }
+      const [tx, ty] = X.p(5.5, 4.2); S.tips.push({ x: tx, y: ty, r: 1.5, t: T.tomb });
+      const [ax, ay] = X.p(4.6, 1.2); Lt.push({ x: ax, y: ay, r: 3.0, i: 0.8, c: [0.75, 0.85, 1.0] });
+    }
+    const [ax, ay] = X.p(combo ? 2.0 : 1.5, 1.6); if (rpg) S.ansel = { x: ax, y: ay, lines: T.ansel2, quips: T.quip2, first: false };
+    const [lpx, lpy] = X.p(combo ? 1.6 : 0.6, combo ? 6.4 : 4.4); S.lorePos = [lpx, lpy];
+    for (const [u, v] of (combo ? [[2.6, 0.45]] : [[0.45, 0.45]])) { const [x, y] = X.p(u, v); S.spr.push({ k: 'candelabra', x, y }); }
+    const [wx, wy] = X.p(1.6, 2.4); Lt.push({ x: wx, y: wy, r: 4.4, i: 1.1, c: [1.0, 0.6, 0.28], flicker: true });
+    const [bx, by] = X.p(1.5, 1.5); Lt.push({ x: bx, y: by, r: 2.4, i: 0.7, c: [0.6, 0.85, 1.0] });
+    for (let v = 1; v <= 6; v++) for (let u = combo ? 1 : 0; u <= 5; u++) { const [x, y] = X.c(u, v); S.doorOK.add(I(x, y)); }
+    const b = boxOf(X, 0, 0, 6, 6); S.zones.push({ box: b, breather: true, name: 'ossuary' }); S.rooms.push({ id: 'tomb', box: b, kind: 'breather', entry: X.p(3.5, 6.4) });
+    return Lt;
+  }
+  function stampLids(S, X) {   // P: Sinking Lids (P-CRUMBLE) + a censer latch over the last gap -> the vault (V)
+    const E = ex(), st = 2; const Lt = [];
+    for (let v = 0; v <= 6; v++) for (let u = 0; u <= 6; u++) {
+      const [x, y] = X.c(u, v);
+      if (v === 6) cellSet(S, x, y, 0, 3.2, 1, 0);                                         // entry ledge
+      else if (v === 0 && u >= 3) cellSet(S, x, y, 0, 3.2, 4, 0);                          // far landing
+      else if (u <= 1 && v <= 1) cellSet(S, x, y, 0, 2.6, 6, 0);                           // the vault
+      else if ((u === 2 && v <= 2) || (u <= 1 && v === 2)) { const vw = vaultWT(); wallSet(S, x, y, u === 2 && v === 0 ? (vw == null ? 7 : vw) : 8); }   // vault walls + gate
+      else if (v === 4 && (u === 1 || u === 3 || u === 5)) { cellSet(S, x, y, 0, 3.2, 2, 0, 8); S.lids.push({ i: I(x, y), x, y, st: 'up', t: 0, h: 0 }); }
+      else { cellSet(S, x, y, -1.2, 3.2, 3, 0); S.pits.push(I(x, y)); }
+    }
+    for (let u = 0; u <= 6; u++) { const [x, y] = X.c(u, 6); S.doorOK.add(I(x, y)); }
+    const [gx, gy] = X.c(2, 0); S.vault = { x: gx, y: gy, open: !!E.vault[st], ch: 2.6, ft: 6, wt: 7, told: false, contents: [{ type: 'shards', amt: 12, at: X.p(1.5, 1.5) }, { type: 'exvault', at: X.p(0.6, 0.6) }] };
+    for (const c of S.vault.contents) { c.x = c.at[0]; c.y = c.at[1]; }
+    const [hx, hy] = X.p(5.5, 2.5); const l1 = X.p(5.5, 4.5), l2 = X.p(5.5, 0.55);
+    S.hooks.push({ id: 'censer', ex: 1, x: hx, y: hy, z: 2.0, range: 2.95, minZ: -9, lands: [{ x: l1[0], y: l1[1], z: 0 }, { x: l2[0], y: l2[1], z: 0 }], land: { x: l2[0], y: l2[1], z: 0 } });
+    const ent = X.p(3.5, 6.45); const [tx, ty] = X.p(3.5, 6.5); S.tips.push({ x: tx, y: ty, r: 1.4, t: T.lids });
+    const b = boxOf(X, 0, 0, 6, 6); S.zones.push({ box: b, pit: true, entry: ent, back: ent }); S.rooms.push({ id: 'lids', box: b, kind: 'puzzle', entry: ent });
+    const [vx, vy] = X.p(1, 1); Lt.push({ x: vx, y: vy, r: 3.0, i: 1.15, c: [0.75, 0.45, 1.0] });
+    for (const [u, v] of [[1.5, 4.0], [4.5, 3.5], [3.0, 2.0]]) { const [x, y] = X.p(u, v); Lt.push({ x, y, r: 2.8, i: 0.85, c: [0.3, 1.0, 0.45] }); }
+    for (const [u, v] of [[1.5, 4.5], [3.5, 4.5], [5.5, 4.5]]) { const [x, y] = X.p(u, v); Lt.push({ x, y, r: 1.3, i: 0.7, c: [1.0, 0.75, 0.45] }); }
+    const [ex2, ey2] = X.p(3.5, 6.3); Lt.push({ x: ex2, y: ey2, r: 3.4, i: 1.15, c: [1.0, 0.55, 0.22], flicker: true });
+    const [dx2, dy2] = X.p(4.8, 0.45); Lt.push({ x: dx2, y: dy2, r: 3.0, i: 1.05, c: [1.0, 0.55, 0.22], flicker: true });
+    for (const [u, v] of [[0.4, 6.6], [6.6, 0.4]]) { const [x, y] = X.p(u, v); S.spr.push({ k: 'candelabra', x, y }); }
+    S.lidEntry = ent;
+    return Lt;
+  }
+  function boxOf(X, u0, v0, u1, v1) { const a = X.c(u0, v0), b = X.c(u1, v1); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]) + 1, Math.max(a[1], b[1]) + 1]; }
+  function buildCatacombs(S) {
+    const R = mul(fnv((RUN.seed | 0) + ':exp01:2'));
+    const path = (LEVEL.rooms || []).filter(r => r.kind === 'path');
+    const st = LEVEL.start, gp = LEVEL.gatePath || [0, 0];
+    const roomAt = (x, y) => (LEVEL.rooms || []).find(r => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
+    const avoid = (x, y) => Math.hypot(x + 0.5 - st.x, y + 0.5 - st.y) < 5.5 || Math.hypot(x + 0.5 - gp[0], y + 0.5 - gp[1]) < 4.5 || (roomAt(x, y) && roomAt(x, y).style === 'start')
+      || (S.cells.has(I(x, y)) && !S.doorOK.has(I(x, y)));
+    const pidx = (x, y) => { let best = 0, bd = 1e9; path.forEach((r, k) => { const d = Math.hypot((r.x0 + r.x1) / 2 - x, (r.y0 + r.y1) / 2 - y); if (d < bd) { bd = d; best = k; } }); return best; };
+    const n = path.length || 1;
+    const usedSlots = new Set();
+    // candidates are recomputed after each stamp, so a room can also open off one of OUR rooms (chained wing)
+    function cands(maxLen) {
+      const main = mainRegion(), out = [];
+      for (let cy = 0; cy < 5; cy++) for (let cx = 0; cx < 5; cx++) {
+        if (usedSlots.has(cx + ',' + cy) || !slotFree(cx, cy)) continue; const doors = findDoor(cx, cy, main, avoid, maxLen); if (!doors.length) continue;
+        const door = doors[(R() * Math.min(doors.length, 3)) | 0]; const mine = S.cells.has(I(door.tgt[0], door.tgt[1]));
+        const k = mine ? (S.built.find(b => b.cellsHas && b.cellsHas(I(door.tgt[0], door.tgt[1]))) || { k: pidx(door.tgt[0], door.tgt[1]) }).k : pidx(door.tgt[0], door.tgt[1]);
+        const rm = roomAt(door.tgt[0], door.tgt[1]);
+        out.push({ cx, cy, door, k, mine, elite: !!(rm && rm.kind === 'elite'), r: R() });
+      }
+      if (!out.length && !maxLen) return cands(13);   // nothing close: allow a longer secret passage
+      return out;
+    }
+    const c0 = cands(); M.lastCands = c0.length;
+    M.lastFree = []; for (let cy = 0; cy < 5; cy++) for (let cx = 0; cx < 5; cx++) if (slotFree(cx, cy)) M.lastFree.push([cx, cy]);
+    const tries = M.k.puz ? [[['lids', 0.5], ['tomb', 0.85], ['shrine', 0.3]], [['tomb', 0.85], ['lids', 0.5], ['shrine', 0.3]], [['tomb', 0.85], ['shrine', 0.3], ['lids', 0.5]], [['lids', 0.45], ['combo', 0.8]], [['combo', 0.8], ['lids', 0.45]], [['combo', 0.7]]] : [[['tomb', 0.85], ['shrine', 0.3]], [['combo', 0.7]]];
+    let Lt = [];
+    for (const order of tries) {
+      Lt = []; let okAll = true;
+      for (const [kind, want] of order) {
+        const cs = cands(); let c = null, bs = 1e9;
+        for (const q of cs) { const sc = Math.abs(q.k / n - want) + (q.elite ? 0.15 : 0) + (q.mine ? 0.12 : 0) + q.r * 0.05; if (sc < bs) { bs = sc; c = q; } }
+        if (!c) { okAll = false; break; }
+        const sx = OX + c.cx * SS, sy = OY + c.cy * SS, X = xf(sx, sy, c.door.d); const before = new Set(S.cells);
+        try {
+          const lt = kind === 'shrine' ? stampShrine(S, X) : kind === 'tomb' ? stampTomb(S, X) : kind === 'combo' ? stampTomb(S, X, true) : stampLids(S, X);
+          for (const [x, y] of c.door.cells) cellSet(S, x, y, 0, 2.7, 1, 0);
+          const mineCells = new Set([...S.cells].filter(i => !before.has(i)));
+          S.built.push({ kind, slot: [c.cx, c.cy], door: c.door.tgt, k: c.k, chained: c.mine, cellsHas: i => mineCells.has(i) });
+          usedSlots.add(c.cx + ',' + c.cy); Lt.push(...lt);
+        } catch (e) { fail('stamp ' + kind, e); okAll = false; break; }
+      }
+      if (okAll) break;
+      // roll back this attempt completely and try the smaller packing
+      undo(S); usedSlots.clear(); LEVEL.pickups = LEVEL.pickups.filter(p => !(p.type === 'exkey' || p.type === 'excandle'));
+      const fresh = newS(2); for (const k of Object.keys(fresh)) S[k] = fresh[k]; cnt('repack');
+    }
+    for (const b of S.built) delete b.cellsHas;
+    if (!S.keyAt && S.vault && !ex().keys[2] && !ex().vault[2] && S.lidEntry && M.k.puz) { LEVEL.pickups.push({ type: 'exkey', x: S.lidEntry[0], y: S.lidEntry[1] }); S.keyAt = [S.lidEntry[0], S.lidEntry[1], 0]; cnt('keyFallback'); }
+    for (const r of S.rooms) { const b = r.box; Lt.push({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, r: 5.2, i: 0.55, c: [0.85, 0.8, 0.95], nolos: false }); }
+    addLights(Lt, S);
+  }
+  // the corridor may leave the room from local column 2..5 of row 6; every prefab keeps those row-6 cells open.
+
+  // ================================================================ build hook
+  function build() {
+    try {
+      M.why = [typeof LEVEL, RUN.on, RUN.hub, inFloor(), abyssOn(), stageOf(), LEVEL && LEVEL.kind].join(',');
+      if (typeof LEVEL === 'undefined' || !RUN.on || RUN.hub || inFloor() || abyssOn()) return;
+      ensureArt();
+      const st = stageOf(); if (st !== 1 && st !== 2) return;
+      ex();
+      if (st === 1 && LEVEL.kind !== 'castle') return; if (st === 2 && LEVEL.kind !== 'crypt') return;
+      const S = newS(st); LEVEL.exp01 = S;
+      if (st === 1) buildNave(S); else buildCatacombs(S);
+      // our hooks: keep a censer at hooks[1] (the engine draws the pendulum + latch line for hooks[1])
+      LEVEL.hooks = LEVEL.hooks || [];
+      for (const h of S.hooks) LEVEL.hooks.push(h);
+      orderHooks(S);
+      if (!LEVEL.props) LEVEL.props = [];
+      for (const s of S.spr) if (s.k === 'candelabra') LEVEL.props.push({ type: 'candelabra', x: s.x, y: s.y, z: 0, ex: 1 });
+      cnt('build' + st);
+    } catch (e) { fail('build', e); }
+  }
+  const DUMMY = { id: 'exdummy', ex: 1, used: true, x: -99, y: -99, z: -99, range: 0, minZ: 99 };
+  function orderHooks(S) {
+    const H = LEVEL.hooks; if (!H || P.latch) return; const cen = H.filter(h => h.id === 'censer' && h.ex);
+    if (!cen.length) { const k = H.findIndex(h => h.ex && h !== DUMMY); if (k === 1) { LEVEL.hooks = [H[1], H[0], ...H.slice(2)]; } return; }
+    let best = cen[0], bd = 1e9; for (const h of cen) { const d = Math.hypot(h.x - P.x, h.y - P.y); if (d < bd) { bd = d; best = h; } }
+    if (H[1] === best) return;
+    const rest = H.filter(h => h !== best && h !== DUMMY); const first = rest.length ? rest.shift() : DUMMY;
+    LEVEL.hooks = [first, best, ...rest];
+  }
+  if (typeof buildStage === 'function') { const _bs = buildStage; buildStage = function () { const r = _bs.apply(this, arguments); build(); return r; }; copy(_bs, buildStage); }
+  // m35 strips any 'censer' hook every 250 ms; ours are the puzzle latches the owner asked back (we strip the old one ourselves)
+  try { if (window.M35 && M35.k) M35.k.latch = true; } catch (e) { }
+
+  // ---------------------------------------------------------------- latch + skull
+  if (typeof triggerHook === 'function') {
+    const _th = triggerHook;
+    triggerHook = function (h) {
+      try {
+        if (h && h.ex && h.id === 'censer' && h.lands) { let b = h.lands[0], bd = -1; for (const l of h.lands) { const d = Math.hypot(l.x - P.x, l.y - P.y); if (d > bd) { bd = d; b = l; } } h.land = b; cnt('latch'); try { const S = L(); if (S && S.lids.some(l => l.x === Math.floor(b.x) && l.y === Math.floor(b.y))) S.lidGrace = (G.time || 0) + 1.85; } catch (e) { } }
+        if (h && h.id === 'exskull') { openSkull(h); return; }
+      } catch (e) { fail('hook', e); }
+      return _th.apply(this, arguments);
+    }; copy(_th, triggerHook);
+  }
+  function openSkull(h) {
+    const S = L(); if (!S || h.used) return; h.used = true; const [x, y] = h.wall;
+    try { SFX.play('latch'); SFX.ev('secret_wall', 1, ['stone']); SFX.play('stone'); } catch (e) { }
+    sparks(h.x, h.y, h.z, 24, RGB(120, 255, 150)); G.shake += 3;
+    animCell(x, y, 2.4, 0, 0.8, () => { const i = I(x, y); WT[i] = 0; FT[i] = 6; CH[i] = 2.4; });
+    if (S.niche) { const p = mkPickup(S.niche.type, S.niche.x, S.niche.y); p.drop = false; G.pickups.push(p); }
+    toast(T.skullopen[0], T.skullopen[1], '#a0ffb0', 3); cnt('skull');
+    LEVEL.hooks = LEVEL.hooks.map(q => q === h ? DUMMY : q); orderHooks(S);
+  }
+
+  if (typeof newRun === 'function') { const _nr = newRun; newRun = function () { try { delete RUN.exp; } catch (e) { } return _nr.apply(this, arguments); }; copy(_nr, newRun); }
+  if (typeof toast === 'function') { const _tf = toast; toast = function (t1) { try { if (t1 === 'The blood sea spits you back out.') { const S = L(); if (S && S.st === 2 && S.zones.some(z => z.pit && inBox(z.box, P.x, P.y))) { arguments[0] = T.fall[0]; arguments[1] = T.fall[1]; } } } catch (e) { } return _tf.apply(this, arguments); }; copy(_tf, toast); }
+  // ---------------------------------------------------------------- per frame
+  let lastSt = -1;
+  const inBox = (b, x, y) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
+  function tick(dt) {
+    const S = L();
+    // pacts end at the boss gate (and never cross a stage)
+    try {
+      const E = RUN.exp;
+      if (E && E.pact) {
+        const g = LEVEL.doors && LEVEL.doors.gate;
+        if (E.pact.st !== stageOf() || (g && g.state === 'sealed')) { const was = E.pact.st === stageOf(); E.pact = null; if (was) toast(T.pactend[0], T.pactend[1], '#d0b0ff', 2.6); cnt('pactEnd'); }
+      }
+    } catch (e) { fail('pact', e); }
+    try { if (stageOf() === 1 && LEVEL.hooks && LEVEL.hooks.some(h => h && h.id === 'censer' && !h.ex)) { LEVEL.hooks = LEVEL.hooks.filter(h => !(h && h.id === 'censer' && !h.ex)); if (P.latch && !(LEVEL.hooks[1] && LEVEL.hooks[1].ex)) P.latch = null; cnt('stripCenser'); } } catch (e) { }
+    if (!S || G.state !== 'play' || G.paused) return;
+    const t = G.time || 0;
+    orderHooks(S);
+    // the stage lore page waits in our room (vault / Ossuary niche)
+    if (!S.loreDone && S.lorePos && window.M9 && M9.lorePk && !M9.lorePk.taken && M9.lorePk.lore === 's' + S.st && G.pickups.includes(M9.lorePk)) {
+      const pk = M9.lorePk; pk.x = S.lorePos[0]; pk.y = S.lorePos[1]; pk.z = floorAt(pk.x, pk.y); pk.vz = 0; pk.drop = false; S.loreDone = true; cnt('loreMoved');
+    }
+    // tips (one-time toasts, like level signs)
+    for (const tp of S.tips) if (!tp.shown && (!tp.need || tp.need()) && Math.hypot(P.x - tp.x, P.y - tp.y) < tp.r) { tp.shown = true; toast(tp.t[0], tp.t[1], '#ffe9a0', 4.5); }
+    // breathers: RESPITE once; foes never wander in
+    for (const zn of S.zones) {
+      if (zn.breather && !zn.told && inBox(zn.box, P.x, P.y)) { zn.told = true; if (M.k.rpg || M.k.puz) toast(T.respite[0], T.respite[1], '#a0e0ff', 2.6); cnt('respite'); }
+    }
+    for (const e of G.enemies) {
+      if (!e.alive || (e.d && e.d.boss)) continue;
+      const i = cellAt(e.x, e.y); const inside = i >= 0 && S.cells.has(i);
+      if (inside && e.exPrev) { e.x = e.exPrev[0]; e.y = e.exPrev[1]; } else if (!inside) e.exPrev = [e.x, e.y];
+    }
+    // plates + timed gates
+    for (const pl of S.plates) {
+      const on = Math.floor(P.x) === pl.x && Math.floor(P.y) === pl.y && P.z - FH[I(pl.x, pl.y)] < 0.15;
+      const g = S.gates.find(q => q.id === pl.gate);
+      if (on && !pl.down) { pl.down = true; FH[I(pl.x, pl.y)] = 0; try { SFX.play('block', 0.5); } catch (e) { } if (g && g.state === 'closed') openGate(g); else if (g && g.state === 'open') g.t = 0; }
+      if (!on && pl.down) { pl.down = false; FH[I(pl.x, pl.y)] = 0.04; }
+    }
+    for (const g of S.gates) {
+      if (g.state !== 'open') continue;
+      if (inBox(g.inside, P.x, P.y)) { if (!g.latched) { g.latched = true; cnt('gateLatched'); } continue; }
+      if (g.latched) continue;
+      const prev = g.t; g.t += dt; if (Math.floor(prev) !== Math.floor(g.t) && g.t < g.dur) { try { SFX.play('glint', 0.25 + 0.1 * Math.floor(g.t)); } catch (e) { } }
+      const inCell = Math.floor(P.x) === g.x && Math.floor(P.y) === g.y;
+      if (g.t >= g.dur && !inCell) closeGate(g);
+    }
+    // vault door: opens if you carry this stage's key
+    const V = S.vault;
+    if (V && !V.open) {
+      const d = Math.hypot(P.x - V.x - 0.5, P.y - V.y - 0.5);
+      if (d < 1.25) {
+        if (RUN.exp.keys[S.st]) openVault(S, V);
+        else if (!V.told) { V.told = true; toast(T.locked[0], T.locked[1], '#c8b0c0', 3); try { SFX.play('block', 0.4); } catch (e) { } }
+      } else if (d > 2.5) V.told = false;
+    }
+    // sinking lids
+    const onCell = cellAt(P.x, P.y);
+    for (const lid of S.lids) {
+      if (M.freezeLids) break;
+      const standing = onCell === lid.i && P.z - FH[lid.i] < 0.12;
+      if (lid.st === 'up' && standing && !(S.lidGrace && t < S.lidGrace)) { lid.st = 'warn'; lid.t = 0; try { SFX.play('rattle', 0.45); } catch (e) { } }
+      if (lid.st === 'warn') { lid.t += dt; FH[lid.i] = -0.03 * Math.sin(lid.t * 60) * (lid.t / 0.6); if (lid.t >= 0.6) { lid.st = 'sink'; lid.t = 0; try { SFX.play('stone', 0.5); } catch (e) { } dust(lid.x + 0.5, lid.y + 0.5, 0, 6); } }
+      else if (lid.st === 'sink') { lid.t += dt; FH[lid.i] = -1.2 * Math.min(1, lid.t / 0.35); if (lid.t >= 4.0) { lid.st = 'rise'; lid.t = 0; } }
+      else if (lid.st === 'rise') { lid.t += dt; const onTop = standing || (Math.floor(P.x) === lid.x && Math.floor(P.y) === lid.y); if (onTop && P.z < -0.2) { lid.t = 0; continue; } FH[lid.i] = -1.2 * (1 - Math.min(1, lid.t / 0.5)); if (lid.t >= 0.5) { lid.st = 'up'; FH[lid.i] = 0; } }
+    }
+    // falls in our pit rooms: respawn at the room's entry ledge, never on a lid / never stranded past a gap
+    for (const zn of S.zones) {
+      if (!zn.pit) continue;
+      if (P.lastSafe && (inBox(zn.box, P.x, P.y) || (onCell >= 0 && S.pits.includes(onCell)))) { P.lastSafe.x = zn.back[0]; P.lastSafe.y = zn.back[1]; if ('z' in P.lastSafe) P.lastSafe.z = floorAt(zn.back[0], zn.back[1]); }
+    }
+    // the shrine: stand in front of it for 0.8 s
+    const SH = S.shrine;
+    if (SH && !SH.used) {
+      const d = Math.hypot(P.x - SH.x, P.y - SH.y), mv = Math.hypot(P.vx || 0, P.vy || 0);
+      if (SH.cool > 0) { if (d > 1.6) SH.cool = 0; }
+      else if (d < 1.05 && P.onGround !== false) { SH.hold = mv < 1.4 ? SH.hold + dt : Math.max(0, SH.hold - dt * 2); if (SH.hold >= 0.8) { SH.hold = 0; SH.cool = 1; openPick('shrine', shrineCards()); cnt('shrineOpen'); } }
+      else SH.hold = Math.max(0, SH.hold - dt * 3);
+      if (RUN.exp.shrine[S.st]) SH.used = true;
+    }
+    // Ansel: lines on approach, the errand on the first meeting, a quip later
+    const A = S.ansel;
+    if (A) {
+      const d = Math.hypot(P.x - A.x, P.y - A.y);
+      if (!A.said && d < 2.6) { A.said = true; A.saidT = t; toast(A.lines[0], A.lines[1], '#b8e8ff', 5); try { SFX.play('ghost', 0.35); } catch (e) { } const E = ex(); if (A.first && !E.met.errand) { E.met.errand = 1; setTimeout(() => { try { toast(T.errand[0], T.errand[1], '#ffd890', 4); } catch (e) { } }, 2600); } cnt('ansel'); }
+      if (A.said && !A.quipped && d < 2.6 && t - A.saidT > 9) { A.quipped = true; const q = A.quips[(RUN.seed >>> 0) % A.quips.length]; toast('ANSEL', q, '#b8e8ff', 3.6); }
+    }
+  }
+  function openGate(g) { g.state = 'open'; g.t = 0; animCell(g.x, g.y, g.ch, 0, 0.45); try { SFX.ev('door', 1, ['stone']); SFX.play('stone'); } catch (e) { } toast(T.gateopen[0], T.gateopen[1], '#a0ffd0', 2.6); cnt('gateOpen'); }
+  function closeGate(g) { g.state = 'closed'; const i = I(g.x, g.y); animCell(g.x, g.y, 0, g.ch, 0.4, () => { SOLID[i] = 1; FH[i] = 99; }); try { SFX.play('stone'); } catch (e) { } toast(T.gateshut[0], T.gateshut[1], '#c8b0c0', 2.4); cnt('gateShut'); }
+  function openVault(S, V) {
+    V.open = true; const E = ex(); E.vault[S.st] = 1; delete E.keys[S.st]; const i = I(V.x, V.y);
+    animCell(V.x, V.y, V.ch, 0, 0.9, () => { WT[i] = 0; FT[i] = V.ft; CH[i] = V.ch; });
+    try { SFX.ev('door', 1, ['stone']); SFX.play('stone'); SFX.play('secret', 0.7); } catch (e) { }
+    G.shake += 3; toast(T.vault[0], T.vault[1], '#d8b0ff', 3.4);
+    for (const c of V.contents) { const p = mkPickup(c.type, c.x, c.y); p.drop = false; p.amt = c.amt; G.pickups.push(p); }
+    ach('exlocksmith'); row(S.st, 'vault'); try { const s = SV(); s.vaults['s' + S.st] = (s.vaults['s' + S.st] | 0) + 1; } catch (e) { }
+    cnt('vault');
+  }
+  if (window.M9 && M9.on) M9.on('tick', dt => { try { tick(dt); } catch (e) { fail('tick', e); } });
+  // the saved vault state on a rebuilt stage (Save & Quit / resume): door already open, nothing to re-farm
+  function restoreOpen() { const S = L(); if (!S || S.restored) return; S.restored = true; const V = S.vault; if (V && V.open) { const i = I(V.x, V.y); SOLID[i] = 0; FH[i] = 0; WT[i] = 0; FT[i] = V.ft; CH[i] = V.ch; } }
+  if (window.M9 && M9.on) M9.on('tick', () => { try { restoreOpen(); } catch (e) { } });
+
+  // ---------------------------------------------------------------- sprites
+  if (typeof collectSprites === 'function') {
+    const _cs = collectSprites;
+    collectSprites = function (cam) {
+      const S0 = _cs.apply(this, arguments);
+      try {
+        const S = L(); if (!S || G.state !== 'play' && G.state !== 'pick') return S0; ensureArt();
+        const t = G.t || 0, gl = (x, y, z, w, h, al, c) => S0.push({ tex: 'glow_w', x, y, z, w, h, add: true, alpha: al, lit: false, tint: [c[0], c[1], c[2], 1] });
+        const rx = -Math.sin(cam.ang), ry = Math.cos(cam.ang);
+        if (S.shrine && Engine.tex.m20_oath) { const O = S.shrine, z0 = floorAt(O.x, O.y), c = O.used ? [120, 110, 120] : [255, 190, 110]; S0.push({ tex: 'm20_oath', x: O.x, y: O.y, z: z0, w: 0.8, h: 1.34, lit: true, glow: O.used ? 0 : 0.12 }); gl(O.x, O.y, z0 + 1.3, 0.55 + 0.06 * Math.sin(t * 9), 0.75 + 0.1 * Math.sin(t * 7), O.used ? 0.15 : 0.5, c); if (!O.used) gl(O.x, O.y, z0 + 0.05, 1.1, 0.3, 0.25 + 0.2 * Math.min(1, O.hold / 0.8), c); }
+        if (S.ansel && Engine.tex.s_m20_ansel) { const A = S.ansel, tx = Engine.tex.s_m20_ansel, h = 1.2, w = h * tx.w / tx.h, z0 = floorAt(A.x, A.y) + 0.04 * Math.sin(t * 1.6 + A.x); gl(A.x, A.y, z0 + h * 0.1, w * 1.5, h * 1.15, 0.2, [150, 210, 255]); S0.push({ tex: 's_m20_ansel', x: A.x, y: A.y, z: z0, w, h, alpha: 0.9, glow: 0.12, rim: 0.4, npc: 1 }); }
+        for (const lid of S.lids) {   // lids read as stone slabs over the pit: a warm rim, red while they shake
+          const z = FH[lid.i], cx = lid.x + 0.5, cy = lid.y + 0.5, warn = lid.st === 'warn', down = lid.st === 'sink' && lid.t > 0.3;
+          if (down) continue; const c = warn ? [255, 70, 50] : [255, 190, 100], a = warn ? 0.6 + 0.3 * Math.sin(t * 40) : 0.32 + 0.06 * Math.sin(t * 2 + lid.x);
+          gl(cx, cy, z + 0.02, 1.15, 0.16, a, c); gl(cx, cy, z + 0.05, 0.6, 0.3, a * 0.5, c);
+        }
+        if (S.st === 1) for (const i of S.pits) { const x = i % MW + 0.5, y = ((i / MW) | 0) + 0.5; gl(x, y, -0.35, 1.1, 0.9, 0.22 + 0.05 * Math.sin(t * 2 + x), [255, 40, 50]); }
+        for (const pl of S.plates) { const g = S.gates.find(q => q.id === pl.gate); const live = g && g.state === 'open' && !g.latched; gl(pl.x + 0.5, pl.y + 0.5, FH[I(pl.x, pl.y)] + 0.03, 1.05, 0.3, live ? 0.6 + 0.25 * Math.sin(t * 10) : 0.4 + 0.12 * Math.sin(t * 3), live ? [120, 255, 170] : [255, 200, 90]); gl(pl.x + 0.5, pl.y + 0.5, 0.25, 0.5, 0.5, live ? 0.3 : 0.18 + 0.08 * Math.sin(t * 3), live ? [120, 255, 170] : [255, 220, 120]); }
+        for (const h of LEVEL.hooks) if (h.id === 'exskull' && !h.used) { S0.push({ tex: 'skullgreen', x: h.x, y: h.y, z: h.z - 0.18, w: 0.36, h: 0.36, lit: false, glow: 0.6 }); gl(h.x, h.y, h.z - 0.2, 0.8, 0.8, 0.35 + 0.15 * Math.sin(t * 4), [90, 255, 140]); }
+        // more than one censer in a stage: the engine draws hooks[1]; we draw the others the same way
+        for (const h of LEVEL.hooks) if (h.ex && h.id === 'censer') { const d = Math.hypot(h.x - P.x, h.y - P.y); if (d < h.range + 4) { const k = Math.max(0, Math.min(1, (h.range + 4 - d) / 3)); gl(h.x, h.y, h.z - 0.55, 1.3, 1.3, (0.16 + 0.1 * Math.sin(t * 4)) * k, [255, 200, 90]); gl(h.x, h.y, h.z + 0.02, 0.35, 0.35, 0.5 * k, [255, 230, 150]); } }
+        for (let k = 2; k < LEVEL.hooks.length; k++) { const h = LEVEL.hooks[k]; if (h.id !== 'censer' || !h.ex) continue; const sw = Math.sin(t * 0.9 + h.x) * 0.04; S0.push({ tex: 'censer', x: h.x + sw, y: h.y, z: h.z - 0.75, w: 0.3, h: 0.95, glow: 0.1 }); }
+        if (S.vault && !S.vault.open && RUN.exp.keys[S.st]) { const V = S.vault; gl(V.x + 0.5, V.y + 0.5, 1.0, 1.2, 1.6, 0.18 + 0.08 * Math.sin(t * 4), [200, 210, 255]); }
+      } catch (e) { fail('sprites', e); }
+      return S0;
+    }; copy(_cs, collectSprites);
+  }
+
+  // ---------------------------------------------------------------- HUD: pact, key, shrine prompt, gate timer
+  if (window.M8DRAW) M8DRAW.push(function (ctx) {
+    try {
+      if (G.state !== 'play' || G.paused || !RUN.on || RUN.hub) return false;
+      let drew = false; const E = RUN.exp; const S = L();
+      const pk = pact(); if (pk) { text(ctx, pk === 'blood' ? 'BLOOD PACT  +12% DMG' : 'CURSE PACT  FOES +25%', W - 6, 80, pk === 'blood' ? '#ff8080' : '#c890ff', 'right', 0.75); drew = true; }
+      if (E && E.keys && E.keys[stageOf()]) { text(ctx, 'IRON KEY', W - 6, 90, '#c8d4ec', 'right', 0.75); drew = true; }
+      if (S && S.shrine && !S.shrine.used && S.shrine.cool <= 0) { const d = Math.hypot(P.x - S.shrine.x, P.y - S.shrine.y); if (d < 2.2) { panel(ctx, 'WAYSIDE SHRINE', 'Stand here a moment to pray', '#ffd090', S.shrine.hold); drew = true; } }
+      if (S && !P.latch) {   // whip-swing spot cue: what to press, right under the crosshair
+        let near = null, nd = 1e9; for (const h of LEVEL.hooks) if (h.ex && (h.id === 'censer' || (h.id === 'exskull' && !h.used))) { const d = Math.hypot(h.x - P.x, h.y - P.y); if (d < h.range && d < nd && Math.cos(Math.atan2(h.y - P.y, h.x - P.x) - P.ang) > 0.55 && losCells(P.x, P.y, h.x, h.y) && !S.rooms.some(r => r.kind === 'vault' && inBox(r.box, P.x, P.y))) { nd = d; near = h; } }
+        if (near) {
+          const aim = typeof hookInAim === 'function' ? hookInAim() : null, sw = near.id === 'censer';
+          // aimed: the engine already prints RMB: WHIP / TAB: SWAP TO WHIP under the bracket. Not aimed: tell them it's a swing spot.
+          const msg = aim ? null : sw ? 'WHIP SWING POINT  -  AIM AT THE CENSER' : 'A WEEPING SKULL  -  CRACK IT WITH THE WHIP', col = '#ffe080';
+          if (msg) { text(ctx, msg, W / 2, H / 2 + 44, col, 'center', 0.7); drew = true; }
+        }
+      }
+      if (S) for (const g of S.gates) if (g.state === 'open' && !g.latched) { const s = Math.max(0, Math.ceil(g.dur - g.t)); text(ctx, 'VESTRY GATE  ' + s, W / 2, H - 92, s <= 2 ? '#ff9080' : '#a0ffd0', 'center', 1); drew = true; }
+      return drew;
+    } catch (e) { fail('hud', e); return false; }
+  });
+  function panel(ctx, t1, t2, col, hold) {
+    if (window.M21X && M21X.textfix && M21X.panelFit) return M21X.panelFit(ctx, t1, t2, col, hold);
+    const y = H - 78; ctx.save(); ctx.fillStyle = 'rgba(6,1,12,0.92)'; ctx.fillRect(W / 2 - 168, y - 6, 336, 36); ctx.strokeStyle = 'rgba(200,160,70,0.7)'; ctx.strokeRect(W / 2 - 167.5, y - 5.5, 335, 35); ctx.restore();
+    text(ctx, t1, W / 2, y, col, 'center', 1); text(ctx, t2, W / 2, y + 13, '#f2eadc', 'center', 0.8);
+    if (hold > 0.02) { const k = Math.min(1, hold / 0.8); ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(W / 2, H / 2, 9, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke(); ctx.restore(); }
+  }
+
+  // ---------------------------------------------------------------- feats
+  (function featPoll(n) { try { if (window.ACH && ACH.list) { if (!ACH.list.find(a => a.id === 'exlocksmith')) ACH.list.push({ id: 'exlocksmith', n: 'LOCKSMITH', d: 'Open a vault with an Iron Key.' }); return; } } catch (e) { } if ((n || 0) < 100) setTimeout(() => featPoll((n || 0) + 1), 200); })();
+
+  // ---------------------------------------------------------------- story swap (?exp01story=0 keeps the old text)
+  if (M.k.story) {
+    const apply = () => {
+      try {
+        if (!window.M9 || !M9.SCENES) return false;
+        for (const k of ['intro', 'ending', 'm13alt']) { const sc = M9.SCENES[k]; if (!sc) continue; if (!sc._ex) { sc._ex = sc.map(p => p.lines.slice()); } sc.forEach((p, i) => { if (STORY[k][i]) p.lines = STORY[k][i].slice(); }); }
+        if (M9.LINES) for (const k of Object.keys(STORY.lines)) M9.LINES[k] = STORY.lines[k].slice();
+        if (typeof BOSSREG !== 'undefined') for (const k of Object.keys(STORY.gate)) if (BOSSREG[k]) BOSSREG[k].gate = STORY.gate[k];
+        return !!M9.SCENES.m13alt || Date.now() - t0 > 8000;
+      } catch (e) { fail('story', e); return true; }
+    };
+    const t0 = Date.now(); (function p() { if (!apply()) setTimeout(p, 250); })();
+    let introN = 0;
+    if (typeof toast === 'function') { const _to = toast; toast = function (t1, t2) {
+      try {
+        if (typeof t2 === 'string' && STORY.remap[t2]) arguments[1] = STORY.remap[t2];
+        if (introN > 0) { introN = 0; const n = stageOf(), cfg = RUN.cfg || {}; if (!RUN.hub && !abyssOn() && !cfg.endless && STORY.toast[n]) { arguments[1] = STORY.toast[n]; cnt('introToast'); } }
+      } catch (e) { }
+      return _to.apply(this, arguments); }; copy(_to, toast); }
+    const hookIntro = () => {
+      if (typeof stageIntro !== 'function') return false;
+      const _si = stageIntro;
+      stageIntro = function () {
+        introN = 1; let r; try { r = _si.apply(this, arguments); } finally { introN = 0; }
+        try {
+          const n = stageOf(), cfg = RUN.cfg || {};
+          const lo = abyssOn() || cfg.endless ? STORY.lore.abyss : STORY.lore[n];
+          if (lo && window.M31 && M31.LO && M31.LO.s) M31.LO.s = lo;
+        } catch (e) { fail('intro', e); }
+        return r;
+      }; copy(_si, stageIntro); return true;
+    };
+    setTimeout(() => { if (!hookIntro()) setTimeout(hookIntro, 1000); }, 0);
+  }
+  // debug launches (?stage=N) can start the run while later scripts are still loading: rebuild once so the stage has the rooms
+  (function late(n) {
+    try {
+      if (typeof G !== 'undefined' && RUN.on && G.state === 'play' && typeof LEVEL !== 'undefined' && !LEVEL.exp01 && (stageOf() === 1 || stageOf() === 2) && !RUN.hub && window.DEBUGRUN && (G.time || 0) < 5) {
+        const hp = P.hp, mh = P.maxhp; newGame(); P.maxhp = mh; P.hp = hp; try { if (window.M9 && M9.emit) M9.emit('stage'); } catch (e) { } cnt('lateBuild'); return;
+      }
+    } catch (e) { fail('late', e); }
+    if ((n || 0) < 40) setTimeout(() => late((n || 0) + 1), 150);
+  })();
+  // ---------------------------------------------------------------- reachability / softlock checker (tests + build guard)
+  // A cell graph using the real physics budget: step/jump up <= 0.66 (apex), straight jumps over 1-2 lower cells
+  // (run 5.7 t/s * 0.68 s air = 3.9 t), latch swings from any cell that can aim the censer, key -> vault gate,
+  // skull -> false wall. Pits in our rooms respawn you at the room's entry ledge.
+  M.reach = function () {
+    const S = L(); if (!S) return { none: 1 };
+    const N = MW * MH, open = i => !SOLID[i], pitI = i => FH[i] < -0.9, stand = i => open(i) && !pitI(i);
+    const lidSet = new Set(S.lids.map(l => l.i)); const hs = i => lidSet.has(i) ? 0 : FH[i];
+    const gateI = S.vault ? I(S.vault.x, S.vault.y) : -1, skull = LEVEL.hooks.find(h => h.id === 'exskull'), wallI = skull && skull.wall ? I(skull.wall[0], skull.wall[1]) : -1;
+    const backOf = i => { const z = S.zones.find(zn => zn.pit && inBox(zn.box, i % MW + 0.5, ((i / MW) | 0) + 0.5)); return z ? cellAt(z.back[0], z.back[1]) : -1; };
+    function nbrs(i, haveKey, wallOpen) {
+      const out = [], x = i % MW, y = (i / MW) | 0, h = hs(i);
+      const pass = j => (open(j) || (j === gateI && haveKey) || (j === wallI && wallOpen) || S.gates.some(g => I(g.x, g.y) === j));
+      const hj = j => (j === gateI || j === wallI || S.gates.some(g => I(g.x, g.y) === j)) ? 0 : hs(j);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const j = I(x + dx, y + dy); if (!inb(x + dx, y + dy)) continue;
+        if (pass(j)) { if (pitI(j) && j !== gateI && j !== wallI && !lidSet.has(j)) { const b = backOf(j); if (b >= 0) out.push(b); } else if (hj(j) - h <= 0.62) out.push(j); }
+        for (let g = 1; g <= 2; g++) {   // jump over g cells
+          const k = I(x + dx * (g + 1), y + dy * (g + 1)); if (!inb(x + dx * (g + 1), y + dy * (g + 1))) break;
+          let ok = true; for (let q = 1; q <= g; q++) { const m = I(x + dx * q, y + dy * q); if (!open(m) || FH[m] > h + 0.3) ok = false; }
+          if (!ok) break; if (pass(k) && !(pitI(k) && !lidSet.has(k)) && hj(k) - h <= (g === 1 ? 0.55 : 0.3)) out.push(k);
+        }
+      }
+      for (const hk of LEVEL.hooks) {
+        if (hk.id !== 'censer' || !hk.ex || !hk.lands) continue;
+        const cx = x + 0.5, cy = y + 0.5, hd = Math.hypot(hk.x - cx, hk.y - cy), dz = hk.z - (h + 0.62);
+        if (Math.hypot(hd, dz) > hk.range || Math.atan2(dz, hd) > 0.84 || !losCells(cx, cy, hk.x, hk.y)) continue;
+        let b = hk.lands[0], bd = -1; for (const l of hk.lands) { const d = Math.hypot(l.x - cx, l.y - cy); if (d > bd) { bd = d; b = l; } }
+        out.push(cellAt(b.x, b.y));
+      }
+      return out;
+    }
+    function bfs(src, key, wall) { const seen = new Uint8Array(N); const q = [src]; seen[src] = 1; while (q.length) { const i = q.shift(); for (const j of nbrs(i, key, wall)) if (j >= 0 && !seen[j]) { seen[j] = 1; q.push(j); } } return seen; }
+    const start = cellAt(LEVEL.start.x, LEVEL.start.y);
+    let wallOpen = false, key = false, R = bfs(start, false, false);
+    for (let it = 0; it < 3; it++) {
+      if (skull && !wallOpen) { const hc = cellAt(skull.x, skull.y); if (R[hc] || [[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dy]) => R[cellAt(skull.x + dx * 0.6, skull.y + dy * 0.6)])) wallOpen = true; }
+      if (S.keyAt && !key && R[cellAt(S.keyAt[0], S.keyAt[1])]) key = true;
+      R = bfs(start, key, wallOpen);
+    }
+    const res = { key: S.keyAt ? !!R[cellAt(S.keyAt[0], S.keyAt[1])] : null, vault: S.vault ? !!(S.vault.contents || []).every(c => R[cellAt(c.x, c.y)]) : null,
+      shrine: S.shrine ? !!R[cellAt(S.shrine.x, S.shrine.y)] : null, ansel: S.ansel ? !!R[cellAt(S.ansel.x, S.ansel.y)] : null,
+      candle: S.niche ? !!R[cellAt(S.niche.x, S.niche.y)] : (stageOf() === 1 ? !!R[cellAt(32.5, 12.5)] : null), lore: S.lorePos ? !!R[cellAt(S.lorePos[0], S.lorePos[1])] : null,
+      gate: LEVEL.gatePath ? !!R[cellAt(LEVEL.gatePath[0], LEVEL.gatePath[1])] : !!R[cellAt(17.5, 10.5)], soft: [] };
+    // softlock: from every reachable cell of ours you can get back to the start (with the key/wall state you'd have)
+    for (const i of S.cells) { if (!R[i] || !stand(i)) continue; const B = bfs(i, key, wallOpen); if (!B[start]) res.soft.push([i % MW, (i / MW) | 0]); }
+    res.ok = res.soft.length === 0 && res.gate !== false && [res.key, res.vault, res.shrine, res.ansel, res.candle, res.lore].every(v => v !== false);
+    return res;
+  };
+  M.preHash = () => {   // map hash with every exp01-touched cell put back to its pre-stamp value (must equal the ?exp01=0 hash)
+    const S = L(); const U = S ? S.undo : new Map(); let a = 2166136261 >>> 0; const add = v => { a ^= (v * 1000 | 0) & 0xffffffff; a = Math.imul(a, 16777619) >>> 0; };
+    for (let i = 0; i < MW * MH; i++) { const u = U.get(i); const so = u ? u[0] : SOLID[i], fh = u ? u[1] : FH[i], ch = u ? u[2] : CH[i], ft = u ? u[3] : FT[i], wt = u ? u[5] : WT[i]; add(so); add(so ? 0 : fh); add(wt); add(ft); add(ch); }
+    return a;
+  };
+  M.touched = () => { const S = L(); return S ? [...S.undo.keys()] : []; };
+  M.T = T; M.STORY = STORY; M.dbg = () => { const S = L(); return S ? { st: S.st, built: S.built, keyAt: S.keyAt, vault: S.vault && { x: S.vault.x, y: S.vault.y, open: S.vault.open }, shrine: S.shrine, ansel: S.ansel && [S.ansel.x, S.ansel.y], hooks: LEVEL.hooks.map(h => [h.id, +(+h.x).toFixed(2), +(+h.y).toFixed(2), h.used]), lids: S.lids.map(l => [l.x, l.y, l.st]), zones: S.zones, rooms: S.rooms, cells: S.cells.size, exp: RUN.exp, n: M.n, err: M.err } : { none: 1, n: M.n, err: M.err }; };
+})();

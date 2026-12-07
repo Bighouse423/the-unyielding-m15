@@ -6,6 +6,10 @@
 // Offered as a legendary pickup from stage 3 on; reaching stage 3 unlocks it for good (SAVE.unl.m63shield, additive).
 // Switches: ?m63=0 all off | ?m63stag=0 heavy-hit stagger offset (m62b) | ?m63fx=0 extra throw/charge/catch FX
 //   ?m63parry=0 no wider window / reflect-all / parry bash | ?m63offer=0 no guaranteed stage-3 offer | ?m63hint=0 no prompts
+// BADASS PASS (design/badass-pass.md; owner t559u/t560u/t562u, whip untouched per t567): every shield throws (data table M63.SHIELDS),
+//   real wall bounces, curved return, clean catch, thrown-only trails, upright Starbreaker skull. ?badass=0 = the m63 code path exactly.
+//   Sub-flags: ?bdthrow=0 (wooden throw) ?bdwall=0 (bounces/curved return/clean catch -> old stepThrow) ?bdfeel=0 (throw/wall/catch hit-stop+shake)
+//   ?bdtrail=0 (new trail; old 3 ghosts) ?bdskull=0 (old spinning-skull frames). Marked with  // [bd]
 (function () {
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q), off = z('m63');
   const M = window.M63 = { on: !off, k: {}, n: {}, err: [] };
@@ -20,7 +24,33 @@
   // balance knobs (logged in reports/m63; M63.B is live-tunable for the measurement runs)
   const B = M.B = { dmg0: 36, dmgK: 30, decay: 0.85, bounce: 3, retFrac: 0.3, sp: 15, back: 19, range: 9, seek: 7, bashMul: 2, parryW: 0.30, chg0: 0.25, chgFull: 0.75 };
   const has = M.has = () => !!(P.mods && P.mods.m63sh);
-  const GOLD = [255, 208, 96], CRIM = [232, 48, 72];
+  // [bd] ---------------- BADASS PASS: flags + data-driven shield table ----------------
+  const BD = M.bd = { on: !z('badass') };
+  for (const k of ['throw', 'wall', 'feel', 'trail', 'skull']) BD[k] = BD.on && !z('bd' + k);
+  // Each shield is pure data. The highest-rank shield whose own() is true is the one in your hand. Epic shields later = M63.addShield({...}).
+  //   stats: chg0/chgFull (s), dmg0+dmgK*charge, decay per foe, bounce foes (+bounceFull at full charge), walls (wall bounces), seek/range (tiles),
+  //   sp0+spK*charge out speed, back speed, retFrac, stag (s), bank (x after a wall), lock (re-throw lockout s), spin0+spinK*charge, turn (rad/s), mana (clean catch)
+  //   look: tex {pre,n,period,blur}, glow {col,a} or null (under the thrown disc), chg [col1,col2] (charge glow), spark {n,col,shake}, sfx {wall},
+  //   trail {ghosts, col, col2, a (0..1, slightly transparent), life (s), w (tiles), add (additive?), fleck: 'wood'|'star'|null, fcols, rate}
+  const SDEF = { rank: 2, chg0: 0.25, chgFull: 0.75, dmg0: 36, dmgK: 30, decay: 0.85, bounce: 3, bounceFull: 1, walls: 2, seek: 7, range: 9, sp0: 13, spK: 4, back: 19,
+    retFrac: 0.3, stag: 0.55, bank: 1.15, lock: 0, spin0: 18, spinK: 14, turn: 9, mana: 4, hs: [0.045, 0.03, 0.06], whs: 0.02, catchHs: 0.03,
+    tex: { pre: 'm63_d', n: 8, period: Math.PI / 2, blur: 'm63_db' }, glow: { col: [255, 208, 96], a: 0.35 }, chg: [[255, 208, 96], [232, 48, 72]],
+    spark: { n: 14, col: [255, 220, 120], shake: 1.6 }, trail: { ghosts: 3, col: [255, 216, 110], col2: [232, 48, 72], a: 0.6, life: 0.18, w: 0.22, add: true, fleck: 'star', fcols: [[255, 224, 138], [255, 96, 112]], rate: 90 } };
+  const SH = M.SHIELDS = [];
+  const addShield = M.addShield = d => { const o = Object.assign({}, SDEF, d); o.trail = Object.assign({}, SDEF.trail, d.trail || {}); o.spark = Object.assign({}, SDEF.spark, d.spark || {});
+    const i = SH.findIndex(x => x.id === o.id); if (i >= 0) SH[i] = o; else SH.push(o); SH.sort((a, b) => b.rank - a.rank); return o; };
+  addShield({ id: 'wood', name: 'SHIELD', rank: 1, own: () => BD.throw,
+    chg0: 0.35, chgFull: 0.95, dmg0: 22, dmgK: 14, decay: 0.80, bounce: 1, bounceFull: 1, walls: 1, seek: 4, range: 7, sp0: 11, spK: 3, back: 15, retFrac: 0.25,
+    stag: 0.35, bank: 1.10, lock: 0.30, spin0: 14, spinK: 8, turn: 6, mana: 2, hs: [0.03, 0.03, 0.03],
+    tex: { pre: 'bd_wood_', n: 16, period: Math.PI * 2, blur: null }, glow: null, chg: [[224, 176, 112], [150, 92, 40]],
+    spark: { n: 10, col: [200, 160, 110], shake: 1.2 }, trail: { ghosts: 2, col: [170, 120, 70], col2: [96, 64, 40], a: 0.5, life: 0.14, w: 0.2, add: false, fleck: 'wood', fcols: [[200, 160, 110], [120, 80, 44]], rate: 70 } });
+  addShield({ id: 'm63shield', name: 'THE STARBREAKER', rank: 2, own: has });
+  const cur = M.cur = () => { for (const d of SH) { try { if (d.own()) return d; } catch (e) { } } return null; };
+  const curT = () => BD.on ? cur() : null;   // null = the old m63 path (Starbreaker only, M63.B)
+  // hit-stop budget for the new hit-stops: at most 0.22 s of added freeze per rolling 1.0 s (badass-pass.md §2)
+  const HSQ = []; M.hsUsed = () => { const t = performance.now(); while (HSQ.length && t - HSQ[0][0] > 1000) HSQ.shift(); let u = 0; for (const h of HSQ) u += h[1]; return u; };
+  const hstop = M.hstop = v => { if (!BD.feel) return; const cur0 = G.hitstop || 0; if (v <= cur0) return; const add = Math.min(v - cur0, Math.max(0, 0.22 - M.hsUsed())); if (add <= 0.001) { cnt('hsCut'); return; } HSQ.push([performance.now(), add]); G.hitstop = cur0 + add; };
+  const GOLD = [255, 208, 96], CRIM = [232, 48, 72], GOLD0 = GOLD, CRIM0 = CRIM;
 
   // ---------------- pixel art (generated, crisp, game palette) ----------------
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -29,7 +59,7 @@
   // front face: a gothic Bighouse buckler - blackened iron with engraved spokes, a riveted gold rim, a thin dark-silver bevel
   // and the Baron's crimson skull sigil (violet eye-glow) at the boss. Spins with the throw. (No concentric tricolour rings, no star.)
   const SKULL = ['...#####...', '.#########.', '###########', '##ooo#ooo##', '##ooo#ooo##', '###########', '.####.####.', '..#######..', '..#.#.#.#..', '..#######..'];
-  function discFace(S, squash, spin, blur) {
+  function discFace(S, squash, spin, blur, up) {   // [bd] up: the skull stays upright while the rim spins (Art Director note)
     const c = cv(S, S), x = c.getContext('2d'), id = x.createImageData(S, S), d = id.data, cx = (S - 1) / 2, rx = S / 2 - 1, ry = rx * squash, cs = Math.cos(spin), sn = Math.sin(spin);
     for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
       const u = (px - cx) / rx, v = (py - cx) / ry, r = Math.hypot(u, v); if (r > 1) continue;
@@ -47,8 +77,8 @@
         if (!blur && r > 0.40 && r < 0.43) col = hexc('#0e0f14');                    // inner engraved ring
       }
       if (r < 0.40) {
-        if (blur) { if (r < 0.30) col = r < 0.12 ? hexc('#ff6070') : tone('#e83048', '#a8142a', '#5a0814'); }
-        else { const bx = Math.floor((ru + 0.33) / 0.66 * 11), by = Math.floor((rv + 0.30) / 0.60 * 10), row = SKULL[by];
+        if (blur && !up) { if (r < 0.30) col = r < 0.12 ? hexc('#ff6070') : tone('#e83048', '#a8142a', '#5a0814'); }
+        else { const su = up ? u : ru, sv = up ? v : rv, bx = Math.floor((su + 0.33) / 0.66 * 11), by = Math.floor((sv + 0.30) / 0.60 * 10), row = SKULL[by];
           if (row && bx >= 0 && bx < 11) { const ch = row[bx]; if (ch === '#') col = tone('#ff6070', '#c8203a', '#5a0814'); else if (ch === 'o') col = (bx === 3 || bx === 7) && by === 4 ? hexc('#d890ff') : hexc('#16060e'); } }
       }
       const o = (py * S + px) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
@@ -93,17 +123,27 @@
     Engine.imgs.m63_in = discBack(); Engine.imgs.m63_none = cv(160, 190);
     const hud = discFace(22, 1, 0, false); Engine.imgs.m63_hud = hud; const hd = cv(22, 22), hx = hd.getContext('2d'); hx.globalAlpha = 0.35; hx.drawImage(hud, 0, 0); Engine.imgs.m63_hudout = hd;
     const ic = cv(66, 64), ix = ic.getContext('2d'); const g = ix.createRadialGradient(33, 32, 8, 33, 32, 32); g.addColorStop(0, 'rgba(255,210,100,0.55)'); g.addColorStop(1, 'rgba(255,210,100,0)'); ix.fillStyle = g; ix.fillRect(0, 0, 66, 64); ix.drawImage(discFace(50, 1, 0.3, false), 8, 7); Engine.imgs.ic_m63shield = ic;
-    for (let i = 0; i < 8; i++) toTex('m63_d' + i, discFace(48, 0.62, i * Math.PI / 16, false));
-    toTex('m63_db', discFace(48, 0.62, 0, true));
+    for (let i = 0; i < 8; i++) toTex('m63_d' + i, discFace(48, 0.62, i * Math.PI / 16, false, BD.skull));
+    toTex('m63_db', discFace(48, 0.62, 0, true, BD.skull));
+    if (BD.throw && !woodArt()) return false;   // [bd] wooden thrown frames come from the real shield face art
     artOK = true; cnt('art'); return true;
+  }
+  // [bd] the thrown wooden shield = the real front art (vm_shield), 16 spin frames seen edge-on like the Starbreaker disc (squash 0.62). No new palette.
+  function woodArt() {
+    const im = Engine.imgs.vm_shield; if (!im || !im.width) return false;
+    for (let i = 0; i < 16; i++) { const c = cv(48, 48), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.translate(24, 24); x.scale(1, 0.62); x.rotate(i * Math.PI / 8);
+      const h = 44, w = Math.round(h * im.width / im.height); x.drawImage(im, -w / 2, -h / 2, w, h); toTex('bd_wood_' + i, c); }
+    const hd = cv(im.width, im.height), hx = hd.getContext('2d'); hx.globalAlpha = 0.35; hx.drawImage(im, 0, 0); Engine.imgs.bd_wood_hudout = hd; cnt('woodArt'); return true;
   }
   poll('art', art);
   // m63h: resting shield hand (both shields) uses the same gauntlet frame as the raised pose (vm_ls3d frame 1), so the cuff runs square into
   // the forearm like it does when raised (frame 0, the m9l/m9m idle re-bake, met the vambrace at a kink; owner t530). Frame 0 is never picked now,
   // so m9l/m9m stand down on their own. Hand art untouched. ?m63joint=0 = old idle fist.
   poll('joint', () => { if (typeof H3D === 'undefined' || !H3D.vm_ls3d) return false; if (M.k.joint) { H3D.vm_ls3d.frames[0].k = 99; cnt('joint'); } return true; });
-  M.sn = () => !has() ? 'vm_shield_in' : (P.m63out ? 'm63_none' : (artOK ? 'm63_in' : 'vm_shield_in'));
-  M.hud = () => has() && artOK ? (P.m63out ? Engine.imgs.m63_hudout : Engine.imgs.m63_hud) : null;
+  M.sn = () => { if (BD.on && P.m63out && S.T) return 'm63_none';   // [bd] any thrown shield leaves the arm (lockout keeps it shown)
+    return !has() ? 'vm_shield_in' : ((P.m63out && !BD.on) ? 'm63_none' : (artOK ? 'm63_in' : 'vm_shield_in')); };
+  M.hud = () => { if (BD.on && !has()) return S.T && Engine.imgs.bd_wood_hudout ? Engine.imgs.bd_wood_hudout : null;
+    return has() && artOK ? (P.m63out && (!BD.on || S.T) ? Engine.imgs.m63_hudout : Engine.imgs.m63_hud) : null; };
   M.refl = p => has() && M.k.parry;
 
   // ---------------- unlock + pickup ----------------
@@ -163,20 +203,21 @@
   const ach = id => { try { if (window.ACH && ACH.unlock && !DEBUGRUN) ACH.unlock(id); cnt('ach_' + id); } catch (e) { } };
 
   // ---------------- the throw ----------------
-  const S = M.S = { chg: null, T: null, fx: [], ghosts: [], hintN: 0, catchT: -9, throwT: -9, readyPing: false };
+  const S = M.S = { chg: null, T: null, fx: [], ghosts: [], hintN: 0, catchT: -9, throwT: -9, readyPing: false, trail: [], lockT: -9, blockLock: -9, offT: -9, offWas: false, catchBig: 1, fl: 0 };   // [bd] trail..fl
   const atkHeld = () => !!(MB[0] || K.KeyJ || (typeof PAD !== 'undefined' && PAD.r2));
   const solidAt = (x, y, zz) => { const c = cellAt(x, y); return c < 0 || SOLID[c] || FH[c] > zz; };
-  function ping(x, y, zz, big) { S.fx.push({ k: 'ping', x, y, z: zz, t: G.t, big }); if (S.fx.length > 24) S.fx.shift(); try { sparks(x, y, zz, big ? 18 : 10, RGB(255, 220, 120)); SFX.play('glint', big ? 0.9 : 0.6); } catch (e) { } }
+  function ping(x, y, zz, big, noring) { S.fx.push({ k: 'ping', x, y, z: zz, t: G.t, big, noring }); if (S.fx.length > 24) S.fx.shift(); try { sparks(x, y, zz, big ? 18 : 10, RGB(255, 220, 120)); SFX.play('glint', big ? 0.9 : 0.6); } catch (e) { } }
   // m63b: the disc only seeks foes it can actually fly to (sampled path at disc height, not just eye LOS) - ?m63los=0 -> m63a
   const pathClear = (x, y, zz, e) => { if (!M.k.los) return true; const ez = Math.max(zz, e.z + e.h * 0.55), dx = e.x - x, dy = e.y - y, L = Math.hypot(dx, dy), n = Math.max(1, Math.ceil(L / 0.2));
     for (let i = 1; i < n; i++) { const f = i / n, px = x + dx * f, py = y + dy * f; if (Math.hypot(e.x - px, e.y - py) < (e.r || 0.4)) break; if (solidAt(px, py, zz + (ez - zz) * f)) return false; } return true; };
-  function nextTarget(x, y, hit, zz) {
-    let best = null, bd = B.seek;
-    for (const e of G.enemies) { if (!e.alive || e.hidden || hit.has(e) || e.intangible) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < bd && (typeof losTo !== 'function' || losTo(x, y, e.x, e.y)) && pathClear(x, y, zz == null ? P.z + 1 : zz, e)) { bd = d; best = e; } }
+  function nextTarget(x, y, hit, zz, seek, cone) {   // [bd] seek: tier radius; cone: {a, w} = only foes within +-w of heading a
+    let best = null, bd = seek || B.seek;
+    for (const e of G.enemies) { if (!e.alive || e.hidden || hit.has(e) || e.intangible) continue; const d = Math.hypot(e.x - x, e.y - y); if (cone && Math.abs(angDiff(Math.atan2(e.y - y, e.x - x), cone.a)) > cone.w) continue; if (d < bd && (typeof losTo !== 'function' || losTo(x, y, e.x, e.y)) && pathClear(x, y, zz == null ? P.z + 1 : zz, e)) { bd = d; best = e; } }
     return best;
   }
-  function doThrow(lvl) {
+  function doThrow(lvl, K) {   // [bd] K = shield row (null = old path)
     const a = P.ang, pz = P.z + 1.0;
+    if (K) return doThrowBD(lvl, K);
     S.T = { ph: 'out', x: P.x + Math.cos(a) * 0.5, y: P.y + Math.sin(a) * 0.5, z: pz, vx: Math.cos(a) * B.sp, vy: Math.sin(a) * B.sp, d: 0, t: 0, lvl, hits: 0, max: B.bounce + (lvl >= 0.95 ? 1 : 0), hit: new Set(), rhit: new Set(), tgt: null, spin: 0, walls: 0, chk: 0 };
     // aim assist: lock the first foe inside a ~22 degree cone (closest along the aim), like the crossbow's forgiving ray
     { let best = null, bs = 1e9; for (const e of G.enemies) { if (!e.alive || e.hidden || e.intangible) continue; const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy); if (d > B.range || d < 0.3) continue;
@@ -187,6 +228,7 @@
     cnt('throw'); M.last = { lvl: +lvl.toFixed(2), max: S.T.max };
   }
   function hitFoe(e, ret) {
+    if (S.T && S.T.K) return hitFoeBD(e, ret);   // [bd]
     const T = S.T, dmg = ret ? (B.dmg0 + B.dmgK * T.lvl) * B.retFrac : (B.dmg0 + B.dmgK * T.lvl) * Math.pow(B.decay, T.hits);
     const L = Math.hypot(T.vx, T.vy) || 1, boss = e.d && e.d.boss;
     damageEnemy(e, dmg, { dx: T.vx / L, dy: T.vy / L, dz: 0.3, kb: boss ? 0 : (ret ? 1.5 : 3.4), heavy: !ret, src: 'm63', col: '#ffd060' });
@@ -201,17 +243,18 @@
     if (T && T.hits >= 4) ach('m63ricochet'); cnt('catch');
   }
   function stepThrow(dt) {
-    const T = S.T; if (!T) return; T.t += dt; T.spin += dt * 26;
+    if (S.T && S.T.K && BD.wall) return stepThrowBD(dt);   // [bd]
+    const T = S.T; if (!T) return; const B = T.K ? T.KB : M.B; T.t += dt; T.spin += dt * 26;   // [bd] ?bdwall=0 keeps this path with the row's numbers
     if (G.state !== 'play' || T.t > 4.5) { catchIt(G.state !== 'play'); return; }
     S.ghosts.unshift({ x: T.x, y: T.y, z: T.z, f: T.spin }); if (S.ghosts.length > 3) S.ghosts.pop();
     const steps = Math.max(1, Math.ceil(Math.hypot(T.vx, T.vy) * dt / 0.12)), h = dt / steps;
     for (let s = 0; s < steps && S.T; s++) {
       if (T.ph === 'out') {
-        if (T.tgt && M.k.los && (T.chk += h) > 0.08) { T.chk = 0; if (T.tgt.alive && !T.tgt.hidden && !pathClear(T.x, T.y, T.z, T.tgt)) { const nt = T.hits < T.max ? nextTarget(T.x, T.y, T.hit, T.z) : null; if (nt) T.tgt = nt; else { T.ph = 'back'; T.tgt = null; cnt('noPath'); continue; } } }
+        if (T.tgt && M.k.los && (T.chk += h) > 0.08) { T.chk = 0; if (T.tgt.alive && !T.tgt.hidden && !pathClear(T.x, T.y, T.z, T.tgt)) { const nt = T.hits < T.max ? nextTarget(T.x, T.y, T.hit, T.z, B.seek) : null; if (nt) T.tgt = nt; else { T.ph = 'back'; T.tgt = null; cnt('noPath'); continue; } } }
         if (T.tgt) { if (!T.tgt.alive || T.tgt.hidden) T.tgt = null; else { const dx = T.tgt.x - T.x, dy = T.tgt.y - T.y, l = Math.hypot(dx, dy) || 1; T.vx = dx / l * B.sp; T.vy = dy / l * B.sp; T.z += ((T.tgt.z + T.tgt.h * 0.55) - T.z) * Math.min(1, h * 10); } }
         const nx = T.x + T.vx * h, ny = T.y + T.vy * h;
         if (solidAt(nx, ny, T.z)) {
-          ping(T.x, T.y, T.z, false); T.walls++; const nt = T.hits < T.max && (!M.k.los || T.walls < 2) ? nextTarget(T.x, T.y, T.hit, T.z) : null; cnt('wall');
+          ping(T.x, T.y, T.z, false); T.walls++; const nt = T.hits < T.max && (!M.k.los || T.walls < 2) ? nextTarget(T.x, T.y, T.hit, T.z, B.seek) : null; cnt('wall');
           if (nt) T.tgt = nt; else { T.ph = 'back'; T.tgt = null; continue; }
           if (solidAt(T.x + Math.sign(T.vx) * 0.12, T.y, T.z)) T.vx = -T.vx; if (solidAt(T.x, T.y + Math.sign(T.vy) * 0.12, T.z)) T.vy = -T.vy; continue;
         }
@@ -220,7 +263,7 @@
           if (!e.alive || e.hidden || T.hit.has(e)) continue;
           if (Math.hypot(e.x - T.x, e.y - T.y) < (e.r || 0.4) + 0.32 && T.z > e.z - 0.2 && T.z < e.z + e.h + 0.3) {
             T.hit.add(e); hitFoe(e, false); T.hits++; T.d = 0;
-            const nt = T.hits < T.max ? nextTarget(T.x, T.y, T.hit, T.z) : null;
+            const nt = T.hits < T.max ? nextTarget(T.x, T.y, T.hit, T.z, B.seek) : null;
             if (nt) T.tgt = nt; else { T.ph = 'back'; T.tgt = null; }
             break;
           }
@@ -234,9 +277,178 @@
       }
     }
   }
+  // [bd] ================= BADASS PASS: throw for every shield, wall bounces, curved return, clean catch =================
+  const offHeld = () => !!(MB[2] || K.KeyK || (typeof PAD !== 'undefined' && PAD.l2));
+  const rot = (vx, vy, a) => { const c = Math.cos(a), s = Math.sin(a); return [vx * c - vy * s, vx * s + vy * c]; };
+  function doThrowBD(lvl, K) {
+    const a = P.ang, pz = P.z + 1.0, sp = K.sp0 + K.spK * lvl;
+    let x = P.x + Math.cos(a) * 0.5, y = P.y + Math.sin(a) * 0.5; if (solidAt(x, y, pz)) { x = P.x; y = P.y; }   // hugging a wall: start from the body
+    S.T = { K, KB: { sp, back: K.back, range: K.range, seek: K.seek }, ph: 'out', x, y, z: pz, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, sp, sp0: sp, d: 0, t: 0, lvl, hits: 0,
+      max: K.bounce + (lvl >= 0.95 ? K.bounceFull : 0), hit: new Set(), rhit: new Set(), tgt: null, tt: 0, spin: 0, spinR: K.spin0 + K.spinK * lvl, spinMax: K.spin0 + K.spinK * lvl,
+      walls: 0, wb: 0, wmax: Math.min(3, K.walls), wt: [], grace: 0, chk: 0, lx: x, ly: y, bt: 0, phase: false, bank: 0, flk: 0 };
+    { let best = null, bs = 1e9; for (const e of G.enemies) { if (!e.alive || e.hidden || e.intangible) continue; const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy); if (d > K.range || d < 0.3) continue;
+        const da = Math.abs(angDiff(Math.atan2(dy, dx), a)); if (da > 0.38 || (typeof losTo === 'function' && !losTo(P.x, P.y, e.x, e.y)) || !pathClear(P.x, P.y, pz, e)) continue; const sc = d * (1 + da * 3); if (sc < bs) { bs = sc; best = e; } }
+      if (best) S.T.tgt = best; }
+    P.m63out = true; P.shieldUp = false; P.shieldKick = 1; S.throwT = G.t; S.trail.length = 0; S.ghosts.length = 0; G.shake += 2 + 2 * lvl;
+    try { SFX.play('swingH', 0.9); if (lvl > 0.9) SFX.play('glint', 0.8); rumbleFx && rumbleFx('parry'); } catch (e) { }
+    cnt('throw'); cnt('throw_' + K.id); M.last = { lvl: +lvl.toFixed(2), max: S.T.max, id: K.id, walls: S.T.wmax };
+  }
+  function hitFoeBD(e, ret) {
+    const T = S.T, K = T.K, base = K.dmg0 + K.dmgK * T.lvl, bank = !ret && BD.wall && T.wb > 0;
+    let dmg = ret ? base * K.retFrac : base * Math.pow(K.decay, T.hits); if (bank) dmg *= K.bank;
+    const L = Math.hypot(T.vx, T.vy) || 1, boss = e.d && e.d.boss;
+    damageEnemy(e, dmg, { dx: T.vx / L, dy: T.vy / L, dz: 0.3, kb: boss ? 0 : (ret ? 1.5 : 3.4), heavy: !ret, src: 'm63', col: '#ffd060', m63id: K.id });
+    if (!ret && e.alive && !boss) { e.stagger = Math.max(e.stagger || 0, K.stag); e.state = 'stagger'; e.st = 0; e.atk = null; }
+    if (!ret) { if (BD.feel) hstop(T.hits === 0 ? (T.lvl >= 0.95 ? K.hs[2] : K.hs[0]) : K.hs[1]); else G.hitstop = Math.max(G.hitstop || 0, 0.035); }
+    if (bank) { T.bank++; try { dmgNum(e.x, e.y, e.z + e.h + 0.35, 'BANK SHOT', '#ffd060'); } catch (er) { } cnt('bank'); }
+    ping(e.x - T.vx / L * 0.3, e.y - T.vy / L * 0.3, T.z, !ret, true); M.dmgLog = (M.dmgLog || 0) + dmg; cnt(ret ? 'retHit' : 'hit');
+    (M.hitLog = M.hitLog || []).push({ id: e.id || e.type, ret, wb: T.wb, dmg: Math.round(dmg) }); if (M.hitLog.length > 40) M.hitLog.shift();
+  }
+  function catchBD(silent, missed) {
+    const T = S.T, K = T && T.K; S.T = null; P.m63out = false; S.trail.length = 0;
+    if (missed) { S.blockLock = G.t + 0.5; cnt('missCatch'); return; }   // 3.5 s cap: back on the arm silently, 0.5 s no block
+    if (silent) return;
+    const clean = BD.wall && (offHeld() || G.t - S.offT <= 0.18);
+    P.shieldKick = 1; S.catchT = G.t; S.catchBig = clean ? 1.2 : 1;
+    if (clean) {
+      P.raise = 1; P.shieldUp = true; P.shieldT = 0; P.mana = Math.min(P.maxmana, P.mana + K.mana); G.shake += 3.5; hstop(K.catchHs);
+      try { SFX.play('block', 0.9); SFX.play('glint', 0.7); rumbleFx && rumbleFx('block'); } catch (e) { } cnt('cleanCatch');
+    } else {
+      G.shake += 2.5; S.lockT = G.t + K.lock;
+      try { SFX.play('block', 0.9); SFX.play('glint', 0.5); rumbleFx && rumbleFx('block'); } catch (e) { } cnt('catch');
+    }
+    if (T && T.hits >= 4 && has()) ach('m63ricochet');
+    M.lastCatch = { clean, t: +T.t.toFixed(2), hits: T.hits, wb: T.wb, bank: T.bank };
+  }
+  function wallFx(T, x, y) {
+    const K = T.K, sp = K.spark; S.fx.push({ k: 'ping', x, y, z: T.z, t: G.t, big: false, noring: true }); if (S.fx.length > 24) S.fx.shift();
+    try { sparks(x, y, T.z, sp.n, RGB(sp.col[0], sp.col[1], sp.col[2])); if (K.id === 'wood') dust(x, y, T.z - 0.6, 4); SFX.play('clink', 0.7); SFX.play('block', 0.35); } catch (e) { }
+    G.shake += sp.shake; hstop(K.whs);
+    try { hitCracked(x, y); } catch (e) { }
+  }
+  function stepThrowBD(dt) {
+    const T = S.T, K = T.K; T.t += dt;
+    if (T.ph === 'back') { T.spinR = Math.min(T.spinMax, T.spinR + T.spinMax * dt / 0.2); } T.spin += dt * T.spinR;
+    if (G.state !== 'play' || T.t > 3.5) { catchBD(G.state !== 'play', G.state === 'play'); return; }
+    S.ghosts.unshift({ x: T.x, y: T.y, z: T.z, f: T.spin }); if (S.ghosts.length > K.trail.ghosts + 1) S.ghosts.pop();
+    const spd = Math.hypot(T.vx, T.vy) || 1, steps = Math.max(1, Math.ceil(Math.max(spd, K.back) * dt / 0.1)), h = dt / steps;
+    for (let s = 0; s < steps && S.T; s++) {
+      if (T.ph === 'out') {
+        if (solidAt(T.x, T.y, T.z)) {   // a door closed on it / moving floor: snap to the last free point, else phase home
+          if (!solidAt(T.lx, T.ly, T.z)) { T.x = T.lx; T.y = T.ly; cnt('snapFree'); } else { T.ph = 'back'; T.tgt = null; cnt('stuckBack'); continue; } }
+        T.grace -= h; T.tt += h;
+        if (T.tgt && (!T.tgt.alive || T.tgt.hidden || T.tt > 1.2)) T.tgt = null;
+        if (T.tgt && M.k.los && (T.chk += h) > 0.08) { T.chk = 0; if (!pathClear(T.x, T.y, T.z, T.tgt)) {
+            if (T.wb < T.wmax) { T.tgt = null; cnt('noPathFly'); }   // walls left: fly on and bounce instead of aborting
+            else { const nt = T.hits < T.max ? nextTarget(T.x, T.y, T.hit, T.z, K.seek) : null; if (nt) { T.tgt = nt; T.tt = 0; } else { T.ph = 'back'; T.tgt = null; cnt('noPath'); continue; } } } }
+        if (!T.tgt && T.wb > 0 && T.grace <= 0 && T.hits < T.max && (T.chk += h) > 0.06) { T.chk = 0; const nt = nextTarget(T.x, T.y, T.hit, T.z, K.seek, { a: Math.atan2(T.vy, T.vx), w: Math.PI / 3 }); if (nt) { T.tgt = nt; T.tt = 0; cnt('reacq'); } }
+        if (T.tgt && T.grace <= 0) {   // turn-rate homing (curves; tighter when close so it never orbits)
+          const dx = T.tgt.x - T.x, dy = T.tgt.y - T.y, d = Math.hypot(dx, dy) || 1, da = angDiff(Math.atan2(dy, dx), Math.atan2(T.vy, T.vx)), mx = K.turn * (1 + 2 / Math.max(0.35, d)) * h;
+          [T.vx, T.vy] = rot(T.vx, T.vy, cl(da, -mx, mx)); T.z += ((T.tgt.z + T.tgt.h * 0.55) - T.z) * Math.min(1, h * 10);
+        }
+        const nx = T.x + T.vx * h, ny = T.y + T.vy * h;
+        if (solidAt(nx, ny, T.z)) {   // axis-normal reflection off the grid
+          const hx = solidAt(nx, T.y, T.z), hy = solidAt(T.x, ny, T.z), ovx = T.vx, ovy = T.vy;
+          if (hx && !hy) T.vx = -T.vx; else if (hy && !hx) T.vy = -T.vy; else { T.vx = -T.vx; T.vy = -T.vy; cnt('cornerKick'); }
+          if (T.vx !== ovx) T.x -= Math.sign(ovx) * 0.02; if (T.vy !== ovy) T.y -= Math.sign(ovy) * 0.02;
+          if (solidAt(T.x, T.y, T.z)) { T.x = T.lx; T.y = T.ly; }
+          const ns = Math.max(T.sp * 0.92, 0.8 * T.sp0); T.sp = ns; const L = Math.hypot(T.vx, T.vy) || 1; T.vx = T.vx / L * ns; T.vy = T.vy / L * ns;
+          T.spinR *= 0.85; T.d = Math.max(0, T.d - 3); T.walls++; T.tgt = null; T.grace = 0.10; T.chk = 0;
+          T.wt.push(T.t); while (T.wt.length && T.t - T.wt[0] > 0.15) T.wt.shift();
+          wallFx(T, nx, ny); cnt('wall');
+          (M.wallLog = M.wallLog || []).push({ t: +T.t.toFixed(3), x: +T.x.toFixed(3), y: +T.y.toFixed(3), vin: [+ovx.toFixed(2), +ovy.toFixed(2)], vout: [+T.vx.toFixed(2), +T.vy.toFixed(2)], hx, hy }); if (M.wallLog.length > 60) M.wallLog.shift();
+          if (T.wt.length >= 3) { T.ph = 'back'; cnt('pocket'); continue; }
+          if (T.wb >= T.wmax) { T.ph = 'back'; cnt('wallOut'); continue; }
+          T.wb++; cnt('bounce');
+          continue;
+        }
+        T.lx = T.x; T.ly = T.y; T.x = nx; T.y = ny; T.d += T.sp * h;
+        for (const e of G.enemies) {
+          if (!e.alive || e.hidden || T.hit.has(e)) continue;
+          if (Math.hypot(e.x - T.x, e.y - T.y) < (e.r || 0.4) + 0.32 && T.z > e.z - 0.2 && T.z < e.z + e.h + 0.3) {
+            T.hit.add(e); hitFoeBD(e, false); T.hits++; T.d = 0; T.sp *= 0.95; const L = Math.hypot(T.vx, T.vy) || 1; T.vx = T.vx / L * T.sp; T.vy = T.vy / L * T.sp;
+            const nt = T.hits < T.max ? nextTarget(T.x, T.y, T.hit, T.z, K.seek) : null;
+            if (nt) { T.tgt = nt; T.tt = 0; } else { T.ph = 'back'; T.tgt = null; }
+            break;
+          }
+        }
+        if (T.ph === 'out' && T.d > K.range && !T.tgt) T.ph = 'back';
+      } else {   // curved boomerang return, phases through walls (shown), never bounces, never banks
+        T.bt += h;
+        const tx = P.x + Math.cos(P.ang) * 0.3, ty = P.y + Math.sin(P.ang) * 0.3, tz = P.z + 1.0, dx = tx - T.x, dy = ty - T.y, dz = tz - T.z, l = Math.hypot(dx, dy, dz) || 1, lh = Math.hypot(dx, dy) || 1;
+        if (l < 0.6) { catchBD(false, false); return; }
+        const sp = K.back * Math.min(1, 0.6 + 0.4 * T.bt / 0.25);
+        let hx0 = Math.atan2(T.vy, T.vx); const da = angDiff(Math.atan2(dy, dx), hx0), mx = (T.bt > 0.6 ? 99 : 8 * (1 + 2 / Math.max(0.35, lh))) * h;
+        hx0 += cl(da, -mx, mx); T.vx = Math.cos(hx0) * sp; T.vy = Math.sin(hx0) * sp;
+        T.x += T.vx * h; T.y += T.vy * h; T.z += dz / l * sp * h;
+        const inW = solidAt(T.x, T.y, T.z); if (inW !== T.phase) { T.phase = inW; try { dust(T.x, T.y, T.z - 0.6, 5); } catch (e) { } if (inW) cnt('phase'); }
+        for (const e of G.enemies) { if (!e.alive || e.hidden || T.rhit.has(e)) continue; if (Math.hypot(e.x - T.x, e.y - T.y) < (e.r || 0.4) + 0.3 && T.z > e.z - 0.2 && T.z < e.z + e.h + 0.3) { T.rhit.add(e); hitFoeBD(e, true); } }
+      }
+    }
+    if (S.T) { S.trail.push({ x: T.x, y: T.y, z: T.z, t: G.t, ph: T.phase }); /* disc centre (sprite z is its bottom) */ while (S.trail.length && G.t - S.trail[0].t > K.trail.life) S.trail.shift(); if (S.trail.length > 40) S.trail.shift(); if (BD.trail && M.k.fx) flecks(T, dt); }
+  }
+  function flecks(T, dt) {   // thrown-only trail particles, <= 24 alive per throw
+    const tr = T.K.trail; if (!tr.fleck) return; T.flk += tr.rate * dt; S.fl = S.fl.filter ? S.fl : [];
+    S.fl = S.fl.filter(p => p.life > 0);
+    while (T.flk >= 1) { T.flk -= 1; if (S.fl.length >= 24) continue; const c = tr.fcols[(Math.random() * tr.fcols.length) | 0], col = RGB(c[0], c[1], c[2]);
+      const p = tr.fleck === 'wood' ? { k: 'dust', x: T.x + R(-0.08, 0.08), y: T.y + R(-0.08, 0.08), z: T.z + R(-0.08, 0.08), vx: R(-0.8, 0.8), vy: R(-0.8, 0.8), vz: R(-0.4, 0.4), size: R(0.03, 0.05), col, life: R(0.08, 0.14) }
+        : { k: 'spark', x: T.x + R(-0.06, 0.06), y: T.y + R(-0.06, 0.06), z: T.z + R(-0.06, 0.06), vx: R(-0.6, 0.6), vy: R(-0.6, 0.6), vz: R(0, 0.8), size: 0.022, col, life: R(0.10, tr.life) };
+      try { addP(p); S.fl.push(p); } catch (e) { } }
+  }
+  function tickBD(dt, K) {
+    const oh = offHeld(); if (oh && !S.offWas) S.offT = G.t; S.offWas = oh;
+    if (P.off !== 'shield' && !S.T) { S.chg = null; P.m63chg = 0; }
+    stepThrow(dt);
+    if (!S.T) P.m63out = G.t < S.blockLock;   // dropped catch: 0.5 s no block (shield stays drawn)
+    const canCharge = P.off === 'shield' && !P.m63out && P.shieldUp && P.raise > 0.5 && !G.finisher;
+    if (canCharge && atkHeld()) { if (!S.chg) S.chg = { t: 0 }; S.chg.t += dt; }
+    else if (S.chg) { const t = S.chg.t; S.chg = null; if (t >= K.chg0 + 0.05 && !P.m63out && P.off === 'shield' && G.t >= S.lockT) doThrow(cl((t - K.chg0) / (K.chgFull - K.chg0), 0, 1), K); }
+    P.m63chg = S.chg ? cl((S.chg.t - K.chg0) / (K.chgFull - K.chg0), 0, 1) : 0;
+    if (P.m63chg >= 1 && !S.readyPing) { S.readyPing = true; try { SFX.play('glint', 0.7); } catch (e) { } cnt('full'); } if (!S.chg) S.readyPing = false;
+  }
+  M.throwNow = (lvl) => { const K = curT(); if (!K || P.m63out) return false; doThrow(lvl == null ? 1 : lvl, K); return true; };   // test hook
+  function drawDiscBD(Sp, T) {
+    const K = T.K, tx = K.tex, fr = (((T.spin / (tx.period / tx.n)) | 0) % tx.n + tx.n) % tx.n, fast = T.ph === 'out' || T.t < 0.3, ph = T.phase;
+    if (K.glow && !ph) Sp.push({ tex: 'glow_w', x: T.x, y: T.y, z: T.z - 0.35, w: 1.0, h: 0.7, add: true, alpha: K.glow.a + 0.25 * T.lvl, lit: false, shadow: false, tint: [K.glow.col[0], K.glow.col[1], K.glow.col[2], 1] });
+    const tex = tx.blur && fast && (T.t * 30 | 0) % 2 ? tx.blur : tx.pre + fr;
+    if (M.k.fx) S.ghosts.forEach((g, i) => { if (i === 0) return; const gf = (((g.f / (tx.period / tx.n)) | 0) % tx.n + tx.n) % tx.n; Sp.push({ tex: !BD.trail && tx.blur ? tx.blur : tx.pre + gf, x: g.x, y: g.y, z: g.z - 0.25, w: 0.5, h: 0.5, lit: false, glow: 0.4, shadow: false, alpha: (ph ? 0.25 : 0.45) / i }); });
+    Sp.push({ tex, x: T.x, y: T.y, z: T.z - 0.25, w: 0.5, h: 0.5, lit: false, glow: 0.6, shadow: !ph, alpha: ph ? 0.5 : 1 });
+    cnt('discDraw');
+  }
+  // thrown-only ribbon: drawn into the world buffer with the depth test, so walls hide it like any particle. Slightly transparent, per-shield colour.
+  poll('trail', () => {
+    if (typeof renderParticles !== 'function' || typeof ZB === 'undefined') return false; if (renderParticles._bd) return true;
+    const _rp = renderParticles;
+    renderParticles = function (cam) { const r = _rp.apply(this, arguments); try { if (BD.trail && M.k.fx && S.T && S.T.K && S.trail.length > 1 && G.state === 'play') ribbon(cam, S.T.K.trail); } catch (e) { fail('trail', e); } return r; };
+    cp(_rp, renderParticles); renderParticles._bd = 1; return true;
+  });
+  function ribbon(cam, tr) {
+    const dx = Math.cos(cam.ang), dy = Math.sin(cam.ang), now = G.t, pts = S.trail, n = pts.length;
+    for (let i = 1; i < n; i++) {
+      const p0 = pts[i - 1], p1 = pts[i], L = Math.hypot(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z), m = Math.max(1, Math.ceil(L / 0.04));
+      for (let j = 0; j < m; j++) {
+        const f = j / m, x = p0.x + (p1.x - p0.x) * f, y = p0.y + (p1.y - p0.y) * f, z = p0.z + (p1.z - p0.z) * f, age = (now - (p0.t + (p1.t - p0.t) * f)) / tr.life; if (age >= 1 || age < 0) continue;
+        if (p0.ph && p1.ph) continue;
+        const rx = x - cam.x, ry = y - cam.y, depth = rx * dx + ry * dy; if (depth < 0.35) continue;
+        const sc = EP / depth, sx = EW / 2 + (-rx * dy + ry * dx) * sc, sy = EH / 2 + cam.pitch - (z - cam.eye) * sc;
+        const k = 1 - age, w = Math.max(RK, Math.min(4 * RK, tr.w * sc * k)), a = tr.a * k, c0 = tr.col, c1 = tr.col2;
+        const cr = c0[0] + (c1[0] - c0[0]) * age, cg = c0[1] + (c1[1] - c0[1]) * age, cb = c0[2] + (c1[2] - c0[2]) * age;
+        const x0 = Math.max(0, Math.round(sx - w / 2)), x1 = Math.min(EW, Math.round(sx + w / 2)), y0 = Math.max(0, Math.round(sy - w / 2)), y1 = Math.min(EH, Math.round(sy + w / 2));
+        for (let r = y0; r < Math.max(y1, y0 + 1) && r < EH; r++) for (let c = x0; c < Math.max(x1, x0 + 1) && c < EW; c++) {
+          const idx = r * EW + c; if (ZB[idx] <= depth) continue; const q = PIX[idx]; let R0 = q & 255, G0 = (q >> 8) & 255, B0 = (q >> 16) & 255;
+          if (tr.add) { R0 = Math.min(255, R0 + cr * a); G0 = Math.min(255, G0 + cg * a); B0 = Math.min(255, B0 + cb * a); }
+          else { R0 += (cr - R0) * a; G0 += (cg - G0) * a; B0 += (cb - B0) * a; }
+          PIX[idx] = 0xff000000 | ((B0 | 0) << 16) | ((G0 | 0) << 8) | (R0 | 0);
+        }
+      }
+    }
+    cnt('ribbon');
+  }
   function tick(dt) {
     hintTick();
     if (RUN && RUN.on && RUN.stage >= 3 && !unlocked()) markUnlock();   // m63b: unlock BEFORE the has() gate (was unreachable)
+    const K = curT();   // [bd]
+    if (K) { tickBD(dt, K); return; }
     if (!has()) { if (P.m63out) { P.m63out = false; S.T = null; } S.chg = null; P.m63chg = 0; return; }
     stepThrow(dt);
     const canCharge = P.off === 'shield' && !P.m63out && P.shieldUp && P.raise > 0.5 && !G.finisher;
@@ -292,7 +504,8 @@
           let best = null, bd = 0.5; for (const s of Sp) { if (!s || s.ent !== 1 || s.add) continue; const q = Math.abs(s.x - e.x) + Math.abs(s.y - e.y); if (q < bd) { bd = q; best = s; } }
           if (best) { best.x += kb.x * off; best.y += kb.y * off; } }
         const T = S.T;
-        if (T && artOK) {
+        if (T && artOK && T.K) drawDiscBD(Sp, T);   // [bd]
+        else if (T && artOK) {
           const fr = ((T.spin / (Math.PI / 16)) | 0) & 7, fast = T.ph === 'out' || T.t < 0.3;
           Sp.push({ tex: 'glow_w', x: T.x, y: T.y, z: T.z - 0.35, w: 1.0, h: 0.7, add: true, alpha: 0.35 + 0.25 * T.lvl, lit: false, shadow: false, tint: [GOLD[0], GOLD[1], GOLD[2], 1] });
           if (M.k.fx) S.ghosts.forEach((g, i) => { if (i === 0) return; Sp.push({ tex: 'm63_db', x: g.x, y: g.y, z: g.z - 0.25, w: 0.5, h: 0.5, lit: false, glow: 0.4, shadow: false, alpha: 0.45 / i }); });
@@ -319,7 +532,7 @@
           if (f.k === 'ping') { // metallic ping: 4-point star + ring
             const L = (f.big ? 16 : 10) * sc * (1 - k * 0.5); ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ffffff';
             ctx.fillRect(Math.round(pr.x - L), Math.round(pr.y), Math.round(L * 2), Math.max(1, Math.round(2 * sc * (1 - k)))); ctx.fillRect(Math.round(pr.x), Math.round(pr.y - L * 0.8), Math.max(1, Math.round(2 * sc * (1 - k))), Math.round(L * 1.6));
-            ctx.strokeStyle = css(GOLD, 1); ctx.lineWidth = Math.max(1, Math.round(2 * (1 - k))); ctx.beginPath(); ctx.ellipse(pr.x, pr.y, 4 + 18 * k * sc, (4 + 18 * k * sc) * 0.6, 0, 0, 6.283); ctx.stroke();
+            if (!f.noring) { ctx.strokeStyle = css(GOLD, 1); ctx.lineWidth = Math.max(1, Math.round(2 * (1 - k))); ctx.beginPath(); ctx.ellipse(pr.x, pr.y, 4 + 18 * k * sc, (4 + 18 * k * sc) * 0.6, 0, 0, 6.283); ctx.stroke(); }   // [bd] new code never draws the ring
           } else { // bash impact rings
             for (let j = 0; j < 3; j++) { const kk = k * 1.3 - j * 0.15; if (kk <= 0 || kk >= 1) continue; ctx.globalAlpha = (1 - kk) * 0.9; ctx.strokeStyle = j === 1 ? '#ffffff' : css(GOLD, 1); ctx.lineWidth = Math.max(1, Math.round(3 * (1 - kk)));
               const rr = (6 + 40 * kk) * sc; ctx.beginPath(); ctx.ellipse(pr.x, pr.y, rr, rr * 0.55, 0, 0, 6.283); ctx.stroke(); } }
@@ -336,7 +549,7 @@
     const _dv = drawViewModel;
     drawViewModel = function (ctx) {
       const r = _dv.apply(this, arguments);
-      try { if (has() && P.off === 'shield' && G.state === 'play') post(ctx); } catch (e) { fail('vm', e); }
+      try { if ((has() || curT()) && P.off === 'shield' && G.state === 'play') post(ctx); } catch (e) { fail('vm', e); }   // [bd] wooden too
       return r;
     };
     cp(_dv, drawViewModel); drawViewModel._m63 = 1; return true;
@@ -345,11 +558,11 @@
   poll('wfx', () => {
     if (!window.WFX || typeof WFX.shield !== 'function') return false; if (WFX.shield._m63) return true;
     const _w = WFX.shield;
-    WFX.shield = function (ctx, sx, sy, rot, sc, ex) { const r = _w.apply(this, arguments); try { if (has() && !P.m63out) local(ctx, sx, sy, rot, sc, ex); } catch (e) { fail('wfx', e); } return r; };
+    WFX.shield = function (ctx, sx, sy, rot, sc, ex) { const r = _w.apply(this, arguments); try { if ((has() || curT()) && !P.m63out) local(ctx, sx, sy, rot, sc, ex); } catch (e) { fail('wfx', e); } /* [bd] wooden too */ return r; };
     cp(_w, WFX.shield); WFX.shield._m63 = 1; return true;
   });
   function local(ctx, sx, sy, rot, sc, ex) {
-    const t = G.t, c = P.m63chg || 0, ca = t - S.catchT, cx = 80, cy = 95;
+    const t = G.t, c = P.m63chg || 0, ca = t - S.catchT, cx = 80, cy = 95, Kc = curT(), GOLD = Kc ? Kc.chg[0] : GOLD0, CRIM = Kc ? Kc.chg[1] : CRIM0, cb = Kc ? S.catchBig : 1;   // [bd] per-shield charge colours, clean-catch flash 1.2x
     if (!(S.chg && S.chg.t > 0.12) && !(ca >= 0 && ca < 0.25)) return;
     ctx.save(); ctx.translate(Math.round(sx), Math.round(sy)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.globalCompositeOperation = 'lighter';
     if (S.chg && S.chg.t > 0.12) {
@@ -364,16 +577,16 @@
     if (ca >= 0 && ca < 0.25 && O('1')) {   // m63o1: 8 pixel-snapped 3x3 gold ticks + a thin gold ring (no white disc, no soft ellipse)
       const k = ca / 0.25, lw = Math.max(1, Math.round(2 / sc));
       ctx.globalCompositeOperation = 'source-over';
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.3927, d = 84 + 46 * k; ctx.globalAlpha = 0.6 * (1 - k); ctx.fillStyle = i & 1 ? '#fff6d0' : '#ffe08a'; ctx.fillRect(Math.round(cx + Math.cos(a) * d) - 1, Math.round(cy + Math.sin(a) * d * 1.15) - 1, 3, 3); }
-      ctx.globalAlpha = 0.85 * (1 - k); ctx.strokeStyle = css(GOLD, 1); ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(cx, cy, Math.round(80 + 14 * k), Math.round(94 + 16 * k), 0, 0, 6.283); ctx.stroke(); cnt('catchDraw');
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.3927, d = (84 + 46 * k) * cb; ctx.globalAlpha = 0.6 * (1 - k); ctx.fillStyle = i & 1 ? '#fff6d0' : '#ffe08a'; ctx.fillRect(Math.round(cx + Math.cos(a) * d) - 1, Math.round(cy + Math.sin(a) * d * 1.15) - 1, 3, 3); }
+      ctx.globalAlpha = 0.85 * (1 - k); ctx.strokeStyle = css(GOLD, 1); ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(cx, cy, Math.round((80 + 14 * k) * cb), Math.round((94 + 16 * k) * cb), 0, 0, 6.283); ctx.stroke(); cnt('catchDraw');   // m64a: clean-catch 1.2x applies to the gold-ticks flash too
     } else if (ca >= 0 && ca < 0.25) { const k = ca / 0.25; ctx.globalAlpha = 1 - k; ctx.fillStyle = '#fff6d0';
-      for (let i = 0; i < 12; i++) { const a = i * 0.5236; ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.fillRect(78, -2, 20 + 60 * k, 4); ctx.restore(); }
-      ctx.strokeStyle = css(GOLD, 1); ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(cx, cy, 80 + 40 * k, 94 + 46 * k, 0, 0, 6.283); ctx.stroke();
-      ctx.globalAlpha = 0.5 * (1 - k); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(cx, cy, 76, 90, 0, 0, 6.283); ctx.fill(); cnt('catchDraw'); }
+      for (let i = 0; i < 12; i++) { const a = i * 0.5236; ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.fillRect(78 * cb, -2, (20 + 60 * k) * cb, 4); ctx.restore(); }
+      ctx.strokeStyle = css(GOLD, 1); ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(cx, cy, (80 + 40 * k) * cb, (94 + 46 * k) * cb, 0, 0, 6.283); ctx.stroke();
+      if (!Kc) { ctx.globalAlpha = 0.5 * (1 - k); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(cx, cy, 76, 90, 0, 0, 6.283); ctx.fill(); } cnt('catchDraw'); }   // [bd] no white disc on the new path
     ctx.restore();
   }
   function post(ctx) {
     if (M.k.hint && P.shieldUp && !P.m63out && !S.chg && S.hintN < 400 && typeof text === 'function') { S.hintN++; ctx.save(); ctx.globalAlpha = 0.85; const msg = PADON() ? 'HOLD R2: THROW' : 'HOLD ATTACK: THROW'; const hx = window.__m63m ? 252 : W / 2, ha = window.__m63m ? 'left' : 'center'; text(ctx, msg, hx, H * 0.62, '#ffd060', ha); ctx.restore(); }   // m63m: sit to the right of the raised disc so 'ATTACK' is not covered; ?m63m=0 restores centered
   }
-  M.st = () => ({ on: M.on, k: M.k, n: M.n, err: M.err, has: has(), out: !!P.m63out, unl: unlocked(), art: artOK });
+  M.st = () => ({ on: M.on, k: M.k, n: M.n, err: M.err, has: has(), out: !!P.m63out, unl: unlocked(), art: artOK, bd: BD, cur: (curT() || {}).id || null });
 })();
