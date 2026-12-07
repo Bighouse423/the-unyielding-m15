@@ -229,7 +229,7 @@ const EPIC = (function (cv, BAYER, hexc) {
       chg0: 0.25, chgFull: 0.70, dmg0: 30, dmgK: 24, decay: 0.88, bounce: 4, bounceFull: 1, walls: 3, seek: 7, range: 10,
       sp0: 14, spK: 4, back: 20, retFrac: 0.30, stag: 0.35, bank: 1.15, lock: 0, spin0: 16, spinK: 6, turn: 9, mana: 4,
       tex: { pre: 'm64c_thornwheel_d', n: 16, period: Math.PI * 2, blur: null },
-      heldGlow: '#c8203a', heldGlowRest: '#5a0814',
+      heldGlow: '#c8203a', heldGlowRest: '#5a0814', heldGlowMid: '#a8142a',   /* [m64f] AD: middle step of the existing ramp, so the rim never snaps rest -> full at up 0.5 */
       glow: { col: [200, 32, 58], a: 0.25, add: false }, chg: [[232, 48, 72], [90, 8, 20]],
       spark: { n: 16, col: [255, 96, 112], shake: 1.8 },
       trail: { ghosts: 8, col: [200, 32, 58], col2: [90, 8, 20], a: 0.5, life: 0.15, w: 0.26, add: false, fleck: 'star', fcols: [[255, 96, 112], [200, 32, 58]], rate: 90 },
@@ -257,7 +257,7 @@ const EPIC = (function (cv, BAYER, hexc) {
       kb: 5.0, parryW: 0.28, bashMul: 3, blk: 0.90, hit: '#80d8ff', pingHex: '#60d0ff', ringHex: '#60a0ff', fx: { crown: { mul: 1.10, t: 6.0, minHits: 1 } },
       unlock: { win: 1 }, desc: 'MYTHIC SHIELD. A slow, crushing single-target throw: 2 foes, heavy stagger. Catch it CLEAN after a hit and your next throw is CROWNED (+10% first hit).' },
   ];
-  if (!A64) for (const r of ROWS) { delete r.heldGlow; delete r.heldGlowRest; }   // [m64d] ?m64dart=0 / ?m64d=0: rows exactly as m64b
+  if (!A64) for (const r of ROWS) { delete r.heldGlow; delete r.heldGlowRest; delete r.heldGlowMid; }   // [m64d] ?m64dart=0 / ?m64d=0: rows exactly as m64b
   const ROW = {}; for (const r of ROWS) ROW[r.id] = r;
   const live = ROWS.filter(r => M.k[r.id.slice(3)]);   // per-shield flags ?m64thorn=0 ?m64rose=0 ?m64crown=0
   M.ids = () => live.map(r => r.id);
@@ -322,7 +322,7 @@ const EPIC = (function (cv, BAYER, hexc) {
   function local(ctx, sx, sy, rot, sc, ex, c, ca) {
     const K = curRow(); if (!K) return; const S = S63(), f = FX[ART[K.id]], t = G.t, cx = 80, cy = 95, HP = Math.PI / 2, crown = K.id === 'm64crown';
     ctx.save(); ctx.translate(Math.round(sx), Math.round(sy)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
-    if (A64) { try { const up = P.shieldUp ? (P.raise == null ? 1 : P.raise) : 0, rim = rimOf(K.vm, up > 0.5 ? K.heldGlow : K.heldGlowRest);   // [m64d] AD#6c: the epic's own held glow = a pixel rim, source-over, never additive
+    if (A64) { try { const up = P.shieldUp ? (P.raise == null ? 1 : P.raise) : 0, rim = rimOf(K.vm, window.M64F && M64F.k.rim ? (up < 0.33 ? K.heldGlowRest : up < 0.66 ? (K.heldGlowMid || K.heldGlowRest) : K.heldGlow) : (up > 0.5 ? K.heldGlow : K.heldGlowRest));   /* [m64f] 3-step ramp, no RGB lerp (?m64frim=0 = m64e) */   // [m64d] AD#6c: the epic's own held glow = a pixel rim, source-over, never additive
         if (rim) { ctx.globalAlpha = cl(0.28 + 0.20 * up, 0, 1); ctx.drawImage(rim, -RIMW, -RIMW); cnt('heldRim'); } } catch (er) { fail('rim', er); } }
     if (S.chg && S.chg.t > 0.12) { const k = Math.max(c, 0.15), pul = 0.6 + 0.4 * Math.sin(t * (10 + 16 * c));
       ctx.globalAlpha = 0.35 * k * pul * (window.M64D && M64D.k.ring && crown && c >= 1 ? cl(1 - (S.chg.t - K.chgFull) / 0.12, 0, 1) : 1); ctx.strokeStyle = css(f.ring2, 1);   /* [m64d] AD#3: outer ring goes with the flash */ ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, 88, 102, 0, 0, 6.283); ctx.stroke();

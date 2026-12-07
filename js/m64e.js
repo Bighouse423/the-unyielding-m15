@@ -18,15 +18,16 @@
   // ---- catch: visual raise eased from the arm's actual pose ----
   const DUR = 7 / 60 * 1000;   // 7 frames at 60 Hz, by wall time so 144 Hz gets more, smaller steps; does not freeze in hit-stop. 5 frames left wood/Starbreaker at ~28 px (shared kick + raise); 7 keeps every shield at or under a normal raise step
   const sm = v => v * v * (3 - 2 * v), inv = y => 0.5 - Math.sin(Math.asin(1 - 2 * cl(y, 0, 1)) / 3);
-  let lastVis = 0, ease = null, catchSeen = -9, catchWall = -1e9;
-  M.kf = function () { return M.k.catch ? cl((now() - catchWall) / (5 / 60 * 1000), 0, 1) : 1; };   // catch kick onset ramp (5 frames): wood/Starbreaker use the shared +10x/-10y kick; 2 frames stacked a ~28 px step on the raise ease
-  function tick() { const S = window.M63 && M63.S; if (S && S.catchT !== catchSeen) { catchSeen = S.catchT; catchWall = now(); return true; } return false; }
+  let lastVis = 0, ease = null, catchSeen = -9, catchWall = -1e9, catchClk = 0;
+  M.kf = function () { return M.k.catch ? cl(((window.M64F && M64F.k.catch && window.HZI && HZI.hi && window.M64D && M64D.clk ? (M64D.clk() - catchClk) * 1000 : now() - catchWall)) / (5 / 60 * 1000), 0, 1) : 1; };   /* [m64f] at >=90 Hz (HZI.hi) the kick onset runs on the display clock (stops in hit-stop), so it starts from 0 when the freeze ends instead of jumping in by the frozen interpolation alpha */   // catch kick onset ramp (5 frames): wood/Starbreaker use the shared +10x/-10y kick; 2 frames stacked a ~28 px step on the raise ease
+  function tick() { const S = window.M63 && M63.S; if (S && S.catchT !== catchSeen) { catchSeen = S.catchT; catchWall = now(); catchClk = window.M64D && M64D.clk ? M64D.clk() : 0; return true; } return false; }
   M.vraise = function () {
     const pr = P.raise; if (!M.k.catch) return pr;
+    const tg = (window.M64F && M64F.k.catch && P.shieldUp) ? 1 : pr;   /* [m64f] ease target = where the raise is going (1 while blocking), not the 60 Hz-stepped / hit-stop-frozen interpolated P.raise: no 20+ px step once the freeze ends at 144 Hz */
     try { const S = window.M63 && M63.S;
-      if (tick() && pr - lastVis > 0.08 && G.t - S.catchT < 0.3) { ease = { t0: now(), from: lastVis }; cnt('catchEase'); }
+      if (tick() && tg - lastVis > 0.08 && G.t - S.catchT < 0.3) { ease = { t0: now(), from: lastVis }; cnt('catchEase'); }
       if (ease) { const u = (now() - ease.t0) / DUR; if (u >= 1) { ease = null; }
-        else { const e = 0.6 * u + 0.4 * ss(u), rf = sm(cl(ease.from, 0, 1)), rt = sm(cl(pr, 0, 1)); lastVis = inv(rf + (rt - rf) * e); return lastVis; } }
+        else { const e = 0.6 * u + 0.4 * ss(u), rf = sm(cl(ease.from, 0, 1)), rt = sm(cl(tg, 0, 1)); lastVis = inv(rf + (rt - rf) * e); return lastVis; } }
     } catch (e) { fail('vraise', e); }
     lastVis = pr; return pr;
   };
