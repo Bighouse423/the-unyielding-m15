@@ -1711,6 +1711,7 @@ function drawViewModel(ctx, cam) {
     let x = lerp(-30, 34, r) + bx * 0.6, y = lerp(130, 110, r) + by * 0.5 + drop, rot = lerp(-0.2, -0.06, r) + swayRot * 0.5, sc = lerp(0.95, 1.3, r), ex = lerp(window.__m63i ? 0.95 : 0.84, 0.95, r);   /* m63i: rest keeps the raised pose's shield/arm proportions (only lower, smaller, tilted), so fist, cuff, forearm and strap stay one rigid arm; ?m63i=0 = old */
     if (P.blockShake > 0) { x += Math.sin(t * 70) * 5 * P.blockShake; y += 7 * P.blockShake; rot += 0.12 * P.blockShake * Math.sin(t * 45); }
     if (P.shieldKick > 0) { const k = P.shieldKick; rot -= 0.16 * k; sc += 0.06 * k; y -= 10 * k; x += 10 * k; ex -= 0.06 * k; }
+    if (window.M63 && M63.kick) { const q = M63.kick; x += q.dx; y += q.dy; rot += q.rot; sc += q.sc; }   // m64c: mythic catch kick (AD game.js.m63catch.diff; only set by m64c.js, ?m64ckick=0 off)
     if (P.bash) { const k = Math.sin(clamp(P.bash.t / 0.38, 0, 1) * Math.PI); x += 55 * k; y -= 24 * k; sc += 0.12 * k; ex += 0.05 * k; }
     const SN = (window.M63 && M63.sn) ? M63.sn() : 'vm_shield_in', SI = Engine.imgs[SN] || Engine.imgs.vm_shield_in;   // m63: Starbreaker disc / empty hand while thrown
     const drawSh = (img, a = 1, op) => { ctx.save(); ctx.globalAlpha = a; if (op) ctx.globalCompositeOperation = op; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.drawImage(img, 0, 0); ctx.restore(); };

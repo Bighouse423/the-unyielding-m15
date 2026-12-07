@@ -210,6 +210,7 @@
           try { warmSFX(); } catch (err) {}
           return _sf.apply(this, arguments);
         };
+        try { for (const k of Object.keys(_sf)) startFinisher[k] = _sf[k]; } catch (e) {}   // m64c: keep _m21* hook markers (pubcheck 'm21g hooks are live' raced on this wrap)
       }
       if (typeof updateParticles === 'function') {
         const _upp = updateParticles;
