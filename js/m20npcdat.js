@@ -273,7 +273,7 @@ window.M20NPC_DATA = {
 }
 ],
 "reply": null,
-"syn": "The Ossuary's walls hold the failed attempts. Nine of the hilts were Kaels. Auberon looked at them a long time."
+"syn": "The Ossuary's walls hold the failed attempts. Nine of the hilts were " + (/[?&]dbg01=0(&|$)/.test(location.search) ? "Kaels" : "Kael's") + ". Auberon looked at them a long time."
 },
 {
 "id": "A4",

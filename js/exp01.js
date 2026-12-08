@@ -19,6 +19,7 @@
   for (const k of [3, 4, 5]) M.k['s' + k] = !off && !z('exp02') && !z('exp02s' + k);
   for (const k of [6, 7, 8]) M.k['s' + k] = !off && !z('exp03') && !z('exp03s' + k);   // exp03: stages 6-8 (?exp03=0 all off, ?exp03s6|s7|s8=0 one off)
   for (const k of [9, 10]) M.k['s' + k] = !off && !z('exp04') && !z('exp04s' + k);   // exp04: stages 9-10 (?exp04=0 all off, ?exp04s9|s10=0 one off)
+  const DBG01 = !z('dbg01');   // dbg01: text/tip-timing/test-spawn fixes (?dbg01=0 = exp04 exactly)
   const fail = (w, e) => { if (M.err.length < 30) M.err.push(w + ': ' + (e && (e.stack || e.message) || e)); };
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };
   if (off) return;
@@ -649,8 +650,8 @@
   const T2 = {
     hop: { still: ['Soul-glass stones over a dark drop. They stay still.', 'Jump from stone to stone. The Iron Key is on the far side.'], rise: ['Bone islands in a blood pool. They sink in turn.', 'Watch the wave. Jump when the next one is up.'], crumble: ['Rotten planks over a drop. They give way.', 'Keep moving. Do not stop on the boards.'] },
     climb: ['Statue steps up to a balcony.', 'Climb, then RUN and JUMP the gap.'],
-    order: { glass: ['Three coloured windows: red, blue and gold.', 'Whip the one that matches the wall plaque by the door.'], chain: ['Two soul chains hang from the ceiling.', 'Whip both chains. Any order. The door opens.'], torch: ['Three cold torches on the walls.', 'Light all three with the whip. Be quick!'], dog: ['Three dog skulls. Left, middle, right.', 'Whip them from left to right.'], skull: ['Three skulls in the wall. They sing in turn.', 'Whip them in the order they glow.'], bell: ['Three old bells: low, middle and high.', 'Whip them low, then middle, then high.'] },
-    wrong: { glass: ['That is the wrong colour.', 'Look at the wall plaque. Whip the window that matches it.'], dog: ['Woof. Wrong dog.', 'Start at the left one. Then go right.'], torch: ['The torches went out.', 'Too slow! Light all three together.'], skull: ['Wrong note. The skulls start over.', 'Watch them glow again.'], bell: ['Clang. Wrong order.', 'Low bell first. Then middle. Then high.'] },
+    order: { glass: ['Three coloured windows: red, blue and gold.', (DBG01 ? 'Read the plaque by the door, left to right. Whip the windows in that colour order.' : 'Whip the one that matches the wall plaque by the door.')], chain: ['Two soul chains hang from the ceiling.', 'Whip both chains. Any order. The door opens.'], torch: ['Three cold torches on the walls.', 'Light all three with the whip. Be quick!'], dog: ['Three dog skulls. Left, middle, right.', 'Whip them from left to right.'], skull: ['Three skulls in the wall. They sing in turn.', 'Whip them in the order they glow.'], bell: ['Three old bells: low, middle and high.', 'Whip them low, then middle, then high.'] },
+    wrong: { glass: ['That is the wrong colour.', (DBG01 ? 'Check the plaque. Whip the windows in its order, left to right.' : 'Look at the wall plaque. Whip the window that matches it.')], dog: ['Woof. Wrong dog.', 'Start at the left one. Then go right.'], torch: ['The torches went out.', 'Too slow! Light all three together.'], skull: ['Wrong note. The skulls start over.', 'Watch them glow again.'], bell: ['Clang. Wrong order.', 'Low bell first. Then middle. Then high.'] },
     solved: { glass: ['THE WINDOWS SHINE', 'A stone wall slides away.'], chain: ['THE CHAINS GO SLACK', 'A hidden door opens.'], torch: ['THE TORCHES BLAZE', 'A stone wall slides away.'], dog: ['THE DOGS WAG THEIR TAILS', 'A hidden door opens.'], skull: ['THE CHOIR IS PLEASED', 'A bone wall sinks away.'], bell: ['THE BELLS RING TRUE', 'A panel slides open behind them.'] },
     dial: ['A pool of moonlight on the flagstones.', 'Stand in it. Hold still. Moons like patience.'],
     dialopen: ['THE HEDGE GATE OPENS', 'It stays open. The moon is in a good mood.'],
@@ -665,6 +666,9 @@
     bell: n => ["ANSEL'S BELL  " + n + ' / 3', n >= 3 ? 'All three. He will ring them badly. Forever.' : 'Small, cracked, still rings. Keep it.'],
   };
   M.T2 = T2;
+  // dbg01 (Pixel QA B4): per-stage room tips instead of another stage's theme
+  const HOPTIP = { 6: ['Pillars in a sand pit. They sink in turn.', 'Watch the wave. Jump when the next one is up.'], 8: ['Cage tops over a drop. They give way.', 'Keep moving.'] };
+  const CLIMBTIP = { 7: ['Tomb steps up to a ledge.', 'Climb, then RUN and JUMP the gap.'], 9: ['Pew steps up to the balcony.', 'Climb, then RUN and JUMP the gap.'] };
   PICK.exbell = { tex: 'p_bell', h: 0.42, gc: [255, 210, 120], f(p) {
     const E = ex(); E.bells = E.bells || {}; E.bells[stageOf()] = 1; const n = Object.keys(E.bells).length; const t = T2.bell(n); toast(t[0], t[1], '#ffd890', 3.6);
     tone(523, 0.12, 1.6); try { SFX.play('glint'); } catch (e) { } row(stageOf(), 'bell'); cnt('bell'); return true; } };
@@ -683,7 +687,7 @@
     }
     for (let u = 0; u <= 6; u++) { const [x, y] = X.c(u, 6); S.doorOK.add(I(x, y)); }
     const ks = X.p(2.6, 0.55); S.keySpot = [ks[0], ks[1], 0]; S.tokSpot = X.p(6.4, 0.55);
-    const ent = X.p(3.5, 6.45); const tp = X.p(3.5, 6.5); S.tips.push({ x: tp[0], y: tp[1], r: 1.5, t: T2.hop[th.hop] });
+    const ent = X.p(3.5, 6.45); const tp = X.p(3.5, 6.5); S.tips.push({ x: tp[0], y: tp[1], r: 1.5, t: (DBG01 && HOPTIP[th.st]) || T2.hop[th.hop] });
     const b = boxOf(X, 0, 0, 6, 6); S.zones.push({ box: b, pit: true, entry: ent, back: ent }); S.rooms.push({ id: 'hop', box: b, kind: 'puzzle', entry: ent });
     for (const [u, v] of [[1.5, 3.5], [4.5, 3.0], [3.5, 1.5]]) { const [x, y] = X.p(u, v); Lt.push({ x, y, r: 2.8, i: rise ? 0.9 : still ? 1.0 : 0.5, c: th.pitc }); }
     if (still) for (const [u, v] of ISL.map(q => [q[0] + 0.5, q[1] + 0.5])) { const [x, y] = X.p(u, v); Lt.push({ x, y, r: 1.8, i: 1.0, c: [0.55, 1.0, 0.75] }); }
@@ -700,7 +704,7 @@
     for (const [u, v, h] of [[6, 5, 0.42], [6, 4, 0.84], [6, 3, 1.26], [6, 2, 1.26], [6, 1, 1.26], [6, 0, 1.26], [0, 0, 1.26], [1, 0, 1.26], [2, 0, 1.26], [3, 0, 1.26], [0, 1, 1.26], [1, 1, 1.26], [2, 1, 1.26], [3, 1, 1.26]]) { const [x, y] = X.c(u, v); cellSet(S, x, y, h, ch, u <= 3 ? th.mar : th.fl, 0, th.step); }
     okRow6(S, X, 0, 5);
     const ks = X.p(0.6, 0.6); S.keySpot = [ks[0], ks[1], 1.26]; S.tokSpot = X.p(2.6, 0.6);
-    const tp = X.p(4.5, 6.4); S.tips.push({ x: tp[0], y: tp[1], r: 1.6, t: T2.climb });
+    const tp = X.p(4.5, 6.4); S.tips.push({ x: tp[0], y: tp[1], r: 1.6, t: (DBG01 && CLIMBTIP[th.st]) || T2.climb });
     const b = boxOf(X, 0, 0, 6, 6); S.rooms.push({ id: 'climb', box: b, kind: 'puzzle', entry: X.p(3.5, 6.4) });
     { const [x, y] = X.p(1.5, 0.9); Lt.push({ x, y, r: 3.2, i: 1.0, c: th.cool }); }
     { const [x, y] = X.p(5.0, 4.5); Lt.push({ x, y, r: 4.2, i: 0.9, c: th.warm, flicker: true }); }
@@ -815,7 +819,7 @@
       if (combo) {
         for (const [u, v, h] of [[0, 5, 0.42], [0, 4, 0.84], [0, 3, 1.26], [0, 2, 1.26], [1, 2, 1.26]]) { const [x, y] = X.c(u, v); cellSet(S, x, y, h, ch, th.mar, 0, th.step); }
         const ks = X.p(0.55, 2.5); S.keySpot = [ks[0], ks[1], 1.26]; S.tokSpot = X.p(1.5, 2.5);
-        const tp = X.p(1.5, 6.3); S.tips.push({ x: tp[0], y: tp[1], r: 1.5, t: T2.climb });
+        const tp = X.p(1.5, 6.3); S.tips.push({ x: tp[0], y: tp[1], r: 1.5, t: (DBG01 && CLIMBTIP[th.st]) || T2.climb });
       }
     } else S.restLore = X.p(0.6, 4.4);
     if (rpg) {
@@ -901,7 +905,7 @@
     const f = O.kind === 'bell' ? [196, 262, 349][h.rank] : [392, 494, 587][h.n]; tone(f, 0.16, O.kind === 'bell' ? 2.2 : 1.0); h.swing = 1;
     if (O.kind === 'torch' || O.kind === 'chain' ? true : O.kind === 'glass' ? h.col === O.seq[O.got] : h.n === O.seq[O.got]) {
       if (O.kind === 'torch' && O.got === 0) O.tl = 12; h.lit = true; O.got++; sparks(h.x, h.y, h.z, 14, RGB(255, 220, 120)); cnt('orderHit'); if (O.got >= O.hooks.length) setTimeout(() => { try { if (L() === S && !O.solved) solveOrder(S, O); } catch (e) { fail('solve', e); } }, 450); }
-    else { for (const q of O.hooks) q.lit = false; O.got = 0; O.errT = 1.2; O.demo = 0; sparks(h.x, h.y, h.z, 16, RGB(255, 60, 60)); G.shake += 1; const t = T2.wrong[O.kind]; toast(t[0], t[1], '#ffb0a0', 2.4); try { SFX.play('block', 0.5); } catch (e) { } cnt('orderWrong'); }
+    else { for (const q of O.hooks) q.lit = false; O.got = 0; O.errT = 1.2; O.demo = 0; sparks(h.x, h.y, h.z, 16, RGB(255, 60, 60)); G.shake += 1; const t = T2.wrong[O.kind]; if (DBG01) toastNow(t[0], t[1], '#ffb0a0', 2.4); else toast(t[0], t[1], '#ffb0a0', 2.4); try { SFX.play('block', 0.5); } catch (e) { } cnt('orderWrong'); }
   }
   M.hitOrder = hitOrder;
   function tick2(dt) {
@@ -1067,6 +1071,28 @@
 
   if (typeof newRun === 'function') { const _nr = newRun; newRun = function () { try { delete RUN.exp; } catch (e) { } return _nr.apply(this, arguments); }; copy(_nr, newRun); }
   if (typeof toast === 'function') { const _tf = toast; toast = function (t1) { try { if (t1 === 'The blood sea spits you back out.') { const S = L(); if (S && S.st >= 2 && S.zones.some(z => z.pit && inBox(z.box, P.x, P.y))) { const f = (S.st >= 3 && T2.fall[S.st]) || T.fall; arguments[0] = f[0]; arguments[1] = f[1]; } } } catch (e) { } return _tf.apply(this, arguments); }; copy(_tf, toast); }
+  // dbg01: toast-queue helpers (?dbg01=0 off)
+  const ROOMTIPS = new Set();
+  function toastBusy() {
+    try {
+      const q = window.M18 && M18.uiState && M18.uiState.toastQ;
+      if (G.toasts && G.toasts.length) return true;
+      if (q && q.length) return true;
+      if (window.TIPS && TIPS.cur) return true;
+      if (G.bigText && G.bigText.t < (G.bigText.dur || 3) - 0.15) return true;
+      if (window.M15 && M15.card && M15.card()) return true;
+    } catch (e) { }
+    return false;
+  }
+  function toastNow(t1, t2, col, dur) {   // show now: drop queued room tips, park other visible toasts back into the queue (they return after)
+    try {
+      const q = window.M18 && M18.uiState && M18.uiState.toastQ;
+      if (q) for (let i = q.length - 1; i >= 0; i--) if (ROOMTIPS.has(q[i][0])) q.splice(i, 1);
+      if (q && G.toasts && G.toasts.length) { for (const o of G.toasts) if (!ROOMTIPS.has(o.t1)) q.push([o.t1, o.t2, o.col, Math.max(1.2, (o.dur || 3) - (o.t || 0)), M18.uiState.tnow ? M18.uiState.tnow() : (G.time || 0)]); G.toasts.length = 0; }
+      G.toasts.push({ t1, t2, col, t: 0, dur }); cnt('toastNow'); return;
+    } catch (e) { fail('toastNow', e); }
+    toast(t1, t2, col, dur);
+  }
   // ---------------------------------------------------------------- per frame
   let lastSt = -1;
   const inBox = (b, x, y) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
@@ -1089,7 +1115,9 @@
       const pk = M9.lorePk; pk.x = S.lorePos[0]; pk.y = S.lorePos[1]; pk.z = floorAt(pk.x, pk.y); pk.vz = 0; pk.drop = false; S.loreDone = true; cnt('loreMoved');
     }
     // tips (one-time toasts, like level signs)
-    for (const tp of S.tips) if (!tp.shown && (!tp.need || tp.need()) && Math.hypot(P.x - tp.x, P.y - tp.y) < tp.r) { tp.shown = true; toast(tp.t[0], tp.t[1], '#ffe9a0', 4.5); }
+    for (const tp of S.tips) if (!tp.shown && (!tp.need || tp.need()) && Math.hypot(P.x - tp.x, P.y - tp.y) < tp.r) {
+      if (DBG01 && toastBusy()) continue;   // dbg01 (Pixel QA B1): wait until the toast slot + m18ui queue are free, so the tip shows in THIS room; not marked shown until it fires
+      tp.shown = true; toast(tp.t[0], tp.t[1], '#ffe9a0', 4.5); if (DBG01) ROOMTIPS.add(tp.t[0]); cnt('tipShown'); }
     // breathers: RESPITE once; foes never wander in
     for (const zn of S.zones) {
       if (zn.breather && !zn.told && inBox(zn.box, P.x, P.y)) { zn.told = true; if (M.k.rpg || M.k.puz) toast(T.respite[0], T.respite[1], '#a0e0ff', 2.6); cnt('respite'); }
@@ -1213,7 +1241,7 @@
         if (near) {
           const aim = typeof hookInAim === 'function' ? hookInAim() : null, sw = near.id === 'censer';
           // aimed: the engine already prints RMB: WHIP / TAB: SWAP TO WHIP under the bracket. Not aimed: tell them it's a swing spot.
-          const msg = aim ? null : sw ? 'WHIP SWING POINT  -  AIM AT THE CENSER' : near.id === 'exorder' ? (near.kind === 'bell' ? 'AN OLD BELL  -  RING IT WITH THE WHIP' : near.kind === 'torch' ? 'A COLD TORCH  -  LIGHT IT WITH THE WHIP' : near.kind === 'dog' ? 'A DOG SKULL  -  WHIP LEFT TO RIGHT' : near.kind === 'glass' ? 'A STAINED-GLASS WINDOW  -  MATCH THE WALL PLAQUE' : near.kind === 'chain' ? 'A SOUL CHAIN  -  WHIP BOTH CHAINS' : 'A SINGING SKULL  -  WHIP THEM IN ORDER') : 'A WEEPING SKULL  -  CRACK IT WITH THE WHIP', col = '#ffe080';
+          const msg = aim ? null : sw ? 'WHIP SWING POINT  -  AIM AT THE CENSER' : near.id === 'exorder' ? (near.kind === 'bell' ? 'AN OLD BELL  -  RING IT WITH THE WHIP' : near.kind === 'torch' ? 'A COLD TORCH  -  LIGHT IT WITH THE WHIP' : near.kind === 'dog' ? 'A DOG SKULL  -  WHIP LEFT TO RIGHT' : near.kind === 'glass' ? (DBG01 ? "A STAINED-GLASS WINDOW  -  WHIP IN THE PLAQUE'S ORDER" : 'A STAINED-GLASS WINDOW  -  MATCH THE WALL PLAQUE') : near.kind === 'chain' ? 'A SOUL CHAIN  -  WHIP BOTH CHAINS' : (DBG01 ? 'SINGING SKULLS  -  WHIP THEM IN ORDER' : 'A SINGING SKULL  -  WHIP THEM IN ORDER')) : 'A WEEPING SKULL  -  CRACK IT WITH THE WHIP', col = '#ffe080';
           if (msg) { text(ctx, msg, W / 2, H / 2 + 44, col, 'center', 0.7); drew = true; }
         }
       }
@@ -1332,5 +1360,103 @@
     return a;
   };
   M.touched = () => { const S = L(); return S ? [...S.undo.keys()] : []; };
+
+  // =====================================================================
+  // dbg01 (?dbg01=0 turns all of this off)
+  // =====================================================================
+  if (DBG01) {
+    // ---- 1) sealed UPPER/LOWER FLOOR prompt: once per stage (first approach only) ----
+    (function floorOnce() {
+      const FL = window.M20 && M20.FL; if (!FL || typeof FL.tick !== 'function' || FL._dbg01) return;
+      const _t = FL.tick; let st = -1; const seen = new Set(); let nearPrev = null;
+      FL.tick = function (dt) {
+        const r = _t.apply(this, arguments);
+        try {
+          const cs = stageOf(); if (cs !== st) { st = cs; seen.clear(); nearPrev = null; }
+          const n = FL.near;
+          if (!FL.cur && n && n.e && n.e.state === 'sealed') {
+            const id = n.e.id;
+            if (nearPrev !== id && seen.has(id)) { FL.dbg01Hide = id; }
+            if (nearPrev !== id) seen.add(id);
+            if (FL.dbg01Hide === id) { FL.dbg01Saved = n; FL.near = null; cnt('floorOnce'); }
+            nearPrev = id;
+          } else { FL.dbg01Hide = null; if (!n) nearPrev = null; }
+        } catch (e) { fail('floorOnce', e); }
+        return r;
+      }; FL._dbg01 = 1;
+    })();
+
+    // ---- 2) story card skipped with Esc: swallow the next Esc (within 1.5 s) so it does not pause ----
+    (function escSwallow() {
+      if (!window.M9 || typeof M9.closeUI !== 'function') return;
+      const _c = M9.closeUI; let until = 0;
+      M9.closeUI = function () {
+        let byEsc = false, wasScene = false;
+        try { wasScene = M9.ui && M9.ui.kind === 'scene'; byEsc = !!(KP.Escape || KP.PadBack); } catch (e) { }
+        const r = _c.apply(this, arguments);
+        if (wasScene && byEsc) { until = performance.now() + 1500; cnt('sceneEsc'); }
+        return r;
+      };
+      addEventListener('keydown', e => {
+        if (e.code !== 'Escape' || !until) return;
+        if (performance.now() > until) { until = 0; return; }
+        if (window.OPT && OPT.open) return;          // another overlay is open: leave it alone
+        until = 0; e.preventDefault(); e.stopImmediatePropagation(); delete KP.Escape; cnt('escSwallowed');
+      }, true);
+    })();
+
+    // ---- 3) R with no holy sidearm: say so (once every 4 s) ----
+    (function sidearmHint() {
+      let last = -99;
+      addEventListener('keydown', e => {
+        if (e.code !== 'KeyR' || e.repeat) return;
+        try {
+          if (G.state !== 'play' || G.paused || (window.OPT && OPT.open) || !RUN.on || RUN.hub) return;
+          if (P.hasPistol) return;
+          const now = performance.now() / 1000; if (now - last < 4) return; last = now;
+          toastNow('NO HOLY SIDEARM', 'Find the Consecrated Sidearm relic to use R.', '#c8d8ff', 2.4); cnt('noSidearm');
+        } catch (er) { }
+      });
+    })();
+
+    // ---- 4) EXECUTE / EXECUTED word lifted above the damage number and the +HP label ----
+    (function execLift() {
+      if (typeof dmgNum !== 'function') return;
+      const _d = dmgNum;
+      dmgNum = function (x, y, z, txt, col) {
+        try { if (txt === 'EXECUTE' || txt === 'EXECUTED') { z = z + 0.9; cnt('execLift'); } } catch (e) { }
+        return _d.call(this, x, y, z, txt, col);
+      }; copy(_d, dmgNum);
+    })();
+
+    // ---- 5) test-only spawn: ?exproom=key|puzzle|rest (use with ?stage=N) puts the player at that room's doorway ----
+    (function exproom() {
+      const m = /[?&]exproom=([a-z]+)/i.exec(Q); if (!m) return;
+      const want = m[1].toLowerCase();
+      const KEYS = ['hop', 'climb', 'lids', 'leap', 'loft', 'tomb'], PUZ = ['order', 'skull', 'bell', 'torch', 'dog', 'glass', 'chain', 'dial', 'run'];
+      let tries = 0, doneStage = -1;
+      const iv = setInterval(() => {
+        try {
+          if (++tries > 600) { clearInterval(iv); return; }
+          if (G.state !== 'play' || !RUN.on || RUN.hub || (window.OPT && OPT.open)) return;
+          const S = L(); if (!S || doneStage === S.st) return;
+          const list = want === 'key' ? KEYS : want === 'rest' ? ['rest', 'combo', 'shrine'] : PUZ;
+          let b = (S.built || []).find(x => list.includes(x.kind));
+          let pos = null;
+          if (b && b.door) pos = [b.door[0] + 0.5, b.door[1] + 0.5];
+          if (!pos) { const r = (S.rooms || []).find(x => list.includes(x.id)); if (r && r.entry) pos = r.entry; }
+          if (want === 'key' && !b) { const r = (S.rooms || []).find(x => KEYS.includes(x.id)); if (r && r.entry) pos = r.entry; }
+          doneStage = S.st;
+          if (!pos) { toast('EXPROOM', 'No ' + want + ' room on this stage layout.', '#ffb0a0', 3); M.exproom = { want, st: S.st, ok: false }; return; }
+          // stand on the doorway cell, face into the room
+          P.x = pos[0]; P.y = pos[1]; P.z = floorAt(pos[0], pos[1]); P.vx = P.vy = P.vz = 0;
+          const rm = (S.rooms || []).find(x => list.includes(x.id)) || (S.rooms || [])[0];
+          if (rm && rm.box) { const cx = (rm.box[0] + rm.box[2]) / 2, cy = (rm.box[1] + rm.box[3]) / 2; P.ang = Math.atan2(cy - P.y, cx - P.x); }
+          if (P.lastSafe) { P.lastSafe.x = P.x; P.lastSafe.y = P.y; P.lastSafe.z = P.z; }
+          M.exproom = { want, st: S.st, ok: true, at: [+P.x.toFixed(2), +P.y.toFixed(2)], kind: b && b.kind }; cnt('exproom');
+        } catch (e) { fail('exproom', e); }
+      }, 250);
+    })();
+  }
   M.T = T; M.STORY = STORY; M.dbg = () => { const S = L(); return S ? { st: S.st, built: S.built, keyAt: S.keyAt, vault: S.vault && { x: S.vault.x, y: S.vault.y, open: S.vault.open }, shrine: S.shrine, ansel: S.ansel && [S.ansel.x, S.ansel.y], hooks: LEVEL.hooks.map(h => [h.id, +(+h.x).toFixed(2), +(+h.y).toFixed(2), h.used]), lids: S.lids.map(l => [l.x, l.y, l.st]), zones: S.zones, rooms: S.rooms, cells: S.cells.size, exp: RUN.exp, n: M.n, err: M.err, order: S.order && { kind: S.order.kind, seq: S.order.seq, got: S.order.got, solved: S.order.solved, wall: S.order.wall, hooks: S.order.hooks.map(h => [+h.x.toFixed(2), +h.y.toFixed(2), h.z, h.n, h.lit]) }, gates: S.gates.map(g => [g.id, g.x, g.y, g.state]), plates: S.plates.map(p => [p.x, p.y, p.hold || 0]), tokenPos: S.tokenPos, lorePos: S.lorePos, dial: S.dial, route: S.route, lids2: S.lids.map(l => [l.x, l.y, l.cyc ? l.cyc.ph : null, l.st]) } : { none: 1, n: M.n, err: M.err }; };
 })();
