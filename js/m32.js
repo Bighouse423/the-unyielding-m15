@@ -177,14 +177,16 @@
         const main = RUN.on && !RUN.hub && !onSide() && RUN.cfg && TRIMTH[RUN.cfg.theme] && seed === ((RUN.seed + RUN.stage * 7919) | 0);
         if (main) {
           const R0 = Math.random; let best = null;
-          const t0 = performance.now(); for (let kk = 0; kk < 14; kk++) {
+          // fndAperf (?fndAperf=0 / ?fndA=0 off): the 14 trial layouts only need the map + spawns + path (the score), not a lightmap - skip buildLightmap for the trials; the chosen layout is then built once for real below
+          const LMS = (!/[?&]fndA(perf)?=0(&|$)/.test(location.search) && typeof buildLightmap === 'function') ? buildLightmap : null; if (LMS) { buildLightmap = function () { }; M.trialLM = (M.trialLM || 0) + 1; }
+          const t0 = performance.now(); try { for (let kk = 0; kk < 14; kk++) {
             const sd = (seed + kk * 104729) | 0; let ss = (sd >>> 0) || 1; Math.random = () => ((ss = (Math.imul(ss, 1664525) + 1013904223) >>> 0) / 4294967296);
             try { _bc.call(this, theme, sd); } finally { Math.random = R0; }
             const ns = (LEVEL.spawns || []).length;
             if (kk === 0) { M.trim0 = Math.round(pathLen()); M.trimS0 = ns; }
             // m32h: keep the fights - a layout that loses >15% of its spawn points is only a last resort
             const sc = pathLen() + (LEVEL.eliteRoom ? 0 : 1000) + (ns < 0.75 * M.trimS0 ? 400 : 0); if (!best || sc < best.sc) best = { sd, sc, len: Math.round(pathLen()), k: kk, ns };
-          }
+          } } finally { if (LMS) buildLightmap = LMS; }
           use = best.sd; M.trimPick = best; best.ms = Math.round(performance.now() - t0); inc('trim');
         }
       } catch (e) { fail('trim', e); use = seed; }

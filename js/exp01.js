@@ -19,6 +19,9 @@
   for (const k of [3, 4, 5]) M.k['s' + k] = !off && !z('exp02') && !z('exp02s' + k);
   for (const k of [6, 7, 8]) M.k['s' + k] = !off && !z('exp03') && !z('exp03s' + k);   // exp03: stages 6-8 (?exp03=0 all off, ?exp03s6|s7|s8=0 one off)
   for (const k of [9, 10]) M.k['s' + k] = !off && !z('exp04') && !z('exp04s' + k);   // exp04: stages 9-10 (?exp04=0 all off, ?exp04s9|s10=0 one off)
+  const FND = !z('fndA');   // fndA (findability slice): ?fndA=0 = dbg01 build exactly. Sub-flags: fndAplace (more placement fallbacks), fndAmark (doorway glow + sigil), fndAmap (minimap marks), fndAtoast (side-passage toast), fndAbanner (pinned room tip, no TIP / NEW: banners inside rooms)
+  const FK = { place: FND && !z('fndAplace'), mark: FND && !z('fndAmark'), map: FND && !z('fndAmap'), toast: FND && !z('fndAtoast'), banner: FND && !z('fndAbanner') };
+  M.fnd = FK; M.v = 'fndAa';
   const DBG01 = !z('dbg01');   // dbg01: text/tip-timing/test-spawn fixes (?dbg01=0 = exp04 exactly)
   const fail = (w, e) => { if (M.err.length < 30) M.err.push(w + ': ' + (e && (e.stack || e.message) || e)); };
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };
@@ -442,12 +445,14 @@
       S.spr.push({ k: 'candelabra', x: 30.0, y: 31.4 }, { k: 'candelabra', x: 36.5, y: 33.6 });
       if (rpg) { S.shrine = { x: 32.5, y: 31.45, used: !!E.shrine[st], hold: 0, cool: 0 }; S.ansel = { x: 35.3, y: 31.9, lines: T.ansel1, quips: T.quip1, first: true }; }
     }
+    if (FK.mark) { try { Lt.push(...doorLights(S)); } catch (e) { fail('doorLights', e); } }
     addLights(Lt, S);
   }
 
   // ================================================================ STAGE 2: THE WEEPING CATACOMBS (prefabs into free grid slots)
   const SS = 9, OX = 2, OY = 12;
-  function slotFree(cx, cy) { for (let y = OY + cy * SS - 1; y <= OY + cy * SS + SS; y++) for (let x = OX + cx * SS - 1; x <= OX + cx * SS + SS; x++) { if (x < 0 || y < 0 || x >= MW || y >= MH) return false; if (!SOLID[I(x, y)]) return false; } return true; }
+  function slotFreeAt(sx, sy) { for (let y = sy - 1; y <= sy + SS; y++) for (let x = sx - 1; x <= sx + SS; x++) { if (x < 0 || y < 0 || x >= MW || y >= MH) return false; if (!SOLID[I(x, y)]) return false; } return true; }
+  function slotFree(cx, cy) { return slotFreeAt(OX + cx * SS, OY + cy * SS); }
   function mainRegion() {   // what you can walk to from the start without breaking a wall
     const m = new Uint8Array(MW * MH); const q = [I(LEVEL.start.x | 0, LEVEL.start.y | 0)]; m[q[0]] = 1;
     while (q.length) { const i = q.pop(), x = i % MW, y = (i / MW) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = I(x + dx, y + dy); if (!inb(x + dx, y + dy) || m[j] || SOLID[j]) continue; m[j] = 1; q.push(j); } }
@@ -460,9 +465,10 @@
     return { c: (u, v) => { const [a, b] = o(u, v); return [sx + 1 + a, sy + 1 + b]; }, p: (u, v) => { const [a, b] = op(u, v); return [sx + 1 + a, sy + 1 + b]; } };
   }
   // find a straight 1-wide corridor from local door column dc to the main region (never touching anything else)
-  function findDoor(cx, cy, main, avoid, maxLen) {
+  function findDoor(cx, cy, main, avoid, maxLen) { return findDoorAt(OX + cx * SS, OY + cy * SS, main, avoid, maxLen); }
+  function findDoorAt(sx, sy, main, avoid, maxLen) {
     maxLen = maxLen || 8;
-    const sx = OX + cx * SS, sy = OY + cy * SS, out = [];
+    const out = [];
     for (const d of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
       const X = xf(sx, sy, d);
       for (const dc of [3, 2, 4, 5]) {
@@ -606,12 +612,13 @@
         const cs = cands(); let c = null, bs = 1e9;
         for (const q of cs) { const sc = Math.abs(q.k / n - want) + (q.elite ? 0.15 : 0) + (q.mine ? 0.12 : 0) + q.r * 0.05; if (sc < bs) { bs = sc; c = q; } }
         if (!c) { okAll = false; break; }
-        const sx = OX + c.cx * SS, sy = OY + c.cy * SS, X = xf(sx, sy, c.door.d); const before = new Set(S.cells);
+        const sx = OX + c.cx * SS, sy = OY + c.cy * SS, X = xf(sx, sy, c.door.d); const before = new Set(S.cells), nr0 = S.rooms.length;
         try {
           const lt = kind === 'shrine' ? stampShrine(S, X) : kind === 'tomb' ? stampTomb(S, X) : kind === 'combo' ? stampTomb(S, X, true) : stampLids(S, X);
           for (const [x, y] of c.door.cells) cellSet(S, x, y, 0, 2.7, 1, 0);
           const mineCells = new Set([...S.cells].filter(i => !before.has(i)));
-          S.built.push({ kind, slot: [c.cx, c.cy], door: c.door.tgt, k: c.k, chained: c.mine, cellsHas: i => mineCells.has(i) });
+          for (let q = nr0; q < S.rooms.length; q++) S.rooms[q].bk = kind;
+          S.built.push({ kind, slot: [c.cx, c.cy], door: c.door.tgt, dcells: c.door.cells, dd: c.door.d, k: c.k, chained: c.mine, cellsHas: i => mineCells.has(i) });
           usedSlots.add(c.cx + ',' + c.cy); Lt.push(...lt);
         } catch (e) { fail('stamp ' + kind, e); okAll = false; break; }
       }
@@ -623,6 +630,7 @@
     for (const b of S.built) delete b.cellsHas;
     if (!S.keyAt && S.vault && !ex().keys[2] && !ex().vault[2] && S.lidEntry && M.k.puz) { LEVEL.pickups.push({ type: 'exkey', x: S.lidEntry[0], y: S.lidEntry[1] }); S.keyAt = [S.lidEntry[0], S.lidEntry[1], 0]; cnt('keyFallback'); }
     for (const r of S.rooms) { const b = r.box; Lt.push({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, r: 5.2, i: 0.55, c: [0.85, 0.8, 0.95], nolos: false }); }
+    if (FK.mark) { try { Lt.push(...doorLights(S)); } catch (e) { fail('doorLights', e); } }
     addLights(Lt, S);
   }
   // the corridor may leave the room from local column 2..5 of row 6; every prefab keeps those row-6 cells open.
@@ -846,7 +854,22 @@
     const n = path.length || 1, usedSlots = new Set();
     // never north of the boss gate row (the crypt gate seals on P.y < gate.y - 0.4 once open)
     const gy = gd ? gd.y : -99;
+    let EXT = false;   // fndA: extended search (every free 9x9 spot on the map, not just the 5x5 grid; longer corridors)
+    function candsX(maxLen) {
+      const main = mainRegion(), out = [];
+      for (let sy = 1; sy <= MH - SS - 2; sy++) for (let sx = 1; sx <= MW - SS - 2; sx++) {
+        if (sy <= gy + 1 || !slotFreeAt(sx, sy)) continue; const doors = findDoorAt(sx, sy, main, avoid, maxLen); if (!doors.length) continue;
+        const door = doors[(R() * Math.min(doors.length, 3)) | 0]; const mine = S.cells.has(I(door.tgt[0], door.tgt[1]));
+        const k = mine ? (S.built.find(b => b.cellsHas && b.cellsHas(I(door.tgt[0], door.tgt[1]))) || { k: pidx(door.tgt[0], door.tgt[1]) }).k : pidx(door.tgt[0], door.tgt[1]);
+        const rm = roomAt(door.tgt[0], door.tgt[1]);
+        out.push({ cx: -1, cy: -1, sx, sy, door, k, mine, elite: !!(rm && rm.kind === 'elite'), r: R(), len: door.cells.length });
+      }
+      if (!out.length && (maxLen || 8) < 13) return candsX(13);
+      if (!out.length && (maxLen || 8) < 20) return candsX(20);
+      return out;
+    }
     function cands(maxLen) {
+      if (EXT) return candsX(maxLen);
       const main = mainRegion(), out = [];
       for (let cy = 0; cy < 5; cy++) for (let cx = 0; cx < 5; cx++) {
         if (usedSlots.has(cx + ',' + cy) || !slotFree(cx, cy) || OY + cy * SS <= gy + 1) continue; const doors = findDoor(cx, cy, main, avoid, maxLen); if (!doors.length) continue;
@@ -860,20 +883,23 @@
     }
     M.lastCands = cands().length;
     const KR = th.keyR, PZ = th.order;
-    const tries = M.k.puz ? [[[KR, 0.45], [PZ, 0.75], ['rest', 0.3]], [[PZ, 0.75], [KR, 0.45], ['rest', 0.3]], [['rest', 0.3], [KR, 0.45], [PZ, 0.75]], [[KR, 0.45], ['rest', 0.3]], [['rest', 0.3], [KR, 0.45]], [['combo', 0.4]]] : [[['rest', 0.4]]];
+    const T3 = [[[KR, 0.45], [PZ, 0.75], ['rest', 0.3]], [[PZ, 0.75], [KR, 0.45], ['rest', 0.3]], [['rest', 0.3], [KR, 0.45], [PZ, 0.75]]], T2p = [[[KR, 0.45], ['rest', 0.3]], [['rest', 0.3], [KR, 0.45]], [['combo', 0.4]]];
+    // fndA: the pin's tries first (identical result wherever it already built all three rooms), then the same three-room orders on the extended search, then the partial packings (grid, then extended)
+    const tries = M.k.puz ? (FK.place ? [...T3.map(o => [o, 0]), ...T3.map(o => [o, 1]), ...T2p.map(o => [o, 0]), ...T2p.map(o => [o, 1])] : [...T3, ...T2p].map(o => [o, 0])) : [[[['rest', 0.4]], 0]];
     let Lt = [];
-    for (const order of tries) {
-      Lt = []; let okAll = true;
+    for (const [order, ext] of tries) {
+      Lt = []; let okAll = true; EXT = !!ext;
       for (const [kind, want] of order) {
         const cs = cands(); let c = null, bs = 1e9;
-        for (const q of cs) { const sc = Math.abs(q.k / n - want) + (q.elite ? 0.15 : 0) + (q.mine ? 0.12 : 0) + q.r * 0.05; if (sc < bs) { bs = sc; c = q; } }
+        for (const q of cs) { const sc = Math.abs(q.k / n - want) + (q.elite ? 0.15 : 0) + (q.mine ? 0.12 : 0) + q.r * 0.05 + (q.len ? q.len * 0.008 : 0); if (sc < bs) { bs = sc; c = q; } }
         if (!c) { okAll = false; break; }
-        const sx = OX + c.cx * SS, sy = OY + c.cy * SS, X = xf(sx, sy, c.door.d); const before = new Set(S.cells);
+        const sx = c.sx != null ? c.sx : OX + c.cx * SS, sy = c.sy != null ? c.sy : OY + c.cy * SS, X = xf(sx, sy, c.door.d); const before = new Set(S.cells), nr0 = S.rooms.length;
         try {
           const lt = kind === 'hop' ? stampHop(S, X, th) : kind === 'climb' ? stampClimb(S, X, th) : (kind === 'skull' || kind === 'bell' || kind === 'torch' || kind === 'dog' || kind === 'glass' || kind === 'chain') ? stampOrder(S, X, th, R) : kind === 'dial' ? stampDial(S, X, th) : kind === 'run' ? stampRun(S, X, th) : stampRest(S, X, th, kind === 'combo');
           for (const [x, y] of c.door.cells) cellSet(S, x, y, 0, 2.7, 1, 0);
           const mineCells = new Set([...S.cells].filter(i => !before.has(i)));
-          S.built.push({ kind, slot: [c.cx, c.cy], door: c.door.tgt, k: c.k, chained: c.mine, cellsHas: i => mineCells.has(i) });
+          for (let q = nr0; q < S.rooms.length; q++) S.rooms[q].bk = kind;
+          S.built.push({ kind, slot: [c.cx, c.cy], door: c.door.tgt, dcells: c.door.cells, dd: c.door.d, ext: ext ? 1 : 0, k: c.k, chained: c.mine, cellsHas: i => mineCells.has(i) });
           usedSlots.add(c.cx + ',' + c.cy); Lt.push(...lt);
         } catch (e) { fail('stamp2 ' + kind, e); okAll = false; break; }
       }
@@ -890,6 +916,7 @@
     }
     S.lorePos = S.orderLore || S.restLore || null;
     for (const r of S.rooms) { const b = r.box; Lt.push({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, r: 5.2, i: 0.55, c: [0.85, 0.8, 0.95] }); }
+    if (FK.mark) { try { Lt.push(...doorLights(S)); } catch (e) { fail('doorLights', e); } }
     addLights(Lt, S);
   }
   // ---- per frame (stages 3-5 only): rising islands, the held moon plate, the order puzzles, Ansel's act beats, resume state
@@ -1457,6 +1484,151 @@
         } catch (e) { fail('exproom', e); }
       }, 250);
     })();
+  }
+  // =====================================================================
+  // fndA: findability (?fndA=0 = dbg01 build exactly; sub-flags fndAplace / fndAmark / fndAmap / fndAtoast / fndAbanner)
+  //   place : see buildDeep (extended placement search, no foes / boss / secrets touched)
+  //   mark  : a flickering warm fill + a small gold sigil at the corridor mouth of every side room (cheap fills / one sprite, no LEVEL.lights)
+  //   map   : minimap mark per doorway (once seen or within ~6 tiles), a green tick once solved
+  //   toast : first time within ~5 tiles of a doorway in a stage: 'A side passage... something waits beyond.'
+  //   banner: the room's tip is pinned as a small banner while you stand in that room; the generic TIP box and NEW: banners wait outside rooms
+  // =====================================================================
+  const KEYK = ['hop', 'climb', 'lids', 'leap', 'loft', 'tomb'];
+  function dws(S) {   // the doorways of this stage (stages 2-10): one per built room
+    if (!S) return [];
+    if (S.dw && S.dwN === S.built.length) return S.dw;
+    S.dwN = S.built.length; S.dw = [];
+    for (const b of S.built) { if (!b.dcells || !b.dcells.length) continue; const m = b.dcells[b.dcells.length - 1]; S.dw.push({ b, kind: b.kind, mx: m[0] + 0.5, my: m[1] + 0.5, tx: b.door[0] + 0.5, ty: b.door[1] + 0.5, known: false, ph: (m[0] * 7 + m[1] * 13) % 6.28 }); }
+    return S.dw;
+  }
+  function doorLights(S) {
+    const out = [];
+    for (const b of S.built) { if (!b.dcells || !b.dcells.length) continue; const m = b.dcells[b.dcells.length - 1]; out.push({ x: m[0] + 0.5, y: m[1] + 0.5, r: 3.1, i: 1.0, c: [1.0, 0.68, 0.26], flicker: true }); }
+    return out;
+  }
+  function solvedK(S, kind) {
+    const E = ex(), st = S.st;
+    if (KEYK.includes(kind)) return !!(E.keys[st] || E.vault[st]);
+    if (kind === 'dial') return !!E.used['dial' + st];
+    if (kind === 'run') return !!E.used['run' + st];
+    if (kind === 'rest' || kind === 'combo') return !!(E.vault[st] || (!S.vault && E.shrine[st]));
+    if (kind === 'shrine') return !!(E.shrine[st] || E.tokens[st]);
+    return !!E.used['ord' + st];   // skull / bell / torch / dog / glass / chain
+  }
+  M.dws = () => { const S = L(); return S ? dws(S).map(d => ({ kind: d.kind, mx: d.mx, my: d.my, known: d.known, solved: solvedK(S, d.kind) })) : []; };
+  const inRoomNow = () => { const S = L(); if (!S || !S.rooms) return null; for (const r of S.rooms) if (r.box && inBox(r.box, P.x, P.y)) return r; return null; };
+  M.inRoom = () => { const r = inRoomNow(); return r ? { id: r.id, kind: r.kind, bk: r.bk } : null; };
+  function sigilArt() {
+    if (Engine.tex.ex_sigil) return;
+    mkTex('ex_sigil', 16, 16, x => { const R = (c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
+      // a small gold rune: a diamond ring around a dot, four ticks; dark rim so it reads against any wall
+      const D = '#2a1a04', G1 = '#8a5e0c', G2 = '#d8a010', G3 = '#ffd84a', G4 = '#fff4b8';
+      const dia = (r, c) => { for (let k = 0; k <= r; k++) { R(c, 8 - r + k - 0, 8 - k - 1 + 0, 1, 1); R(c, 7 + r - k, 8 - k - 1, 1, 1); R(c, 8 - r + k, 7 + k, 1, 1); R(c, 7 + r - k, 7 + k, 1, 1); } };
+      dia(6, D); dia(5, G1); dia(4, G2); dia(3, G1);
+      R(D, 6, 6, 4, 4); R(G3, 7, 7, 2, 2); R(G4, 7, 7, 1, 1);
+      R(G3, 7, 0, 2, 2); R(G3, 7, 14, 2, 2); R(G3, 0, 7, 2, 2); R(G3, 14, 7, 2, 2); });
+  }
+  if (FK.mark && typeof collectSprites === 'function') {
+    const _cs4 = collectSprites;
+    collectSprites = function (cam) {
+      const S0 = _cs4.apply(this, arguments);
+      try {
+        const S = L(); if (!S || (G.state !== 'play' && G.state !== 'pick') || S.st < 2) return S0;
+        const dw = dws(S); if (!dw.length) return S0; sigilArt();
+        const t = G.t || 0, gl = (x, y, z, w, h, al, c) => S0.push({ tex: 'glow_w', x, y, z, w, h, add: true, alpha: al, lit: false, tint: [c[0], c[1], c[2], 1] });
+        for (const d of dw) {
+          const dist = Math.hypot(d.mx - P.x, d.my - P.y); if (dist > 30) continue;
+          const done = solvedK(S, d.kind), fl = 0.62 + 0.2 * Math.sin(t * 8 + d.ph) + 0.12 * Math.sin(t * 21 + d.ph * 2), z0 = FH[I(d.mx | 0, d.my | 0)] || 0;
+          const k = done ? 0.38 : 1;
+          S0.push({ tex: 'ex_sigil', x: d.mx, y: d.my, z: z0 + 0.75 + 0.03 * Math.sin(t * 1.7 + d.ph), w: 0.6, h: 0.6, lit: false, glow: 0.55 * fl * k, alpha: 0.95 * (done ? 0.7 : 1) });
+          gl(d.mx, d.my, z0 + 1.05, 1.0, 1.0, 0.26 * fl * k, [255, 190, 80]);
+          if (!done) gl(d.mx, d.my, z0 + 0.04, 0.9, 0.3, 0.22 * fl, [255, 170, 70]);
+        }
+      } catch (e) { fail('sigil', e); }
+      return S0;
+    }; copy(_cs4, collectSprites);
+  }
+  // ---- per tick: doorway discovery, the side-passage toast, room banner state, TIP / NEW: hold ----
+  const heldTips = [], heldToasts = []; let dwFrame = 0, toastWait = 0, pinRoom = null;
+  function fndTick(dt) {
+    const S = L(); if (!S || G.state !== 'play' || G.paused) return;
+    if (FK.map || FK.toast || FK.mark) {
+      const dw = dws(S);
+      if (dw.length) {
+        dwFrame++;
+        for (const d of dw) {
+          const dist = Math.hypot(d.mx - P.x, d.my - P.y);
+          if (!d.known && dist < 6.5) d.known = true;
+          else if (!d.known && dist < 16 && dwFrame % 6 === 0 && Math.cos(Math.atan2(d.my - P.y, d.mx - P.x) - P.ang) > 0.45 && losCells(P.x, P.y, d.mx, d.my)) d.known = true;
+        }
+        if (FK.toast && !RUN.hub) {
+          const E = ex();
+          if (!E.used['fndp' + S.st] && !inRoomNow()) {
+            let near = false; for (const d of dw) { const dist = Math.hypot(d.mx - P.x, d.my - P.y); if (dist < 5.2 && (dist < 3 || losCells(P.x, P.y, d.mx, d.my))) { near = true; break; } }
+            if (near) { toastWait += dt; if (!toastBusy() || toastWait > 2.5) { E.used['fndp' + S.st] = 1; toast('A side passage...', 'Something waits beyond.', '#ffe9a0', 4); cnt('fndToast'); } } else toastWait = 0;
+          }
+        }
+      }
+    }
+    if (FK.banner) {
+      const r = inRoomNow(); pinRoom = r;
+      if (r) {
+        if (window.TIPS) {
+          while (TIPS.q.length) heldTips.push(TIPS.q.shift());
+          if (TIPS.cur) { if (!TIPS.cur.out && TIPS.t < 0.6) { TIPS.seen[TIPS.cur.id] = 0; heldTips.push(TIPS.cur.id); TIPS.cur = null; } else if (!TIPS.cur.out) TIPS.cur.out = 0.001; }
+        }
+        if (G.toasts) for (let i = G.toasts.length - 1; i >= 0; i--) { const o = G.toasts[i]; if (typeof o.t1 === 'string' && /^NEW: /.test(o.t1)) { if (!heldToasts.some(h => h[0] === o.t1)) heldToasts.push([o.t1, o.t2, o.col, o.dur]); G.toasts.splice(i, 1); } }
+        if (window.M54 && M54.q) for (let i = M54.q.length - 1; i >= 0; i--) { const o = M54.q[i]; if (typeof o.t1 === 'string' && /^NEW: /.test(o.t1)) { if (!heldToasts.some(h => h[0] === o.t1)) heldToasts.push([o.t1, o.t2, o.col, o.dur]); M54.q.splice(i, 1); } }
+      } else {
+        if (heldTips.length && window.TIPS && !TIPS.cur && !TIPS.q.length) { const id = heldTips.shift(); if (!TIPS.seen[id]) TIPS.q.push(id); }
+        else if (heldTips.length && window.TIPS) { /* wait for the slot */ }
+        if (heldToasts.length && !toastBusy() && G.state === 'play') { const h = heldToasts.shift(); toast(h[0], h[1], h[2], h[3]); }
+      }
+    }
+  }
+  if (window.M9 && M9.on) M9.on('tick', dt => { try { fndTick(dt); } catch (e) { fail('fndTick', e); } });
+  if (FK.banner) {
+    // the generic TIP box never draws while you are inside one of our rooms (its text is handled above; it comes back outside)
+    try { if (window.TIPS && TIPS.draw) { const _td = TIPS.draw; TIPS.draw = function (ctx) { try { if (inRoomNow()) return; } catch (e) { } return _td.apply(this, arguments); }; copy(_td, TIPS.draw); } } catch (e) { fail('tipdraw', e); }
+    try { if (window.TIPS && TIPS.fire) { const _tf2 = TIPS.fire; TIPS.fire = function (id) { try { if (inRoomNow()) return; } catch (e) { } return _tf2.apply(this, arguments); }; copy(_tf2, TIPS.fire); } } catch (e) { fail('tipfire', e); }
+    // pinned room banner: the room's own tip, small, under any toast, while you stand inside it and it still applies
+    const tipOf = r => { const S = L(); if (!S) return null; const b = r.box; for (const tp of S.tips) { if (tp.x >= b[0] - 1.5 && tp.x < b[2] + 1.5 && tp.y >= b[1] - 1.5 && tp.y < b[3] + 1.5 && (!tp.need || tp.need())) return tp; } return null; };
+    if (window.M8DRAW) M8DRAW.push(function (ctx) {
+      try {
+        if (G.state !== 'play' || G.paused || !RUN.on || RUN.hub) return false; const S = L(); const r = pinRoom; if (!S || !r || r.kind === 'vault' || !inBox(r.box, P.x, P.y)) return false;
+        if (G.boss && G.boss.alive && G.boss.awake) return false;
+        const tp = tipOf(r); if (!tp) return false;
+        if (r.bk) { const bb = S.built.find(b => b.kind === r.bk); if (bb && solvedK(S, bb.kind)) return false; }
+        for (const o of (G.toasts || [])) if (o && o.t1 === tp.t[0]) return false;   // the toast with the same words is up: don't double it
+        const bw = Math.min(300, W - 172), x = Math.round((W - 78 - bw) / 2 + 4), y = Math.max(22, Math.round((G.toastBot || 0) + 3)), bh = 30;
+        ctx.save(); ctx.globalAlpha = 0.92; ctx.fillStyle = 'rgba(14,3,22,0.78)'; ctx.fillRect(x, y, bw, bh); ctx.fillStyle = 'rgba(240,192,64,0.7)'; ctx.fillRect(x, y, bw, 1); ctx.fillRect(x, y + bh - 1, bw, 1); ctx.fillRect(x, y, 2, bh);
+        text(ctx, tp.t[0], x + 7, y + 3, '#ffe080', 'left', 0.72);
+        if (typeof fitBlock === 'function') fitBlock(ctx, tp.t[1] || '', x + 7, y + 13, bw - 12, 15, '#ece0f4', 'left'); else text(ctx, tp.t[1] || '', x + 7, y + 14, '#ece0f4', 'left', 0.7);
+        ctx.restore(); return true;
+      } catch (e) { fail('pin', e); return false; }
+    });
+  }
+  // minimap: a gold diamond per doorway (once seen / near), a green tick once solved. Drawn only when the map itself was drawn this frame.
+  if (FK.map && typeof drawRunHUD === 'function') {
+    const _rh4 = drawRunHUD;
+    drawRunHUD = function (ctx) {
+      const r = _rh4.apply(this, arguments);
+      try {
+        const S = L(); const B = G.m20mmBox;
+        if (S && B && G.state === 'play' && !(G.combo >= 3 && G.comboT > 0)) {
+          const CW = 24, CHh = 16, PX = 3, X0 = B[0] + 3, Y0 = B[2] + 3, ox = Math.floor(P.x) - (CW >> 1), oy = Math.floor(P.y) - (CHh >> 1), pu = 0.65 + 0.35 * Math.sin(G.t * 5);
+          for (const d of dws(S)) {
+            if (!d.known) continue; const cx = (d.mx | 0) - ox, cy = (d.my | 0) - oy; if (cx < 0 || cy < 0 || cx >= CW || cy >= CHh) continue;
+            const x = X0 + cx * PX, y = Y0 + cy * PX, done = solvedK(S, d.kind);
+            ctx.save();
+            if (done) { ctx.globalAlpha = 0.95; ctx.fillStyle = '#0c2a18'; ctx.fillRect(x - 1, y - 1, 5, 5); ctx.fillStyle = '#7dffb0'; ctx.fillRect(x, y + 1, 1, 1); ctx.fillRect(x + 1, y + 2, 1, 1); ctx.fillRect(x + 2, y, 1, 1); ctx.fillRect(x + 2, y + 1, 1, 1); }
+            else { ctx.globalAlpha = 0.55 + 0.45 * pu; ctx.fillStyle = '#2a1a04'; ctx.fillRect(x - 1, y - 1, 5, 5); ctx.fillStyle = '#ffd84a'; ctx.fillRect(x + 1, y - 1, 1, 1); ctx.fillRect(x, y, 3, 1); ctx.fillRect(x - 1, y + 1, 5, 1); ctx.fillRect(x, y + 2, 3, 1); ctx.fillRect(x + 1, y + 3, 1, 1); ctx.fillStyle = '#fff4b8'; ctx.fillRect(x + 1, y + 1, 1, 1); }
+            ctx.restore();
+          }
+        }
+      } catch (e) { fail('mmap', e); }
+      return r;
+    }; copy(_rh4, drawRunHUD);
   }
   M.T = T; M.STORY = STORY; M.dbg = () => { const S = L(); return S ? { st: S.st, built: S.built, keyAt: S.keyAt, vault: S.vault && { x: S.vault.x, y: S.vault.y, open: S.vault.open }, shrine: S.shrine, ansel: S.ansel && [S.ansel.x, S.ansel.y], hooks: LEVEL.hooks.map(h => [h.id, +(+h.x).toFixed(2), +(+h.y).toFixed(2), h.used]), lids: S.lids.map(l => [l.x, l.y, l.st]), zones: S.zones, rooms: S.rooms, cells: S.cells.size, exp: RUN.exp, n: M.n, err: M.err, order: S.order && { kind: S.order.kind, seq: S.order.seq, got: S.order.got, solved: S.order.solved, wall: S.order.wall, hooks: S.order.hooks.map(h => [+h.x.toFixed(2), +h.y.toFixed(2), h.z, h.n, h.lit]) }, gates: S.gates.map(g => [g.id, g.x, g.y, g.state]), plates: S.plates.map(p => [p.x, p.y, p.hold || 0]), tokenPos: S.tokenPos, lorePos: S.lorePos, dial: S.dial, route: S.route, lids2: S.lids.map(l => [l.x, l.y, l.cyc ? l.cyc.ph : null, l.st]) } : { none: 1, n: M.n, err: M.err }; };
 })();
