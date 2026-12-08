@@ -20,6 +20,9 @@
   for (const k of [6, 7, 8]) M.k['s' + k] = !off && !z('exp03') && !z('exp03s' + k);   // exp03: stages 6-8 (?exp03=0 all off, ?exp03s6|s7|s8=0 one off)
   for (const k of [9, 10]) M.k['s' + k] = !off && !z('exp04') && !z('exp04s' + k);   // exp04: stages 9-10 (?exp04=0 all off, ?exp04s9|s10=0 one off)
   const FND = !z('fndA');   // fndA (findability slice): ?fndA=0 = dbg01 build exactly. Sub-flags: fndAplace (more placement fallbacks), fndAmark (doorway glow + sigil), fndAmap (minimap marks), fndAtoast (side-passage toast), fndAbanner (pinned room tip, no TIP / NEW: banners inside rooms)
+  const FE = !z('fndE');   // fndE (slice E): ?fndE=0 = fndD build exactly. Sub-flags here: fndEban (fixed banner slot) fndEtoast (side-passage toast early) fndEmap (bigger minimap diamonds) fndExr (?exproom re-applies after a rebuild) fndElabel (hide the floating duplicate label while the banner is up)
+  const FEK = { ban: FE && !z('fndEban'), toast: FE && !z('fndEtoast'), map: FE && !z('fndEmap'), xr: FE && !z('fndExr'), lbl: FE && !z('fndElabel'), esc: FE && !z('fndEesc') };
+  let feBanAt = 0; const feBan = {};
   const FK = { place: FND && !z('fndAplace'), mark: FND && !z('fndAmark'), map: FND && !z('fndAmap'), toast: FND && !z('fndAtoast'), banner: FND && !z('fndAbanner') };
   M.fnd = FK; M.v = 'fndAa';
   const DBG01 = !z('dbg01');   // dbg01: text/tip-timing/test-spawn fixes (?dbg01=0 = exp04 exactly)
@@ -1269,7 +1272,7 @@
           const aim = typeof hookInAim === 'function' ? hookInAim() : null, sw = near.id === 'censer';
           // aimed: the engine already prints RMB: WHIP / TAB: SWAP TO WHIP under the bracket. Not aimed: tell them it's a swing spot.
           const msg = aim ? null : sw ? 'WHIP SWING POINT  -  AIM AT THE CENSER' : near.id === 'exorder' ? (near.kind === 'bell' ? 'AN OLD BELL  -  RING IT WITH THE WHIP' : near.kind === 'torch' ? 'A COLD TORCH  -  LIGHT IT WITH THE WHIP' : near.kind === 'dog' ? 'A DOG SKULL  -  WHIP LEFT TO RIGHT' : near.kind === 'glass' ? (DBG01 ? "A STAINED-GLASS WINDOW  -  WHIP IN THE PLAQUE'S ORDER" : 'A STAINED-GLASS WINDOW  -  MATCH THE WALL PLAQUE') : near.kind === 'chain' ? 'A SOUL CHAIN  -  WHIP BOTH CHAINS' : (DBG01 ? 'SINGING SKULLS  -  WHIP THEM IN ORDER' : 'A SINGING SKULL  -  WHIP THEM IN ORDER')) : 'A WEEPING SKULL  -  CRACK IT WITH THE WHIP', col = '#ffe080';
-          if (msg) { text(ctx, msg, W / 2, H / 2 + 44, col, 'center', 0.7); drew = true; }
+          if (msg && !(FEK.lbl && performance.now() - feBanAt < 200)) { text(ctx, msg, W / 2, H / 2 + 44, col, 'center', 0.7); drew = true; }
         }
       }
       if (S) for (const g of S.gates) if (g.state === 'open' && !g.latched) { const s = Math.max(0, Math.ceil(g.dur - g.t)); text(ctx, (g.label || 'VESTRY GATE') + '  ' + s, W / 2, H - 92, s <= 2 ? '#ff9080' : '#a0ffd0', 'center', 1); drew = true; }
@@ -1416,17 +1419,18 @@
     // ---- 2) story card skipped with Esc: swallow the next Esc (within 1.5 s) so it does not pause ----
     (function escSwallow() {
       if (!window.M9 || typeof M9.closeUI !== 'function') return;
-      const _c = M9.closeUI; let until = 0;
+      const _c = M9.closeUI; let until = 0, lastEscDn = -9e9; addEventListener('keydown', e => { if (e.code === 'Escape') lastEscDn = performance.now(); }, true);
       M9.closeUI = function () {
         let byEsc = false, wasScene = false;
-        try { wasScene = M9.ui && M9.ui.kind === 'scene'; byEsc = !!(KP.Escape || KP.PadBack); } catch (e) { }
+        try { wasScene = M9.ui && M9.ui.kind === 'scene'; byEsc = !!(KP.Escape || KP.PadBack || (FEK.esc && performance.now() - lastEscDn < 600)); } catch (e) { }
         const r = _c.apply(this, arguments);
-        if (wasScene && byEsc) { until = performance.now() + 1500; cnt('sceneEsc'); }
+        if (wasScene && byEsc) { until = performance.now() + (FEK.esc ? 4000 : 1500); cnt('sceneEsc'); }
         return r;
       };
       addEventListener('keydown', e => {
         if (e.code !== 'Escape' || !until) return;
         if (performance.now() > until) { until = 0; return; }
+        if (FEK.esc && e.repeat) return;
         if (window.OPT && OPT.open) return;          // another overlay is open: leave it alone
         until = 0; e.preventDefault(); e.stopImmediatePropagation(); delete KP.Escape; cnt('escSwallowed');
       }, true);
@@ -1466,14 +1470,14 @@
         try {
           if (++tries > 600) { clearInterval(iv); return; }
           if (G.state !== 'play' || !RUN.on || RUN.hub || (window.OPT && OPT.open)) return;
-          const S = L(); if (!S || doneStage === S.st) return;
+          const S = L(); if (!S || doneStage === (FEK.xr ? S : S.st)) return;
           const list = want === 'key' ? KEYS : want === 'rest' ? ['rest', 'combo', 'shrine'] : PUZ;
           let b = (S.built || []).find(x => list.includes(x.kind));
           let pos = null;
           if (b && b.door) pos = [b.door[0] + 0.5, b.door[1] + 0.5];
           if (!pos) { const r = (S.rooms || []).find(x => list.includes(x.id)); if (r && r.entry) pos = r.entry; }
           if (want === 'key' && !b) { const r = (S.rooms || []).find(x => KEYS.includes(x.id)); if (r && r.entry) pos = r.entry; }
-          doneStage = S.st;
+          doneStage = FEK.xr ? S : S.st;
           if (!pos) { toast('EXPROOM', 'No ' + want + ' room on this stage layout.', '#ffb0a0', 3); M.exproom = { want, st: S.st, ok: false }; return; }
           // stand on the doorway cell, face into the room
           P.x = pos[0]; P.y = pos[1]; P.z = floorAt(pos[0], pos[1]); P.vx = P.vy = P.vz = 0;
@@ -1564,8 +1568,8 @@
         if (FK.toast && !RUN.hub) {
           const E = ex();
           if (!E.used['fndp' + S.st] && !inRoomNow()) {
-            let near = false; for (const d of dw) { const dist = Math.hypot(d.mx - P.x, d.my - P.y); if (dist < 5.2 && (dist < 3 || losCells(P.x, P.y, d.mx, d.my))) { near = true; break; } }
-            if (near) { toastWait += dt; if (!toastBusy() || toastWait > 2.5) { E.used['fndp' + S.st] = 1; toast('A side passage...', 'Something waits beyond.', '#ffe9a0', 4); cnt('fndToast'); } } else toastWait = 0;
+            let near = false; for (const d of dw) { const dist = Math.hypot(d.mx - P.x, d.my - P.y); if (dist < (FEK.toast ? 7.5 : 5.2) && (dist < 3 || losCells(P.x, P.y, d.mx, d.my))) { near = true; break; } }
+            if (near) { toastWait += dt; if (!toastBusy() || toastWait > (FEK.toast ? 0.35 : 2.5)) { E.used['fndp' + S.st] = 1; toast('A side passage...', 'Something waits beyond.', '#ffe9a0', 4); cnt('fndToast'); } } else toastWait = 0;
           }
         }
       }
@@ -1597,13 +1601,19 @@
       try {
         if (G.state !== 'play' || G.paused || !RUN.on || RUN.hub) return false; const S = L(); const r = pinRoom; if (!S || !r || r.kind === 'vault' || !inBox(r.box, P.x, P.y)) return false;
         if (G.boss && G.boss.alive && G.boss.awake) return false;
+        if (FEK.ban && G.bigText) return false;   // fndE: the area banner (PENDULUM NAVE, etc.) has the middle first; the room banner waits
         const tp = tipOf(r); if (!tp) return false;
         if (r.bk) { const bb = S.built.find(b => b.kind === r.bk); if (bb && solvedK(S, bb.kind)) return false; }
         for (const o of (G.toasts || [])) if (o && o.t1 === tp.t[0]) return false;   // the toast with the same words is up: don't double it
-        const bw = Math.min(300, W - 172), x = Math.round((W - 78 - bw) / 2 + 4), y = Math.max(22, Math.round((G.toastBot || 0) + 3)), bh = 30;
+        const FB = FEK.ban && typeof tfLayout === 'function' && typeof tfLines === 'function', bw = FB ? 248 : Math.min(300, W - 172), x = FB ? 148 : Math.round((W - 78 - bw) / 2 + 4), y = FB ? 72 : Math.max(22, Math.round((G.toastBot || 0) + 3)), bh = FB ? 54 : 30;
         ctx.save(); ctx.globalAlpha = 0.92; ctx.fillStyle = 'rgba(14,3,22,0.78)'; ctx.fillRect(x, y, bw, bh); ctx.fillStyle = 'rgba(240,192,64,0.7)'; ctx.fillRect(x, y, bw, 1); ctx.fillRect(x, y + bh - 1, bw, 1); ctx.fillRect(x, y, 2, bh);
+        if (FB) {   // fndE: fixed slot right of the build list, fixed size, layout cached per tip so it never re-wraps
+          const ck = tp.t[0] + '|' + tp.t[1]; let c = feBan[ck]; if (!c) c = feBan[ck] = { a: tfLayout(tp.t[0] || '', bw - 14, 1, 2, true), b: tfLayout(tp.t[1] || '', bw - 14, 1, 3, true) };
+          tfLines(ctx, c.a, x + 7, y + 4, '#ffe080', 'left', 9); tfLines(ctx, c.b, x + 7, y + 6 + 9 * c.a.length, '#ece0f4', 'left', 9); feBanAt = performance.now();
+        } else {
         text(ctx, tp.t[0], x + 7, y + 3, '#ffe080', 'left', 0.72);
         if (typeof fitBlock === 'function') fitBlock(ctx, tp.t[1] || '', x + 7, y + 13, bw - 12, 15, '#ece0f4', 'left'); else text(ctx, tp.t[1] || '', x + 7, y + 14, '#ece0f4', 'left', 0.7);
+        }
         ctx.restore(); return true;
       } catch (e) { fail('pin', e); return false; }
     });
@@ -1622,6 +1632,7 @@
             const x = X0 + cx * PX, y = Y0 + cy * PX, done = solvedK(S, d.kind);
             ctx.save();
             if (done) { ctx.globalAlpha = 0.95; ctx.fillStyle = '#0c2a18'; ctx.fillRect(x - 1, y - 1, 5, 5); ctx.fillStyle = '#7dffb0'; ctx.fillRect(x, y + 1, 1, 1); ctx.fillRect(x + 1, y + 2, 1, 1); ctx.fillRect(x + 2, y, 1, 1); ctx.fillRect(x + 2, y + 1, 1, 1); }
+            else if (FEK.map) { const q = 0.5 + 0.5 * Math.sin(G.t * 6 + d.ph); ctx.globalAlpha = 0.7 + 0.3 * q; ctx.fillStyle = '#2a1a04'; ctx.fillRect(x - 3, y - 3, 9, 9); ctx.fillStyle = '#ffd84a'; ctx.fillRect(x + 1, y - 3, 1, 1); ctx.fillRect(x, y - 2, 3, 1); ctx.fillRect(x - 1, y - 1, 5, 1); ctx.fillRect(x - 2, y, 7, 1); ctx.fillRect(x - 1, y + 1, 5, 1); ctx.fillRect(x, y + 2, 3, 1); ctx.fillRect(x + 1, y + 3, 1, 1); ctx.fillStyle = '#fff4b8'; ctx.fillRect(x, y, 3, 1); ctx.fillRect(x + 1, y - 1, 1, 3); ctx.globalAlpha = 0.25 + 0.45 * q; ctx.fillStyle = '#ffe9a0'; ctx.fillRect(x - 3, y + 1, 1, 1); ctx.fillRect(x + 5, y + 1, 1, 1); ctx.fillRect(x + 1, y - 4, 1, 1); ctx.fillRect(x + 1, y + 4, 1, 1); }
             else { ctx.globalAlpha = 0.55 + 0.45 * pu; ctx.fillStyle = '#2a1a04'; ctx.fillRect(x - 1, y - 1, 5, 5); ctx.fillStyle = '#ffd84a'; ctx.fillRect(x + 1, y - 1, 1, 1); ctx.fillRect(x, y, 3, 1); ctx.fillRect(x - 1, y + 1, 5, 1); ctx.fillRect(x, y + 2, 3, 1); ctx.fillRect(x + 1, y + 3, 1, 1); ctx.fillStyle = '#fff4b8'; ctx.fillRect(x + 1, y + 1, 1, 1); }
             ctx.restore();
           }
@@ -1630,5 +1641,5 @@
       return r;
     }; copy(_rh4, drawRunHUD);
   }
-  M.T = T; M.STORY = STORY; M.dbg = () => { const S = L(); return S ? { st: S.st, built: S.built, keyAt: S.keyAt, vault: S.vault && { x: S.vault.x, y: S.vault.y, open: S.vault.open }, shrine: S.shrine, ansel: S.ansel && [S.ansel.x, S.ansel.y], hooks: LEVEL.hooks.map(h => [h.id, +(+h.x).toFixed(2), +(+h.y).toFixed(2), h.used]), lids: S.lids.map(l => [l.x, l.y, l.st]), zones: S.zones, rooms: S.rooms, cells: S.cells.size, exp: RUN.exp, n: M.n, err: M.err, order: S.order && { kind: S.order.kind, seq: S.order.seq, got: S.order.got, solved: S.order.solved, wall: S.order.wall, hooks: S.order.hooks.map(h => [+h.x.toFixed(2), +h.y.toFixed(2), h.z, h.n, h.lit]) }, gates: S.gates.map(g => [g.id, g.x, g.y, g.state]), plates: S.plates.map(p => [p.x, p.y, p.hold || 0]), tokenPos: S.tokenPos, lorePos: S.lorePos, dial: S.dial, route: S.route, lids2: S.lids.map(l => [l.x, l.y, l.cyc ? l.cyc.ph : null, l.st]) } : { none: 1, n: M.n, err: M.err }; };
+  M.T = T; M.T2 = T2; M.STORY = STORY; M.dbg = () => { const S = L(); return S ? { st: S.st, built: S.built, keyAt: S.keyAt, vault: S.vault && { x: S.vault.x, y: S.vault.y, open: S.vault.open }, shrine: S.shrine, ansel: S.ansel && [S.ansel.x, S.ansel.y], hooks: LEVEL.hooks.map(h => [h.id, +(+h.x).toFixed(2), +(+h.y).toFixed(2), h.used]), lids: S.lids.map(l => [l.x, l.y, l.st]), zones: S.zones, rooms: S.rooms, cells: S.cells.size, exp: RUN.exp, n: M.n, err: M.err, order: S.order && { kind: S.order.kind, seq: S.order.seq, got: S.order.got, solved: S.order.solved, wall: S.order.wall, hooks: S.order.hooks.map(h => [+h.x.toFixed(2), +h.y.toFixed(2), h.z, h.n, h.lit]) }, gates: S.gates.map(g => [g.id, g.x, g.y, g.state]), plates: S.plates.map(p => [p.x, p.y, p.hold || 0]), tokenPos: S.tokenPos, lorePos: S.lorePos, dial: S.dial, route: S.route, lids2: S.lids.map(l => [l.x, l.y, l.cyc ? l.cyc.ph : null, l.st]) } : { none: 1, n: M.n, err: M.err }; };
 })();
