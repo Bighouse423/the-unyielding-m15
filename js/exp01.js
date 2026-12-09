@@ -21,6 +21,8 @@
   for (const k of [9, 10]) M.k['s' + k] = !off && !z('exp04') && !z('exp04s' + k);   // exp04: stages 9-10 (?exp04=0 all off, ?exp04s9|s10=0 one off)
   const FND = !z('fndA');   // fndA (findability slice): ?fndA=0 = dbg01 build exactly. Sub-flags: fndAplace (more placement fallbacks), fndAmark (doorway glow + sigil), fndAmap (minimap marks), fndAtoast (side-passage toast), fndAbanner (pinned room tip, no TIP / NEW: banners inside rooms)
   const FE = !z('fndE');   // fndE (slice E): ?fndE=0 = fndD build exactly. Sub-flags here: fndEban (fixed banner slot) fndEtoast (side-passage toast early) fndEmap (bigger minimap diamonds) fndExr (?exproom re-applies after a rebuild) fndElabel (hide the floating duplicate label while the banner is up)
+  const FKK = { xr: !z('fndK') && !z('fndKxr') };   // fndK: ?fndK=0 / ?fndKxr=0 = fndJ build. xr: ?exproom stands you at the wanted room's own entry, not at its corridor-mouth door (on packed stage-10 layouts that door can sit inside another room's box, so you spawned in the key room and read its hint)
+  window.FNDK = Object.assign(window.FNDK || {}, { on: !z('fndK'), xr: FKK.xr, v: 'fndKa' });
   const FEK = { ban: FE && !z('fndEban'), toast: FE && !z('fndEtoast'), map: FE && !z('fndEmap'), xr: FE && !z('fndExr'), lbl: FE && !z('fndElabel'), esc: FE && !z('fndEesc') };
   let feBanAt = 0; const feBan = {};
   const FK = { place: FND && !z('fndAplace'), mark: FND && !z('fndAmark'), map: FND && !z('fndAmap'), toast: FND && !z('fndAtoast'), banner: FND && !z('fndAbanner') };
@@ -1474,7 +1476,8 @@
           const list = want === 'key' ? KEYS : want === 'rest' ? ['rest', 'combo', 'shrine'] : PUZ;
           let b = (S.built || []).find(x => list.includes(x.kind));
           let pos = null;
-          if (b && b.door) pos = [b.door[0] + 0.5, b.door[1] + 0.5];
+          if (FKK.xr) { const r0 = (S.rooms || []).find(x => list.includes(x.id)); if (r0 && r0.entry && !isSolid(cellAt(r0.entry[0], r0.entry[1]))) pos = [r0.entry[0], r0.entry[1]]; }   // fndK: the room's own entry first
+          if (!pos && b && b.door) pos = [b.door[0] + 0.5, b.door[1] + 0.5];
           if (!pos) { const r = (S.rooms || []).find(x => list.includes(x.id)); if (r && r.entry) pos = r.entry; }
           if (want === 'key' && !b) { const r = (S.rooms || []).find(x => KEYS.includes(x.id)); if (r && r.entry) pos = r.entry; }
           doneStage = FEK.xr ? S : S.st;
