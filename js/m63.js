@@ -23,6 +23,7 @@
   const poll = (name, fn) => { let n = 0; const go = () => { let ok = false; try { ok = fn(); } catch (e) { fail(name, e); ok = true; } if (!ok && ++n < 300) setTimeout(go, 120); }; go(); };
   const cp = (f, g) => { for (const x of Object.keys(f)) try { g[x] = f[x]; } catch (e) { } };
   const R = (a, b) => a + Math.random() * (b - a), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  const FNDF_ = !/[?&]fndF=0(&|$)/.test(location.search), fizz = t => { try { window.FNDF && FNDF.fizzle && FNDF.fizzle(t); } catch (e) { } };   // fndF: a throw only fires from a FULL meter (t >= chgFull); an early release fizzles. ?fndF=0 = old behaviour
   // balance knobs (logged in reports/m63; M63.B is live-tunable for the measurement runs)
   const B = M.B = { dmg0: 36, dmgK: 30, decay: 0.85, bounce: 3, retFrac: 0.3, sp: 15, back: 19, range: 9, seek: 7, bashMul: 2, parryW: 0.30, chg0: 0.25, chgFull: 0.75 };
   const has = M.has = () => !!(P.mods && P.mods.m63sh);
@@ -159,7 +160,7 @@
       if (M.k.hint) hintQ('NEW WEAPON UNLOCKED', 'THE STARBREAKER can now be found', 2.6); } catch (e) { fail('unlock', e); }
   }
   const PADON = () => typeof PAD !== 'undefined' && PAD.connected;
-  const prompt = () => PADON() ? 'Hold L2 to block - keep R2 held to charge, release to THROW' : 'Hold RMB/K to block - keep LMB/J held to charge, release to THROW';
+  const prompt = () => FNDF_ ? (PADON() ? 'Hold L2 to block. Hold R2 until the ring is full, then let go to THROW' : 'Hold RMB/K to block. Hold LMB/J until the ring is full, then let go to THROW') : (PADON() ? 'Hold L2 to block - keep R2 held to charge, release to THROW' : 'Hold RMB/K to block - keep LMB/J held to charge, release to THROW');
   // m63b: hint queue - Starbreaker hints wait for a calm moment (no awake foe within 9 tiles, no multi-kill banner,
   // no big text, no stage card, no other toast) so they never stack on fight text. ?m63hq=0 -> show at once (m63a).
   const HQ = M.hq = [];
@@ -181,7 +182,7 @@
   const legacyUnlock = M.legacyUnlock = () => { try { if (unlocked() || typeof SAVE === 'undefined' || !SAVE || !SAVE.best || !(SAVE.best.stage >= 3)) return false; SAVE.unl = SAVE.unl || {}; SAVE.unl.m63shield = 1; if (!DEBUGRUN && typeof writeSave === 'function') writeSave(); cnt('unlockOld'); return true; } catch (e) { fail('legacy', e); return false; } };
   poll('legacy', () => { if (typeof SAVE === 'undefined') return false; legacyUnlock(); return true; });
   const ITEM = { id: 'm63shield', kind: 'WEAPON', r: 'legendary', name: 'THE STARBREAKER', icon: 'ic_m63shield', slot: 'shield',
-    desc: 'Replaces your shield. While blocking, hold ATTACK to charge and release to THROW: it ricochets through 3 foes (4 at full charge) and returns. Wider parry; parries reflect any shot and bash.',
+    desc: FNDF_ ? 'Replaces your shield. While blocking, hold ATTACK until the ring is full, then let go to THROW: it ricochets through 3 foes (4 at full charge) and returns. Wider parry; parries reflect any shot and bash.' : 'Replaces your shield. While blocking, hold ATTACK to charge and release to THROW: it ricochets through 3 foes (4 at full charge) and returns. Wider parry; parries reflect any shot and bash.',
     ok: () => unlocked() && RUN.stage >= 3 && !has(),
     take() { P.mods.m63sh = 1; P.m63out = false; cnt('take'); try { if (window.M11 && M11.armory && M11.armory.learn) M11.armory.learn('m63shield'); } catch (e) { }
       if (M.k.hint) hintQ('THE STARBREAKER', prompt, 4); } };
@@ -411,7 +412,7 @@
     if (!S.T) P.m63out = G.t < S.blockLock;   // dropped catch: 0.5 s no block (shield stays drawn)
     const canCharge = P.off === 'shield' && !P.m63out && P.shieldUp && P.raise > 0.5 && !G.finisher;
     if (canCharge && atkHeld()) { if (!S.chg) S.chg = { t: 0 }; S.chg.t += dt; }
-    else if (S.chg) { const t = S.chg.t; S.chg = null; if (t >= (window.M64H && M64H.k.tap ? M64H.tapMin : K.chg0 + 0.05) && !P.m63out && P.off === 'shield' && G.t >= S.lockT)   /* [m64h] PT#2: a quick tap throws a short low-power toss (min hold 0.06 s, was chg0+0.05 = 0.30-0.40 s) (?m64htap=0) */ doThrow(cl((t - K.chg0) / (K.chgFull - K.chg0), 0, 1), K); }
+    else if (S.chg) { const t = S.chg.t; S.chg = null; if (FNDF_ && t < K.chgFull) { fizz(t); } else if (t >= (window.M64H && M64H.k.tap ? M64H.tapMin : K.chg0 + 0.05) && !P.m63out && P.off === 'shield' && G.t >= S.lockT)   /* [m64h] PT#2: a quick tap throws a short low-power toss (min hold 0.06 s, was chg0+0.05 = 0.30-0.40 s) (?m64htap=0) */ doThrow(cl((t - K.chg0) / (K.chgFull - K.chg0), 0, 1), K); }
     P.m63chg = S.chg ? cl((S.chg.t - K.chg0) / (K.chgFull - K.chg0), 0, 1) : 0;
     if (P.m63chg >= 1 && !S.readyPing) { S.readyPing = true; try { SFX.play('glint', 0.7); } catch (e) { } cnt('full'); } if (!S.chg) S.readyPing = false;
   }
@@ -464,7 +465,7 @@
     stepThrow(dt);
     const canCharge = P.off === 'shield' && !P.m63out && P.shieldUp && P.raise > 0.5 && !G.finisher;
     if (canCharge && atkHeld()) { if (!S.chg) S.chg = { t: 0 }; S.chg.t += dt; }
-    else if (S.chg) { const t = S.chg.t; S.chg = null; if (t >= (window.M64H && M64H.k.tap ? M64H.tapMin : B.chg0 + 0.05) && !P.m63out && P.off === 'shield') doThrow(cl((t - B.chg0) / (B.chgFull - B.chg0), 0, 1)); }
+    else if (S.chg) { const t = S.chg.t; S.chg = null; if (FNDF_ && t < B.chgFull) { fizz(t); } else if (t >= (window.M64H && M64H.k.tap ? M64H.tapMin : B.chg0 + 0.05) && !P.m63out && P.off === 'shield') doThrow(cl((t - B.chg0) / (B.chgFull - B.chg0), 0, 1)); }
     P.m63chg = S.chg ? cl((S.chg.t - B.chg0) / (B.chgFull - B.chg0), 0, 1) : 0;
     if (P.m63chg >= 1 && !S.readyPing) { S.readyPing = true; try { SFX.play('glint', 0.7); } catch (e) { } cnt('full'); } if (!S.chg) S.readyPing = false;
   }
@@ -600,7 +601,7 @@
     ctx.restore();
   }
   function post(ctx) {
-    if (M.k.hint && P.shieldUp && !P.m63out && !S.chg && S.hintN < 400 && typeof text === 'function' && (!window.M64I || !M64I.hintA || M64I.hintA() > 0)) { S.hintN++; ctx.save(); ctx.globalAlpha = 0.85 * (window.M64I && M64I.hintA ? M64I.hintA() : 1);   /* [m64i] PT#3: first 1.5 s of a raise only, gone after 3 throws (?m64ihint=0) */ const msg = PADON() ? 'HOLD R2: THROW' : 'HOLD ATTACK: THROW'; const hx = window.__m63m ? 252 : W / 2, ha = window.__m63m ? 'left' : 'center'; text(ctx, msg, hx, H * 0.62, '#ffd060', ha); ctx.restore(); }   // m63m: sit to the right of the raised disc so 'ATTACK' is not covered; ?m63m=0 restores centered
+    if (M.k.hint && P.shieldUp && !P.m63out && !S.chg && S.hintN < 400 && typeof text === 'function' && (!window.M64I || !M64I.hintA || M64I.hintA() > 0)) { S.hintN++; ctx.save(); ctx.globalAlpha = 0.85 * (window.M64I && M64I.hintA ? M64I.hintA() : 1);   /* [m64i] PT#3: first 1.5 s of a raise only, gone after 3 throws (?m64ihint=0) */ const msg = FNDF_ ? (PADON() ? 'HOLD R2 UNTIL FULL' : 'HOLD UNTIL FULL: THROW') : (PADON() ? 'HOLD R2: THROW' : 'HOLD ATTACK: THROW'); const hx = window.__m63m ? 252 : W / 2, ha = window.__m63m ? 'left' : 'center'; text(ctx, msg, hx, H * 0.62, '#ffd060', ha); ctx.restore(); }   // m63m: sit to the right of the raised disc so 'ATTACK' is not covered; ?m63m=0 restores centered
   }
   M.st = () => ({ on: M.on, k: M.k, n: M.n, err: M.err, has: has(), out: !!P.m63out, unl: unlocked(), art: artOK, bd: BD, cur: (curT() || {}).id || null });
 })();

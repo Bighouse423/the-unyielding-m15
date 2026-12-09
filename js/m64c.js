@@ -383,7 +383,7 @@ const EPIC = (function (cv, BAYER, hexc) {
     ok: () => false,   // never in the random pools (rogue.js picks weapons uniformly): offered only by the wrapper below
     take() { give(r.id); try { SAVE.unl = SAVE.unl || {}; SAVE.unl.m63shield = 1; SAVE.unl[r.id] = 1; } catch (e) { } cnt('take_' + r.id);
       try { if (window.M11 && M11.armory && M11.armory.learn) M11.armory.learn(r.id); } catch (e) { }
-      try { toast(r.name, PADON() ? 'MYTHIC - hold L2, keep R2 held to charge, release to THROW' : 'MYTHIC - hold RMB/K, keep LMB/J held to charge, release to THROW', '#ff6070', 4); } catch (e) { } } }));
+      try { const f_ = !/[?&]fndF=0(&|$)/.test(location.search); toast(r.name, f_ ? (PADON() ? 'MYTHIC - hold L2, hold R2 until the ring is full, then let go to THROW' : 'MYTHIC - hold RMB/K, hold LMB/J until the ring is full, then let go to THROW') : (PADON() ? 'MYTHIC - hold L2, keep R2 held to charge, release to THROW' : 'MYTHIC - hold RMB/K, keep LMB/J held to charge, release to THROW'), '#ff6070', 4); } catch (e) { } } }));
   poll('upg', () => { if (typeof UPG === 'undefined' || typeof rollChoices !== 'function' || !rollChoices._m63) return false;
     for (const it of ITEMS) if (!UPG.find(u => u.id === it.id)) UPG.push(it);
     if (!M.k.offer || rollChoices._m64c) return true;
