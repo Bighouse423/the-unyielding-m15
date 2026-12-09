@@ -1603,13 +1603,14 @@
         if (G.boss && G.boss.alive && G.boss.awake) return false;
         if (FEK.ban && G.bigText) return false;   // fndE: the area banner (PENDULUM NAVE, etc.) has the middle first; the room banner waits
         const tp = tipOf(r); if (!tp) return false;
+        if (window.FNDG && FNDG.k.tips && G.toasts && G.toasts.some(o => o && o.t < o.dur)) return false;   // fndG: one box at a time, the room banner waits while a toast is up
         if (r.bk) { const bb = S.built.find(b => b.kind === r.bk); if (bb && solvedK(S, bb.kind)) return false; }
         for (const o of (G.toasts || [])) if (o && o.t1 === tp.t[0]) return false;   // the toast with the same words is up: don't double it
-        const FB = FEK.ban && typeof tfLayout === 'function' && typeof tfLines === 'function', bw = FB ? 248 : Math.min(300, W - 172), x = FB ? 148 : Math.round((W - 78 - bw) / 2 + 4), y = FB ? 72 : Math.max(22, Math.round((G.toastBot || 0) + 3)), bh = FB ? 54 : 30;
+        const FB = FEK.ban && typeof tfLayout === 'function' && typeof tfLines === 'function', bw = FB ? 248 : Math.min(300, W - 172), x = FB ? 148 : Math.round((W - 78 - bw) / 2 + 4), y = FB ? ((window.FNDG && FNDG.mm) ? 84 : 72) : Math.max(22, Math.round((G.toastBot || 0) + 3)), bh = FB ? 54 : 30;
         ctx.save(); ctx.globalAlpha = 0.92; ctx.fillStyle = 'rgba(14,3,22,0.78)'; ctx.fillRect(x, y, bw, bh); ctx.fillStyle = 'rgba(240,192,64,0.7)'; ctx.fillRect(x, y, bw, 1); ctx.fillRect(x, y + bh - 1, bw, 1); ctx.fillRect(x, y, 2, bh);
         if (FB) {   // fndE: fixed slot right of the build list, fixed size, layout cached per tip so it never re-wraps
           const ck = tp.t[0] + '|' + tp.t[1]; let c = feBan[ck]; if (!c) c = feBan[ck] = { a: tfLayout(tp.t[0] || '', bw - 14, 1, 2, true), b: tfLayout(tp.t[1] || '', bw - 14, 1, 3, true) };
-          tfLines(ctx, c.a, x + 7, y + 4, '#ffe080', 'left', 9); tfLines(ctx, c.b, x + 7, y + 6 + 9 * c.a.length, '#ece0f4', 'left', 9); feBanAt = performance.now();
+          tfLines(ctx, c.a, x + 7, y + 4, '#ffe080', 'left', 9); tfLines(ctx, c.b, x + 7, y + 6 + 9 * c.a.length, '#ece0f4', 'left', 9); feBanAt = performance.now(); if (window.FNDG) { FNDG.banAt = feBanAt; FNDG.banBox = [x, y, bw, bh]; }
         } else {
         text(ctx, tp.t[0], x + 7, y + 3, '#ffe080', 'left', 0.72);
         if (typeof fitBlock === 'function') fitBlock(ctx, tp.t[1] || '', x + 7, y + 13, bw - 12, 15, '#ece0f4', 'left'); else text(ctx, tp.t[1] || '', x + 7, y + 14, '#ece0f4', 'left', 0.7);
@@ -1626,7 +1627,7 @@
       try {
         const S = L(); const B = G.m20mmBox;
         if (S && B && G.state === 'play' && !(G.combo >= 3 && G.comboT > 0)) {
-          const CW = 24, CHh = 16, PX = 3, X0 = B[0] + 3, Y0 = B[2] + 3, ox = Math.floor(P.x) - (CW >> 1), oy = Math.floor(P.y) - (CHh >> 1), pu = 0.65 + 0.35 * Math.sin(G.t * 5);
+          const CW = (window.FNDG && FNDG.mm) ? 30 : 24, CHh = (window.FNDG && FNDG.mm) ? 19 : 16, PX = 3, X0 = B[0] + 3, Y0 = B[2] + 3, ox = Math.floor(P.x) - (CW >> 1), oy = Math.floor(P.y) - (CHh >> 1), pu = 0.65 + 0.35 * Math.sin(G.t * 5);
           for (const d of dws(S)) {
             if (!d.known) continue; const cx = (d.mx | 0) - ox, cy = (d.my | 0) - oy; if (cx < 0 || cy < 0 || cx >= CW || cy >= CHh) continue;
             const x = X0 + cx * PX, y = Y0 + cy * PX, done = solvedK(S, d.kind);
