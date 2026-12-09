@@ -1,6 +1,6 @@
 // ===== fndO (slice 8, animation polish from the TU Animator daily checks of 2026-12-08 / 12-09): three small draw-only fixes.
 //   ?fndO=0       master off = the fndN pin (1848cfe4): nothing below runs
-//   ?fndOdeath=1  (default OFF until TU Art Director approves; flip FNDO_DEATH_DEFAULT below to ship it ON, ?fndOdeath=0 then turns it off)
+//   ?fndOdeath=1  (fndP: ON by default, approved by TU Art Director on Dec 9; ?fndOdeath=0 turns it off; FNDO_DEATH_DEFAULT below)
 //                 collapse deaths (fndI zombie/skeleton/azombie frames) and the gladiator / royal guard bone-fall: over the last 67 ms
 //                 (4 frames at 60 Hz, time based) before each death-pose swap the held pose squashes toward the next pose's body height,
 //                 feet anchored, same pixels, so the swap lands on a matching silhouette instead of a 57-96 px one-frame pop.
@@ -13,10 +13,10 @@
 // No damage, HP, spawn, AI, timing, hit-stop, RNG, menu or HUD-style change. Bosses (incl. the Vampire Knight) untouched.
 (function () {
   'use strict';
-  const FNDO_DEATH_DEFAULT = 0;   // <- the ONE constant: 0 = death squash is opt-in (?fndOdeath=1), 1 = ships ON (?fndOdeath=0 turns it off)
+  const FNDO_DEATH_DEFAULT = 1;   // <- the ONE constant: 0 = death squash is opt-in (?fndOdeath=1), 1 = ships ON (?fndOdeath=0 turns it off)
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q), one = k => new RegExp('[?&]' + k + '=1(&|$)').test(Q);
   const off = z('fndO');
-  const M = window.FNDO = { on: !off, k: {}, n: {}, err: [], v: 'fndOa', deathDefault: FNDO_DEATH_DEFAULT };
+  const M = window.FNDO = { on: !off, k: {}, n: {}, err: [], v: 'fndPa', deathDefault: FNDO_DEATH_DEFAULT };
   M.k.death = !off && (FNDO_DEATH_DEFAULT ? !z('fndOdeath') : one('fndOdeath'));
   M.k.edge = !off && !z('fndOedge');
   M.k.kick = !off && !z('fndOkick');
@@ -32,6 +32,8 @@
       for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) if ((t.d[y * t.w + x] >>> 24) > 24) { if (y < top) top = y; if (y > bot) bot = y; }
       return (FR[n] = bot >= top ? (bot - top + 1) / t.h : 1); };
     const ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    const MINK = 0.5;   // fndP: never squash below 0.5 of the held pose (nearest-neighbour then skips at most every other texel row, so 1 px outline rows stay)
+    const squashK = k => { if (k < MINK) { cnt('clamp'); return MINK; } return k; };
     poll(() => {
       if (typeof enemyVisual !== 'function') return false;
       if (window.FNDN && FNDN.on && !enemyVisual._fndN) return false;   // wrap outside fndN's visual layer
@@ -45,9 +47,9 @@
             const F = FNDI.frames[e.d.spr]; let cur = null, nxt = null, tEnd = 0;
             if (F.d1 && v.tex === F.d1.n && F.d2) { cur = F.d1; nxt = F.d2; tEnd = 0.3; }
             else if (F.d2 && v.tex === F.d2.n && F.d3) { cur = F.d2; nxt = F.d3; tEnd = 0.66; }
-            if (cur && dt > tEnd - W) { const r = (nxt.sy * frac(nxt.n)) / (cur.sy * frac(cur.n)), q = ss((dt - (tEnd - W)) / W); if (r < 1) { v.h *= 1 + (r - 1) * q; cnt('col'); } }
+            if (cur && dt > tEnd - W) { const r = (nxt.sy * frac(nxt.n)) / (cur.sy * frac(cur.n)), q = ss((dt - (tEnd - W)) / W); if (r < 1) { v.h *= squashK(1 + (r - 1) * q); cnt('col'); } }
           } else if (e.deathType === 'm9bonefall' && v.tex === e.d.spr && dt > 0.32 - W && dt < 0.32) {
-            const r = (0.34 * frac('bonepile')) / (v.h * frac(v.tex)), q = ss((dt - (0.32 - W)) / W); if (r < 1) { v.h *= 1 + (r - 1) * q; cnt('bone'); }
+            const r = (0.34 * frac('bonepile')) / (v.h * frac(v.tex)), q = ss((dt - (0.32 - W)) / W); if (r < 1) { v.h *= squashK(1 + (r - 1) * q); cnt('bone'); }
           }
         } catch (er) { fail('death', er); }
         return v;
