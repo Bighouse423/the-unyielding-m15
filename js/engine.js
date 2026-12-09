@@ -12,7 +12,7 @@ let OPENW = 0;                // m20: wall height seen from an open-sky cell (0 
 const HAZE = [150, 80, 170];   // colorful distance haze (not darkness)
 // M7e clarity: distance haze blends toward a purer, slightly deeper version of the stage haze (same hue) and a bit
 // less of it, so distant purples/greens stay coloured instead of washing out to a milky grey-brown.
-const HZ = [150, 80, 170], HZR = 0.019, HZM = 0.42;
+const HZ = [150, 80, 170]; let HZR = 0.019, HZM = 0.42;   // fndJ: let so ?fndJfog can step density per stage (values unchanged; ?fndJ=0 never writes them)
 function hazeVivid() {
   const r = HAZE[0], g = HAZE[1], b = HAZE[2], l = 0.299 * r + 0.587 * g + 0.114 * b;
   for (let i = 0; i < 3; i++) HZ[i] = Math.max(0, Math.min(255, (l + (HAZE[i] - l) * 1.35) * 0.86));
