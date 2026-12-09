@@ -676,7 +676,7 @@ function updateFinisher(dt) {
   if (!blocked(nx, ny, P.z, PR, 0.32)) { P.x = nx; P.y = ny; }
   if (!F.done && F.t > 0.26) {
     F.done = true; e.frozen = false;
-    G.hitstop = 0.14; G.shake += 9; G.flashR = 0.25; SFX.play('finisher'); screenSplat(14, 1.4);
+    G.hitstop = 0.14; G.shake += 9; const fLf = window.FNDL && FNDL.flash; G.flashR = fLf ? 0.14 : 0.25; SFX.play('finisher'); screenSplat(fLf ? 6 : 14, fLf ? 1.1 : 1.4);   // fndL flash: softer finisher wash, fewer lens splats
     const fw = { x: Math.cos(P.ang), y: Math.sin(P.ang) };
     if (window.M63P('fin')) { G.finSpray = { x: e.x, y: e.y, z: e.z + e.h * 0.6, wz: e.z + e.h * 0.5, fx: fw.x, fy: fw.y, mat: e.d.mat, steps: [[40, 0, 3], [30, 25, 3], [30, 25, 2]] }; finSprayTick(); }
     else {
@@ -1405,7 +1405,7 @@ function enemyVisual(e) {
       case 'collapse': { // knees buckle, then he topples sideways
         const k1 = ease(Math.min(1, dt / 0.3)), k2 = ease(clamp((dt - 0.38) / 0.42, 0, 1));
         h *= (1 - 0.2 * k1) * (1 - 0.68 * k2); w *= 1 + 0.08 * k1 + 0.5 * k2; lean = -0.25 * k1 * (1 - k2); skew = e.deathSide * (0.12 * k1 + 0.5 * k2) + Math.sin(dt * 30) * 0.04 * (1 - k2);
-        tint = [255, 20, 30, Math.max(0, 0.5 - dt * 2)]; if (k2 > 0.3) tint = [70, 0, 10, 0.3 * k2]; flash = Math.max(0, 0.8 - dt * 4); if (dt > 0.78 && dt < 0.84 && !e.thud) { e.thud = true; dust(e.x, e.y, e.z, 6); SFX.play('land', 0.5); } break; }
+        tint = [255, 20, 30, Math.max(0, (window.FNDL && FNDL.flash ? 0.24 : 0.5) - dt * 2)];   /* fndL flash: half-strength red on the kill */ if (k2 > 0.3) tint = [70, 0, 10, 0.3 * k2]; flash = Math.max(0, 0.8 - dt * 4); if (dt > 0.78 && dt < 0.84 && !e.thud) { e.thud = true; dust(e.x, e.y, e.z, 6); SFX.play('land', 0.5); } break; }
       case 'dismember': { const k = ease(Math.min(1, dt / 0.6)); sub = e.sub; h = e.h * 0.58 * (1 - 0.55 * k); w *= 1 + 0.3 * k; skew = e.deathSide * 0.35 * k; tint = [90, 0, 10, 0.35 * k]; break; }
       case 'burst': if (dt > 0.09) return null; w *= 1.3; h *= 1.12; flash = 1; break;
       case 'bones': { tex = 'bonepile'; w = 0.9; h = 0.32; flash = 0; if (e.reT < 1.2) skew = Math.sin(t * 40) * 0.08; tint = null; e.bloodHide = true; break; }
@@ -1413,7 +1413,7 @@ function enemyVisual(e) {
       case 'boss': { if (e.dburst) return null; const k = Math.min(1, e.bossDeath / 2.4); h *= 1 - 0.32 * k; w *= 1 + 0.12 * k; skew = Math.sin(t * 45) * 0.04 * k; tint = [255, 20, 40, 0.25 + 0.2 * Math.sin(t * 20)]; flash = Math.max(0, Math.sin(t * 9)) * 0.5 * k; break; }
       default: return null;
     }
-    return { tex, x: e.x, y: e.y, z, w, h, flip: e.flip, skew, lean, wave, waveF, waveP, legs, tint, flash, blood: e.deathType === 'bones' ? 0 : Math.max(e.blood, 0.5), alpha, sub };
+    return { tex, x: e.x, y: e.y, z, w, h, flip: e.flip, skew, lean, wave, waveF, waveP, legs, tint, flash, blood: e.deathType === 'bones' ? 0 : Math.max(e.blood, (window.FNDL && FNDL.flash && !d.boss) ? 0.3 : 0.5), alpha, sub };
   }
   const ph = e.walk;
   // locomotion cycles
@@ -1520,7 +1520,7 @@ function collectSprites(cam) {
     }
     if (e.d.boss && e.alive && e.state === 'plunge' && e.plT) { const fz = floorAt(e.plT[0], e.plT[1]); S.push({ tex: 'glow_w', x: e.plT[0], y: e.plT[1], z: fz - 0.15, w: 3.8, h: 0.6, add: true, alpha: 0.35 + 0.25 * Math.sin(t * 30), lit: false, tint: [255, 30, 50, 1] }); }
     if (!e.d.fly && !e.dead && e.type !== 'ghost') { const fx = Math.cos(cam.ang) * 0.06, fy = Math.sin(cam.ang) * 0.06, air = e.d.boss ? clamp((e.z - floorAt(e.x, e.y)) / 3.6, 0, 1) : 0; S.push({ tex: 'glow_w', x: e.x + fx, y: e.y + fy, z: floorAt(e.x, e.y) - e.w * 0.06, w: e.w * (1.1 + air * 0.6), h: e.w * (0.22 + air * 0.12), alpha: 0.55, soft: true, lit: false, tint: [10, 0, 20, 1], rim: 0 }); }
-    if (e.alive && !e.hidden) v.ent = 1;
+    if (e.alive && !e.hidden) { v.ent = 1; if (e.d.boss) v.entB = 1; } else if (e.dead && !e.d.boss) v.entD = 1;   // fndL: entB = boss (keeps the old near clamp); entD = dying foe (near clamp only with fndLnear)
     S.push(v);
   }
   for (const hz of G.hazards) {

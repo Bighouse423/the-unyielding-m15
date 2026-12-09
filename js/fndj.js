@@ -229,3 +229,58 @@
     cp(_de, damageEnemy); try { GAME.dbg.damageEnemy = damageEnemy; } catch (e) { } return true;
   }, 3000);
 })();
+// fndL (slice 5, polish): close-range sprites, softer kill flash, calmer fight toasts.
+//   ?fndL=0      master off = fndK build
+//   ?fndLnear=0  old close-range clamp (engine.js sprNearD: non-boss foes stop growing at 1.35 tiles, max 1.15x view height)
+//   ?fndLflash=0 old kill flash (game.js: collapse red tint 0.5 -> 0.24, corpse/hurt red coat 0.5 -> 0.3/0.32, finisher wash 0.25 -> 0.14 + 6 lens splats, not 14)
+//   ?fndLtoast=0 old toasts (here: a repeat of a toast already on screen updates it in place, an identical repeat within 2.5 s is dropped,
+//                VIGOR waits until the fight calms (max 10 s) so it never stacks on the chain counter mid-fight)
+// Bosses (Vampire Knight included) keep their old clamp, tint and timing. No gameplay, timing, RNG or HUD-style change.
+(function () {
+  'use strict';
+  const Q = location.search, z = n => new RegExp('[?&]' + n + '=0(&|$)').test(Q);
+  const on = !z('fndL');
+  const F = window.FNDL = { on, near: on && !z('fndLnear'), flash: on && !z('fndLflash'), toast: on && !z('fndLtoast'), v: 'fndLa', n: { merge: 0, rep: 0, defer: 0, flush: 0 } };
+  if (!F.toast) return;
+  const DEFER = /^VIGOR$/;
+  const last = Object.create(null), q = []; let pass = false;
+  const fight = () => {
+    try {
+      if (G.combo > 0 && G.comboT > 0) return true;
+      if (P.hurtT > -1.5) return true;
+      for (const e of G.enemies) if (e.alive && e.awake && !e.hidden && Math.hypot(e.x - P.x, e.y - P.y) < 6) return true;
+    } catch (e) { }
+    return false;
+  };
+  function wrap(base) {
+    const f = function (t1, t2, col, dur) {
+      if (pass) return base.apply(this, arguments);
+      try {
+        const k = typeof t1 === 'string' ? t1 : '';
+        if (k && k[0] !== '"' && G.state === 'play' && G.toasts) {
+          const now = G.time || 0, s2 = t2 === undefined ? '' : String(t2);
+          const live = G.toasts.find(o => o.t1 === t1 && o.t < o.dur - 0.3);
+          if (live) { live.t2 = t2 === undefined ? live.t2 : t2; if (col) live.col = col; if (live.t > 0.35) live.t = 0.35; F.n.merge++; return; }
+          const L = last[k];
+          if (L && now - L[0] < 2.5 && now >= L[0] && L[1] === s2) { F.n.rep++; return; }
+          if (DEFER.test(k) && fight()) { q.push([t1, t2, col, dur, now, (window.RUN && RUN.stage) || 0]); F.n.defer++; return; }
+          last[k] = [now, s2];
+        }
+      } catch (e) { }
+      return base.apply(this, arguments);
+    };
+    for (const kk of Object.keys(base)) f[kk] = base[kk];
+    f._fndL = 1; return f;
+  }
+  window.toast = toast = wrap(toast);
+  setInterval(() => {
+    try {
+      if (!q.length) return;
+      if (G.state !== 'play' || G.paused) return;
+      const now = G.time || 0, st = (window.RUN && RUN.stage) || 0;
+      for (let i = q.length - 1; i >= 0; i--) if (q[i][5] !== st || now < q[i][4]) q.splice(i, 1);   // new stage / restarted clock: drop
+      if (q.length && (!fight() || now - q[0][4] > 10)) { const a = q.shift(); last[a[0]] = [now, a[1] === undefined ? '' : String(a[1])]; F.n.flush++; pass = true; try { toast(a[0], a[1], a[2], a[3]); } finally { pass = false; } }
+    } catch (e) { }
+  }, 200);
+})();
+

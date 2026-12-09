@@ -439,6 +439,15 @@ function drawFace(col, r0, r1, d, hor, eye, def, u, wint, key, hx, hy, side, zb 
 // rim light colours [r,g,b,strength]: cool amethyst/teal from the left & above, warm gold from the right
 const RC = [120, 70, 255, 0.55], RW = [255, 150, 40, 0.42];
 const SPR_DEF = { alpha: 1, add: false, flip: false, flash: 0, blood: 0, tint: null, wave: 0, waveF: 6, waveP: 0, legs: 0, skew: 0, lean: 0, rot: 0, sub: null, lit: true, glow: 0, shadow: true };
+// fndL near (?fndLnear=0 / ?fndL=0 = old 1.05 clamp): non-boss foes stop growing at 1.35 tiles and never stand taller than 1.15x the view,
+// so a foe in your face keeps readable texels instead of a wall of giant blocks. Draw-only (hits, ranges, AI untouched); bosses keep the old clamp.
+function sprNearD(s, depth) {
+  if (!s.ent && !s.entD) return depth;
+  const F = window.FNDL;
+  if (F && F.near && !s.entB) { const dm = Math.max(1.35, s.h * EP / (1.15 * EH)); return depth < dm ? dm : depth; }   // entD = a dying non-boss foe: its death frames used to balloon (red wash in your face)
+  if (!s.ent) return depth;
+  return depth < 1.05 ? 1.05 : depth;
+}
 function drawSprite(cam, s) {
   const t = Engine.tex[s.tex]; if (!t) return;
   const dx = Math.cos(cam.ang), dy = Math.sin(cam.ang);
@@ -446,7 +455,7 @@ function drawSprite(cam, s) {
   const depth = rx * dx + ry * dy; if (depth < 0.15) return;
   const lat = -rx * dy + ry * dx;
   const hor = EH / 2 + cam.pitch;
-  const sc = EP / (s.ent && depth < 1.05 ? 1.05 : depth);   // M9: a foe in your face stops growing past arm's length (no giant texel blocks)
+  const sc = EP / sprNearD(s, depth);   // M9: a foe in your face stops growing past arm's length (no giant texel blocks); fndL: see sprNearD
   let sw = s.w * sc, sh = s.h * sc;
   let cx = EW / 2 + lat * sc;
   if (s.snap) { cx = ((cx + 0.5) | 0) + 0.5; sw = Math.max(3, (sw + 0.5) | 0); }   // m20j: pin thin columns to a pixel so they do not shimmer when you strafe
@@ -464,7 +473,7 @@ function drawSprite(cam, s) {
   let hk = depth * HZR; if (hk > HZM) hk = HZM; if (s.ent) hk *= 0.45; if (s.noHaze) hk = 0;   // m20j: thin columns do not pick up haze shifts when you strafe
   const sub = s.sub || [0, 0, 1, 1];
   const su0 = sub[0] * t.w, suw = (sub[2] - sub[0]) * t.w, sv0 = sub[1] * t.h, svh = (sub[3] - sub[1]) * t.h;
-  const mask = s.blood > 0 ? bloodMaskFor(s.tex) : null; const bl = Math.min(0.5, s.blood || 0); // M8c: less red coat on hurt sprites
+  const mask = s.blood > 0 ? bloodMaskFor(s.tex) : null; const bl = Math.min(window.FNDL && FNDL.flash && !s.entB ? 0.32 : 0.5, s.blood || 0); // M8c: less red coat on hurt sprites; fndL flash: 0.32 on non-boss foes
   const soft = !!s.soft; const flip = !!s.flip; const rimK = (s.rim === undefined ? (s.lit === false ? 0 : 1) : s.rim) * (s.ent ? 1.4 : 1);
   const alpha = (s.alpha === undefined ? 1 : s.alpha) * (s.ent && depth < 0.7 ? 0.55 + 0.45 * Math.max(0, (depth - 0.15) / 0.55) : 1), add = !!s.add;
   const flash = s.flash || 0, tint = s.tint;
@@ -630,7 +639,7 @@ function sprCore(name) {
 function occRect(cam, s, dx, dy) {
   if (s.add || s.soft || s.rot || s.sub || (s.alpha !== undefined && s.alpha < 0.99)) return null;
   const core = sprCore(s.tex); if (!core) return null;
-  const depth = (s.x - cam.x) * dx + (s.y - cam.y) * dy; if (depth < 0.15 || (s.ent && depth < 1.05)) return null;
+  const depth = (s.x - cam.x) * dx + (s.y - cam.y) * dy; if (depth < 0.15 || ((s.ent || s.entD) && sprNearD(s, depth) !== depth)) return null;   // fndL: same near clamp as drawSprite
   const lat = -(s.x - cam.x) * dy + (s.y - cam.y) * dx;
   const sc = EP / depth, sw = s.w * sc, sh = s.h * sc;
   if (sw * sh * (core[1] - core[0]) * (core[3] - core[2]) < 300 * RK * RK) return null;
