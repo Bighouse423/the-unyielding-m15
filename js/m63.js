@@ -23,6 +23,9 @@
   const poll = (name, fn) => { let n = 0; const go = () => { let ok = false; try { ok = fn(); } catch (e) { fail(name, e); ok = true; } if (!ok && ++n < 300) setTimeout(go, 120); }; go(); };
   const cp = (f, g) => { for (const x of Object.keys(f)) try { g[x] = f[x]; } catch (e) { } };
   const R = (a, b) => a + Math.random() * (b - a), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  const FNDH_ = !/[?&]fndH=0(&|$)/.test(Q), FNDHRING_ = !FNDH_ || /[?&]fndHring=1(&|$)/.test(Q), FNDHTXT_ = FNDH_ ? 'bar' : 'ring';   // fndH: no on-shield charge ring unless ?fndHring=1; tips say 'bar'. ?fndH=0 = fndG
+  const FNDHGLOW_ = !FNDH_ || !/[?&]fndHglow=0(&|$)/.test(Q);
+  const FNDHAURA_ = FNDH_ && !/[?&]fndHaura=0(&|$)/.test(Q), FNDHIDLE_ = 0.75, fndHA = { aura: FNDHAURA_ };   // fndH: subtle idle aura in the shield's colour when not charging; charging ramps up from it (?fndHaura=0 off)   // fndH: ?fndHglow=0 drops the colour glow around the held shield while charging
   const FNDF_ = !/[?&]fndF=0(&|$)/.test(location.search), fizz = t => { try { window.FNDF && FNDF.fizzle && FNDF.fizzle(t); } catch (e) { } };   // fndF: a throw only fires from a FULL meter (t >= chgFull); an early release fizzles. ?fndF=0 = old behaviour
   // balance knobs (logged in reports/m63; M63.B is live-tunable for the measurement runs)
   const B = M.B = { dmg0: 36, dmgK: 30, decay: 0.85, bounce: 3, retFrac: 0.3, sp: 15, back: 19, range: 9, seek: 7, bashMul: 2, parryW: 0.30, chg0: 0.25, chgFull: 0.75 };
@@ -160,7 +163,7 @@
       if (M.k.hint) hintQ('NEW WEAPON UNLOCKED', 'THE STARBREAKER can now be found', 2.6); } catch (e) { fail('unlock', e); }
   }
   const PADON = () => typeof PAD !== 'undefined' && PAD.connected;
-  const prompt = () => FNDF_ ? (PADON() ? 'Hold L2 to block. Hold R2 until the ring is full, then let go to THROW' : 'Hold RMB/K to block. Hold LMB/J until the ring is full, then let go to THROW') : (PADON() ? 'Hold L2 to block - keep R2 held to charge, release to THROW' : 'Hold RMB/K to block - keep LMB/J held to charge, release to THROW');
+  const prompt = () => FNDF_ ? (PADON() ? `Hold L2 to block. Hold R2 until the ${FNDHTXT_} is full, then let go to THROW` : `Hold RMB/K to block. Hold LMB/J until the ${FNDHTXT_} is full, then let go to THROW`) : (PADON() ? 'Hold L2 to block - keep R2 held to charge, release to THROW' : 'Hold RMB/K to block - keep LMB/J held to charge, release to THROW');
   // m63b: hint queue - Starbreaker hints wait for a calm moment (no awake foe within 9 tiles, no multi-kill banner,
   // no big text, no stage card, no other toast) so they never stack on fight text. ?m63hq=0 -> show at once (m63a).
   const HQ = M.hq = [];
@@ -182,7 +185,7 @@
   const legacyUnlock = M.legacyUnlock = () => { try { if (unlocked() || typeof SAVE === 'undefined' || !SAVE || !SAVE.best || !(SAVE.best.stage >= 3)) return false; SAVE.unl = SAVE.unl || {}; SAVE.unl.m63shield = 1; if (!DEBUGRUN && typeof writeSave === 'function') writeSave(); cnt('unlockOld'); return true; } catch (e) { fail('legacy', e); return false; } };
   poll('legacy', () => { if (typeof SAVE === 'undefined') return false; legacyUnlock(); return true; });
   const ITEM = { id: 'm63shield', kind: 'WEAPON', r: 'legendary', name: 'THE STARBREAKER', icon: 'ic_m63shield', slot: 'shield',
-    desc: FNDF_ ? 'Replaces your shield. While blocking, hold ATTACK until the ring is full, then let go to THROW: it ricochets through 3 foes (4 at full charge) and returns. Wider parry; parries reflect any shot and bash.' : 'Replaces your shield. While blocking, hold ATTACK to charge and release to THROW: it ricochets through 3 foes (4 at full charge) and returns. Wider parry; parries reflect any shot and bash.',
+    desc: FNDF_ ? `Replaces your shield. While blocking, hold ATTACK until the ${FNDHTXT_} is full, then let go to THROW: it ricochets through 3 foes (4 at full charge) and returns. Wider parry; parries reflect any shot and bash.` : `Replaces your shield. While blocking, hold ATTACK to charge and release to THROW: it ricochets through 3 foes (4 at full charge) and returns. Wider parry; parries reflect any shot and bash.`,
     ok: () => unlocked() && RUN.stage >= 3 && !has(),
     take() { P.mods.m63sh = 1; P.m63out = false; cnt('take'); try { if (window.M11 && M11.armory && M11.armory.learn) M11.armory.learn('m63shield'); } catch (e) { }
       if (M.k.hint) hintQ('THE STARBREAKER', prompt, 4); } };
@@ -577,14 +580,15 @@
   });
   function local(ctx, sx, sy, rot, sc, ex) {
     const t = G.t, c = P.m63chg || 0, ca = t - S.catchT, cx = 80, cy = 95, Kc = curT(), GOLD = Kc ? Kc.chg[0] : GOLD0, CRIM = Kc ? Kc.chg[1] : CRIM0, cb = Kc ? S.catchBig : 1;   // [bd] per-shield charge colours, clean-catch flash 1.2x
-    if (!(S.chg && S.chg.t > 0.12) && !(ca >= 0 && ca < 0.25) && !(window.M64E && M64E.k.a && Kc && Kc.heldGlow && window.M64C && M64C.heldRim && M64C.heldRim())) return;   /* [m64e] AD 6c: epics draw their held rim at rest / raised (?m64ea=0 off) */
+    if (!(S.chg && S.chg.t > 0.12) && !(ca >= 0 && ca < 0.25) && !(window.M64E && M64E.k.a && Kc && Kc.heldGlow && window.M64C && M64C.heldRim && M64C.heldRim()) && !FNDHAURA_) return;   // fndH: keep going for the idle aura   /* [m64e] AD 6c: epics draw their held rim at rest / raised (?m64ea=0 off) */
     if (Kc && Kc.local) { try { Kc.local(ctx, sx, sy, rot, sc, ex, c, ca); } catch (e) { fail('local', e); } return; }   // [m64c] row-owned charge ring / catch burst
     ctx.save(); ctx.translate(Math.round(sx), Math.round(sy)); ctx.rotate(rot); ctx.scale(sc * ex, sc); ctx.globalCompositeOperation = 'lighter';
+    { const chgOn = !!(S.chg && S.chg.t > 0.12), kG = chgOn && FNDHGLOW_ ? (fndHA.aura ? FNDHIDLE_ + (1 - FNDHIDLE_) * c : Math.max(c, 0.15)) : (fndHA.aura ? FNDHIDLE_ : 0);
+    if (kG > 0) { const pul = chgOn ? 0.6 + 0.4 * Math.sin(t * (10 + 16 * c)) : 0.85 + 0.15 * Math.sin(t * 2.2); ctx.globalAlpha = 1; const g = ctx.createRadialGradient(cx, cy, 30, cx, cy, 104); g.addColorStop(0, css(GOLD, 0.05 * kG)); g.addColorStop(0.72, css(GOLD, 0.45 * kG * pul)); g.addColorStop(0.86, css(CRIM, 0.35 * kG)); g.addColorStop(1, css(CRIM, 0));
+    ctx.fillStyle = g; ctx.fillRect(cx - 108, cy - 112, 216, 224); if (!chgOn) cnt('fndHaura'); } }   // fndH: idle aura = the charge glow at low alpha; charging brightens from it
     if (S.chg && S.chg.t > 0.12) {
       const k = Math.max(c, 0.15), pul = 0.6 + 0.4 * Math.sin(t * (10 + 16 * c));
-      ctx.globalAlpha = 1; const g = ctx.createRadialGradient(cx, cy, 30, cx, cy, 104); g.addColorStop(0, css(GOLD, 0.05 * k)); g.addColorStop(0.72, css(GOLD, 0.45 * k * pul)); g.addColorStop(0.86, css(CRIM, 0.35 * k)); g.addColorStop(1, css(CRIM, 0));
-      ctx.fillStyle = g; ctx.fillRect(cx - 108, cy - 112, 216, 224);
-      ctx.strokeStyle = css(c >= 1 && !O('1') ? [255, 255, 255] : GOLD, 0.6 + 0.4 * k); ctx.lineWidth = c >= 1 ? 4 : 3; ctx.beginPath(); ctx.ellipse(cx, cy, 80, 94, 0, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.max(0.05, c)); ctx.stroke();
+      if (FNDHRING_) { ctx.strokeStyle = css(c >= 1 && !O('1') ? [255, 255, 255] : GOLD, 0.6 + 0.4 * k); ctx.lineWidth = c >= 1 ? 4 : 3; ctx.beginPath(); ctx.ellipse(cx, cy, 80, 94, 0, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.max(0.05, c)); ctx.stroke(); }   // fndH: the filling charge ring on the held shield is off (the fndF meter bar replaces it); the colour glow above stays
       if (M.k.fx) for (let i = 0; i < 14; i++) { const a = i * 0.449 + t * 2.4, d = (1 - ((t * 1.8 + i * 0.071) % 1)) * 50 + 82; ctx.globalAlpha = 0.6 + 0.4 * k; ctx.fillStyle = i & 1 ? '#ffe08a' : '#ff6070'; ctx.fillRect(Math.round(cx + Math.cos(a) * d) - 1, Math.round(cy + Math.sin(a) * d * 1.15) - 1, 3, 3); }
       if (c >= 1) { ctx.globalAlpha = 0.10 + 0.08 * Math.sin(t * 30); ctx.fillStyle = O('1') ? '#ffd060' : '#ffffff'; ctx.beginPath(); ctx.ellipse(cx, cy, 76, 90, 0, 0, 6.283); ctx.fill(); }
       cnt('chgDraw');
