@@ -2009,7 +2009,7 @@ function drawHUD(ctx, cam, rdt) {
   // red damage flash + low hp vignette
   const fk = window.OPT ? OPT.flashK() : 1;
   const m27w = window.M27 && M27.k && M27.k.wash;   // m27 (?m27wash=0): steady damage = red EDGE vignette; only the first hit after a calm spell pulses the whole screen, briefly
-  if (m27w) { const fr = G.flashR || 0, tn = G.time || 0, W27 = M27.w || (M27.w = { prev: 0, last: -9, calm: true });
+  if (m27w) { const fr = Math.min(G.flashR || 0, (window.FNDG && FNDG.k.wash) ? 0.3 : 9), tn = G.time || 0, W27 = M27.w || (M27.w = { prev: 0, last: -9, calm: true });
     if (fr > W27.prev + 0.05) { W27.calm = tn - W27.last > 1.2; W27.last = tn; } W27.prev = fr;
     if (fr > 0 && fk > 0) {
       if (W27.calm) { ctx.fillStyle = `rgba(220,0,20,${Math.min(0.14, fr * 0.32) * fk})`; ctx.fillRect(0, 0, W, H); }
@@ -2019,7 +2019,7 @@ function drawHUD(ctx, cam, rdt) {
   if (P.webT > 0 && Engine.imgs.web) { ctx.save(); ctx.globalAlpha = Math.min(1, P.webT / 0.6) * 0.55; const wi = Engine.imgs.web; ctx.drawImage(wi, -20, -16, 170, 170); ctx.drawImage(wi, W - 150, H - 150, 170, 170); ctx.globalAlpha *= 0.6; ctx.drawImage(wi, W - 140, -30, 150, 150); ctx.restore(); }
   if (P.poisonT > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.85); g.addColorStop(0, 'rgba(60,200,40,0)'); g.addColorStop(1, `rgba(60,200,40,${Math.min(0.35, P.poisonT * 0.25)})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   const lowHp = P.hp / P.maxhp;
-  if (lowHp < 0.35) { const a = Math.min(m27w ? 0.42 : 9, (0.35 - lowHp) * 1.6 * (0.6 + 0.4 * Math.sin(t * 6))); const g = ctx.createRadialGradient(W / 2, H / 2, m27w ? H * 0.4 : 60, W / 2, H / 2, 280); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(200,0,20,${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  if (lowHp < 0.35) { const a = Math.min(m27w ? ((window.FNDG && FNDG.k.wash) ? 0.24 : 0.42) : 9, (0.35 - lowHp) * 1.6 * (0.6 + 0.4 * Math.sin(t * 6))); const g = ctx.createRadialGradient(W / 2, H / 2, m27w ? H * 0.4 : 60, W / 2, H / 2, 280); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(200,0,20,${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   // crosshair / hook prompt
   const hk = hookInAim();
   if (hk) {

@@ -341,7 +341,7 @@
   function minimap(ctx) {
     if (!mmap() || !EXP || G.state !== 'play' || !LEVEL || LEVEL.kind === 'hub') return;
     const g = LEVEL.doors && LEVEL.doors.gate; if (g && g.state === 'sealed') return;
-    const CW = 24, CHh = 16, PX = 3, bw = CW * PX, bh = CHh * PX, X0 = W - bw - 6, Y0 = 18;
+    const CW = (window.FNDG && FNDG.mm) ? 30 : 24, CHh = (window.FNDG && FNDG.mm) ? 19 : 16, PX = 3, bw = CW * PX, bh = CHh * PX, X0 = W - bw - 6, Y0 = 18;
     const ox = Math.floor(P.x) - (CW >> 1), oy = Math.floor(P.y) - (CHh >> 1);
     ctx.save(); const A0 = ctx.globalAlpha; ctx.globalAlpha = 0.82 * A0; ctx.fillStyle = 'rgba(12,2,24,0.72)'; ctx.fillRect(X0 - 1, Y0 - 1, bw + 2, bh + 2);
     ctx.strokeStyle = '#5a3a8a'; ctx.lineWidth = 1; ctx.strokeRect(X0 - 1.5, Y0 - 1.5, bw + 3, bh + 3);

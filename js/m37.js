@@ -441,7 +441,7 @@
       let r; try { r = _rh.apply(this, arguments); } finally { ctx.fillRect = fr; ctx.fill = fl; }
       try {
         const B = G.m20mmBox; if (B && G.state === 'play') {   // the minimap was drawn this frame: [x0,x1,y0,y1]
-          const PX = 3, CW = 24, CHh = 16, X0 = B[0] + 3, Y0 = B[2] + 3, ox = Math.floor(P.x) - (CW >> 1), oy = Math.floor(P.y) - (CHh >> 1);
+          const PX = 3, CW = (window.FNDG && FNDG.mm) ? 30 : 24, CHh = (window.FNDG && FNDG.mm) ? 19 : 16, X0 = B[0] + 3, Y0 = B[2] + 3, ox = Math.floor(P.x) - (CW >> 1), oy = Math.floor(P.y) - (CHh >> 1);
           const px = X0 + (P.x - ox) * PX, py = Y0 + (P.y - oy) * PX, a = P.ang;
           const tri = (sz) => { ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * sz * 1.6, py + Math.sin(a) * sz * 1.6); ctx.lineTo(px + Math.cos(a + 2.5) * sz, py + Math.sin(a + 2.5) * sz); ctx.lineTo(px + Math.cos(a - 2.5) * sz, py + Math.sin(a - 2.5) * sz); ctx.closePath(); };
           ctx.save(); ctx.globalAlpha = 1; ctx.fillStyle = '#10001c'; tri(4.4); fl.call(ctx); ctx.fillStyle = '#ffe080'; tri(3); fl.call(ctx); ctx.restore(); M.n.mmArrow = (M.n.mmArrow || 0) + 1;

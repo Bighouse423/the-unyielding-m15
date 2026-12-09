@@ -134,7 +134,7 @@
         const g = LEVEL.doors && LEVEL.doors.gate;
         if (!on || G.state !== 'play' || !LEVEL || LEVEL.kind === 'hub' || (g && g.state === 'sealed') || (G.combo >= 3 && G.comboT > 0)) return r;
         const list = ((window.M14 && M14.minis) || []).concat((window.M13 && M13.B && M13.B.minis) || []);
-        const CW = 24, CHh = 16, PX = 3, bw = CW * PX, X0 = W - bw - 6, Y0 = 18, ox = Math.floor(P.x) - (CW >> 1), oy = Math.floor(P.y) - (CHh >> 1);
+        const CW = (window.FNDG && FNDG.mm) ? 30 : 24, CHh = (window.FNDG && FNDG.mm) ? 19 : 16, PX = 3, bw = CW * PX, X0 = W - bw - 6, Y0 = 18, ox = Math.floor(P.x) - (CW >> 1), oy = Math.floor(P.y) - (CHh >> 1);
         const seen = new Set();
         for (const m of list) {
           if (!m || !m.alive || seen.has(m)) continue; seen.add(m);
