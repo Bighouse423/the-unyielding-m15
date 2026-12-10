@@ -270,8 +270,10 @@
   }
   function texNameOf(t) {
     if (!t || !Engine.tex) return '';
-    for (const k in Engine.tex) if (Engine.tex[k] === t) return k;
-    return '';
+    const C = window.FNDQ && FNDQ.texCache;   // fndQ: cached lookup (?fndQtex=0 / ?fndQ=0 = the scan below every call)
+    if (C) { const k = C.get(t); if (typeof k === 'string') { if (Engine.tex[k] === t) return k; } else if (k !== undefined && performance.now() - k < 2000) return ''; }
+    for (const k in Engine.tex) if (Engine.tex[k] === t) { if (C) C.set(t, k); return k; }
+    if (C) C.set(t, performance.now()); return '';
   }
   function glassTick() {
     if (!M.proplod || typeof P === 'undefined' || !WALLDEFS || !SOLID) return;
