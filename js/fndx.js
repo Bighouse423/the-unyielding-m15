@@ -10,7 +10,11 @@
 //   ?fndXart=0    stage 6 boss arena + stage 9 start room: pillars set into the walls (theme pillar art, rubble at the base), braziers in
 //                 the corners (the game's own brazier look + warm torch-layer light), pale light shafts near the walls, warm floor pools.
 //                 Draw only: no collision, no LEVEL entries, no game RNG (hash of seed + cell).
-// No damage, HP, spawn, AI, map, menu or HUD change. Bosses untouched.
+//   ?fndXbridge=0 no timed-bridge room at all. ?fndXrooms=0 no guaranteed fill: the bridge is only built on its ~35% extra chance, not on a
+//                 stage where fndV placed nothing. THE TIMED BRIDGE: 5x5 (or 4x4) rock pocket, plate -> lane rises, drops cell by cell
+//                 (from 1.2 s, every 0.4 s); a fall is the usual 15 HP chasm hit; the far ledge pays 6+stage shards + a vial and the lane stays up.
+// Map change (intended): the pocket + tunnel carved after newGame with its own RNG (hash of seed:fndX:stage); spawns/foes/RNG untouched.
+// No damage, HP, spawn, AI, menu or HUD change except the bridge room's chasm hit. Bosses untouched.
 (function () {
   'use strict';
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q);
@@ -166,6 +170,138 @@
       };
       cp(_cs, collectSprites); M.artHooked = 1; return true;
     }, 4600);
+  }
+
+  // ---------- rooms: THE TIMED BRIDGE + placement fill ----------
+  // A 5x5 (or 4x4) pocket carved into solid rock beside a reachable corridor, after newGame (own RNG, no Math.random: foes/spawns/RNG untouched).
+  // Layout: entry row with a pressure plate, a pit crossed on one lane of floor, a far ledge with the reward. Step on the plate: the lane rises, and
+  // from 1.2 s on its cells drop one by one (every 0.4 s) starting at the plate. Cross first. A fall is the game's usual 15 HP chasm hit (back to the
+  // entry). Reaching the ledge pays 6+stage shards and a blood vial and raises the lane for good so you can walk back. The plate re-arms 1 s after
+  // the lane has fallen. Built on stages where fndV placed no room (so stages 2-10 always show one when a pocket fits), and on ~35% of the others.
+  if (M.k.bridge) {
+    const I = (x, y) => y * MW + x, fnv = t => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+    const mulb = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+    const inFloorB = () => !!(window.M20 && M20.FL && M20.FL.cur);
+    const LB = () => (typeof LEVEL !== 'undefined' && LEVEL && LEVEL.fndX && LEVEL.fndX.SOLID === SOLID) ? LEVEL.fndX : null;
+    function reachB() {
+      const s0 = LEVEL.start; if (!s0) return null; const seen = new Uint8Array(MW * MH), q = [I(Math.floor(s0.x), Math.floor(s0.y))]; seen[q[0]] = 1;
+      while (q.length) { const i = q.pop(), x = i % MW, y = (i / MW) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= MW || yy >= MH) continue; const j = I(xx, yy); if (seen[j] || SOLID[j] || FH[j] < -0.5) continue; seen[j] = 1; q.push(j); } }
+      return seen;
+    }
+    function blockedB() {
+      const B = new Uint8Array(MW * MH), mark = (x0, y0, x1, y1) => { for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(MH - 1, Math.ceil(y1)); y++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(MW - 1, Math.ceil(x1)); x++) B[I(x, y)] = 1; };
+      try { const E = LEVEL.exp01; if (E && E.undo) for (const i of E.undo.keys()) { const x = i % MW, y = (i / MW) | 0; mark(x - 1, y - 1, x + 1, y + 1); } } catch (e) { }
+      for (const s of LEVEL.secrets || []) if (s.box) mark(s.box[0] - 2, s.box[1] - 2, s.box[2] + 2, s.box[3] + 2);
+      const A = LEVEL.arena; if (A) mark(A.x0 - 4, A.y0 - 4, A.x1 + 4, A.y1 + 4);
+      if (LEVEL.boss) mark(LEVEL.boss.x - 5, LEVEL.boss.y - 5, LEVEL.boss.x + 5, LEVEL.boss.y + 5);
+      const s0 = LEVEL.start; if (s0) mark(s0.x - 2, s0.y - 2, s0.x + 2, s0.y + 2);
+      const V = LEVEL.fndV; if (V && V.SOLID === SOLID) { for (const r of V.rooms) mark(r.x0 - 2, r.y0 - 2, r.x0 + r.n + 2, r.y0 + r.n + 2); for (const i of V.cells) { const x = i % MW, y = (i / MW) | 0; mark(x - 2, y - 2, x + 2, y + 2); } }
+      return B;
+    }
+    function fitB(n, R, RE, B, maxTun) {
+      const out = [];
+      for (let y0 = 1; y0 + n + 1 < MH; y0++) for (let x0 = 1; x0 + n + 1 < MW; x0++) {
+        let ok = true;
+        for (let y = y0 - 1; y <= y0 + n && ok; y++) for (let x = x0 - 1; x <= x0 + n; x++) { const i = I(x, y); if (!SOLID[i] || B[i]) { ok = false; break; } }
+        if (!ok) continue; const m = (n - 1) >> 1;
+        for (const [side, dx, dy, sx, sy] of [[0, 0, 1, x0 + m, y0 + n], [1, 0, -1, x0 + m, y0 - 1], [2, 1, 0, x0 + n, y0 + m], [3, -1, 0, x0 - 1, y0 + m]]) {
+          const tun = []; let x = sx, y = sy, hit = -1;
+          for (let k = 0; k < maxTun; k++) { if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1) break; const i = I(x, y); if (!SOLID[i]) { if (RE[i] && FH[i] > -0.4 && FH[i] < 1.2 && (SKY[i] || CH[i] - FH[i] > 2.0)) hit = i; break; } if (B[i]) break; const ax = dy !== 0, s1 = ax ? I(x - 1, y) : I(x, y - 1), s2 = ax ? I(x + 1, y) : I(x, y + 1); if (!SOLID[s1] || !SOLID[s2]) break; tun.push(i); x += dx; y += dy; }
+          if (hit >= 0 && tun.length >= 1) out.push({ x0, y0, n, side, dx, dy, tun, hit, r: R() });
+        }
+      }
+      return out;
+    }
+    function buildB() {
+      try {
+        const s = (typeof RUN !== 'undefined' && RUN.on && !RUN.hub) ? RUN.stage : 0; if (!s || s > 10 || inFloorB() || typeof SOLID === 'undefined' || !SOLID || !LEVEL || (LEVEL.fndX && LEVEL.fndX.SOLID === SOLID)) return;
+        const R = mulb(fnv(String(RUN.seed | 0) + ':fndX:' + s)), V0 = LEVEL.fndV, had = V0 && V0.SOLID === SOLID ? V0.rooms.length : 0;
+        const extra = R() < 0.35, fill = M.k.rooms && had === 0; if (!(fill || (extra && had < 2 && s > 1))) return;
+        const RE = reachB(); if (!RE) return; const B = blockedB(); let C = [], n = 5;
+        for (const [nn, mt] of [[5, 9], [4, 9], [5, 14], [4, 14]]) { C = fitB(nn, R, RE, B, mt); n = nn; if (C.length) break; }
+        const X = LEVEL.fndX = { SOLID, st: s, rooms: [], cells: new Set(), fill: fill && !extra };
+        if (!C.length) { cnt('bridgeNoFit'); M.lastB = { st: s, fit: 0 }; return; }
+        C.sort((a, b) => a.r - b.r); const c = C[0]; stampB(X, c, R); cnt(fill ? 'bridgeFill' : 'bridgeExtra');
+        relightB(X); M.lastB = { st: s, fit: C.length, n, tun: c.tun.length, side: c.side, fill };
+      } catch (e) { fail('bridgeBuild', e); }
+    }
+    function stampB(X, c, R) {
+      const hx = c.hit % MW, hy = (c.hit / MW) | 0, f0 = FH[c.hit], ch = Math.max(CH[c.hit], f0 + 3.2), ft = FT[c.hit], ct = CT[c.hit], n = c.n, m = (n - 1) >> 1;
+      let wt = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = I(hx + dx, hy + dy); if (SOLID[j] && WT[j]) { wt = WT[j]; break; } }
+      const r = { k: 'bridge', off: 1, x0: c.x0, y0: c.y0, n, side: c.side, f0, ch, tun: c.tun.slice(), hit: c.hit, state: 0, t: 0, wt };
+      r.X = (u, v) => c.side === 0 ? [c.x0 + u, c.y0 + n - 1 - v] : c.side === 1 ? [c.x0 + n - 1 - u, c.y0 + v] : c.side === 2 ? [c.x0 + n - 1 - v, c.y0 + n - 1 - u] : [c.x0 + v, c.y0 + u];
+      r.P = (u, v) => { const [x, y] = r.X(Math.floor(u), Math.floor(v)); const fu = u - Math.floor(u), fv = v - Math.floor(v); return c.side === 0 ? [x + fu, y + 1 - fv] : c.side === 1 ? [x + 1 - fu, y + fv] : c.side === 2 ? [x + 1 - fv, y + 1 - fu] : [x + fv, y + fu]; };
+      if (wt) for (let y = c.y0 - 1; y <= c.y0 + n; y++) for (let x = c.x0 - 1; x <= c.x0 + n; x++) { const i = I(x, y); if (SOLID[i] && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const xx = x + a, yy = y + b; if (xx < 0 || yy < 0 || xx >= MW || yy >= MH) return false; const j = I(xx, yy); return !SOLID[j] && !(xx >= c.x0 && xx < c.x0 + n && yy >= c.y0 && yy < c.y0 + n) && c.tun.indexOf(j) < 0; })) WT[i] = wt; }
+      const carve = (i, fh, chh) => { SOLID[i] = 0; FH[i] = fh; CH[i] = chh; FT[i] = ft; CT[i] = ct; SKY[i] = 0; X.cells.add(i); };
+      for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) { const [x, y] = r.X(u, v); carve(I(x, y), f0, ch); }
+      c.tun.forEach(i => carve(i, f0, Math.min(ch, f0 + 2.6)));
+      r.box = (() => { const a = r.X(0, 0), b = r.X(n - 1, n - 1); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]) + 1, Math.max(a[1], b[1]) + 1]; })();
+      r.lane = []; for (let v = 1; v <= n - 2; v++) { const [x, y] = r.X(m, v); r.lane.push({ i: I(x, y), v, u: m, down: 0 }); }
+      for (let v = 1; v <= n - 2; v++) for (let u = 0; u < n; u++) { const [x, y] = r.X(u, v); FH[I(x, y)] = f0 - 2.2; }
+      r.plate = r.P(m + 0.5, 0.5); r.entry = r.P(m + 0.5, 0.5); r.goal = r.P(m + 0.5, n - 0.5);
+      X.fills = [{ p: r.P(m + 0.5, n - 0.6), r: 3.0, i: 0.9, c: [1.0, 0.62, 0.3] }, { p: r.plate, r: 2.4, i: 0.5, c: [0.9, 0.55, 0.35] }];
+      X.rooms.push(r); X.R = r;
+    }
+    function relightB(X) {
+      try {
+        if (typeof LMr === 'undefined' || !LMr || !X.rooms.length) return; const LW = MW * LR, r = X.R;
+        const hx = r.hit % MW, hy = (r.hit / MW) | 0; let br = 0, bg = 0, bb = 0, nn = 0;
+        for (let ly = hy * LR; ly < hy * LR + LR; ly++) for (let lx = hx * LR; lx < hx * LR + LR; lx++) { const j = ly * LW + lx; br += LMr[j]; bg += LMg[j]; bb += LMb[j]; nn++; }
+        br = Math.max(0.32, br / nn); bg = Math.max(0.28, bg / nn); bb = Math.max(0.3, bb / nn);
+        for (const i of X.cells) { const x = i % MW, y = (i / MW) | 0; for (let ly = y * LR; ly < y * LR + LR; ly++) for (let lx = x * LR; lx < x * LR + LR; lx++) { const j = ly * LW + lx; LMr[j] = br; LMg[j] = bg; LMb[j] = bb; } }
+        for (const F of X.fills) { const [fx, fy] = F.p, Rr = F.r, x0 = Math.max(0, Math.floor((fx - Rr) * LR)), x1 = Math.min(LW - 1, Math.ceil((fx + Rr) * LR)), y0 = Math.max(0, Math.floor((fy - Rr) * LR)), y1 = Math.min(MH * LR - 1, Math.ceil((fy + Rr) * LR));
+          for (let ly = y0; ly <= y1; ly++) for (let lx = x0; lx <= x1; lx++) { const wx = (lx + 0.5) / LR, wy = (ly + 0.5) / LR, d = Math.hypot(wx - fx, wy - fy); if (d > Rr) continue; const ci = cellAt(wx, wy); if (ci < 0 || !X.cells.has(ci)) continue; let k = 1 - d / Rr; k = k * F.i * 1.4; const j = ly * LW + lx; LMr[j] += F.c[0] * k; LMg[j] += F.c[1] * k; LMb[j] += F.c[2] * k; } }
+        cnt('bridgeRelight');
+      } catch (e) { fail('bridgeLight', e); }
+    }
+    // carve after the whole newGame, after fndV's own build (this wrapper is installed later)
+    if (typeof newGame === 'function') { const _ng = newGame; newGame = function () { const r = _ng.apply(this, arguments); buildB(); return r; }; cp(_ng, newGame); }
+    if (typeof buildLightmap === 'function') { const _bl = buildLightmap; buildLightmap = function () { const r = _bl.apply(this, arguments); try { const X = LB(); if (X && X.rooms.length) relightB(X); } catch (e) { } return r; }; cp(_bl, buildLightmap); }
+    const dustB = (x, y, z, n) => { try { for (let k = 0; k < n; k++) addP({ k: 'dust', x: x + (k % 3) * 0.1 - 0.1, y: y + ((k / 3) | 0) * 0.1 - 0.1, z: z + 0.1, vx: 0, vy: 0, vz: 0.4, size: 0.08, col: RGB(160, 140, 130), life: 0.5 }); } catch (e) { } };
+    function tickB(dt) {
+      const X = LB(); if (!X || G.state !== 'play') return; const r = X.R; if (!r) return;
+      const inside = P.x >= r.box[0] && P.x < r.box[2] && P.y >= r.box[1] && P.y < r.box[3];
+      if (inside && !r.seen) { r.seen = 1; cnt('bridgeEnter'); toast('THE TIMED BRIDGE', 'Step on the plate. Cross before it falls.', '#ffb070', 3.2); }
+      const pc = cellAt(P.x, P.y);
+      if (inside && r.state < 2 && (r.lane.some(l => l.i === pc) || FH[pc] < r.f0 - 1)) { P.lastSafe.x = r.entry[0]; P.lastSafe.y = r.entry[1]; P.lastSafe.z = r.f0; }
+      if (r.state === 0 && !r.off && Math.hypot(P.x - r.plate[0], P.y - r.plate[1]) > 1.1) r.off = 1;   // after a fall you land on the plate: step off it first
+      if (r.state === 0 && inside && r.off && Math.hypot(P.x - r.plate[0], P.y - r.plate[1]) < 0.6 && P.onGround && Math.abs(P.z - r.f0) < 0.3) {
+        r.state = 1; r.off = 0; r.t = 0; r.dropped = 0; for (const l of r.lane) { FH[l.i] = r.f0; l.down = 0; } SFX.play('stone', 0.8); G.shake += 1.5; cnt('bridgeTrigger'); dustB(r.plate[0], r.plate[1], r.f0, 6);
+      } else if (r.state === 1) {
+        r.t += dt;
+        for (let k = 0; k < r.lane.length; k++) { const l = r.lane[k]; if (!l.down && r.t >= 1.2 + 0.4 * k) { l.down = 1; FH[l.i] = r.f0 - 2.2; r.dropped++; SFX.play('stone', 0.6); dustB(...r.P(l.u + 0.5, l.v + 0.5), r.f0, 5); } }
+        if (r.dropped >= r.lane.length) { r.state = 3; r.t = 0; }
+        if (inside && Math.hypot(P.x - r.goal[0], P.y - r.goal[1]) < 1.1 && P.onGround && Math.abs(P.z - r.f0) < 0.3) {
+          r.state = 2; for (const l of r.lane) FH[l.i] = r.f0; SFX.play('secret', 0.7); cnt('bridgeDone');
+          try { shardGain(6 + RUN.stage, null); G.pickups.push(mkPickup('vial', r.goal[0], r.goal[1])); } catch (e) { fail('bridgeGive', e); }
+          toast('THE BRIDGE HOLDS', 'You made it across. It will not fall again.', '#ffe0a0', 2.6);
+        }
+      } else if (r.state === 3) { r.t += dt; if (r.t > 1.0) { r.state = 0; r.t = 0; } }
+    }
+    poll(() => {
+      if (typeof updateEvents !== 'function') return false;
+      const _ue = updateEvents; updateEvents = function (dt) { const r = _ue.apply(this, arguments); try { tickB(dt); } catch (e) { fail('bridgeTick', e); } return r; }; cp(_ue, updateEvents); return true;
+    }, 1500);
+    poll(() => {
+      if (typeof collectSprites !== 'function' || typeof Engine === 'undefined' || !Engine.tex || !Engine.tex.glow_w) return false;
+      const _cs = collectSprites;
+      collectSprites = function (cam) {
+        const S0 = _cs.apply(this, arguments);
+        try {
+          const X = LB(); if (X && X.R && S0 && S0.push && (G.state === 'play' || G.state === 'pick')) {
+            const r = X.R, t = G.t || 0, T = Engine.tex; if (Math.abs(P.x - r.box[0]) < 20 && Math.abs(P.y - r.box[1]) < 20) {
+              const gl = (x, y, zz, w, h, a, c) => S0.push({ tex: 'glow_w', x, y, z: zz, w, h, add: true, alpha: a, lit: false, tint: [c[0], c[1], c[2], 1] });
+              const act = r.state === 1, pu = 0.5 + 0.5 * Math.sin(t * (act ? 14 : 3));
+              gl(r.plate[0], r.plate[1], r.f0 + 0.02, 1.0, 0.2, r.state === 2 ? 0.1 : 0.3 + 0.25 * pu, r.state === 2 ? [150, 255, 150] : act ? [255, 90, 60] : [255, 190, 90]);
+              if (T.p_excandle) { const m = (r.n - 1) >> 1; for (const [u, v] of [[0.6, r.n - 0.4], [r.n - 0.6, r.n - 0.4]]) { const q = r.P(u, v); S0.push({ tex: 'p_excandle', x: q[0], y: q[1], z: r.f0, w: 0.3, h: 0.54 }); } }
+              gl(r.goal[0], r.goal[1], r.f0 + 0.02, 1.0, 0.2, 0.25, [255, 200, 110]);
+            }
+          }
+        } catch (e) { fail('bridgeCs', e); }
+        return S0;
+      };
+      cp(_cs, collectSprites); M.bridgeCs = 1; return true;
+    }, 4800);
   }
   // test helper: fingerprint of the lighting state (scripts/lmchk.py)
   M.lmFp = () => { const h = A => { let x = 17; for (let i = 0; i < A.length; i += 7) x = (Math.imul(x, 31) + Math.round(A[i] * 4096)) | 0; return x; }; return [h(LMr), h(LMg), h(LMb), h(LTr), h(LTg), h(LTb), h(FLKP), LEVEL.lights.length, LMr.length]; };
