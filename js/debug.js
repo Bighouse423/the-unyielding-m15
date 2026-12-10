@@ -86,16 +86,16 @@
   AL.shCur = shCur; AL.setSh = setSh;
   function nameOf(g) { const i = AL.cur[g]; return i < 0 ? (g === 'sword' ? "KAEL'S LONGSWORD" : g === 'whip' ? 'BASE WHIP' : 'HOLY SIDEARM') : AL.grp[g][i].name; }
   function panel() {
-    if (!AL.el) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;right:6px;top:34%;z-index:99999;pointer-events:none;font:10px/1.3 monospace;color:#cfe;background:rgba(0,0,0,.5);padding:3px 5px;border:1px solid #4a8;white-space:pre;max-width:34vw;overflow:hidden'; document.body.appendChild(d); AL.el = d; }
+    if (!AL.el) { const d = document.createElement('div'); d.style.cssText = 'display:none;position:fixed;right:6px;top:34%;z-index:99999;pointer-events:none;font:10px/1.3 monospace;color:#cfe;background:rgba(0,0,0,.5);padding:3px 5px;border:1px solid #4a8;white-space:pre;max-width:34vw;overflow:hidden'; document.body.appendChild(d); AL.el = d; }
     const NEW = !/[?&]m64h(kit)?=0(&|$)/.test(location.search);   // [m64h] PT#6: overlay reads the live equipped state + the right keys (?m64hkit=0 = old text)
     if (NEW) {
       const ct = g => { const L = AL.grp[g], i = AL.cur[g]; return i < 0 ? '1/' + (L.length + 1) : (i + 2) + '/' + (L.length + 1); };
       const live = g => { try { const w = P.wpn && P.wpn[g]; return AL.exp && AL.exp[g] !== undefined && w !== AL.exp[g] ? '  [changed in play: ' + w + ']' : ''; } catch (e) { return ''; } };
       const offN = P.off === 'shield' ? 'SHIELD' : P.off === 'whip' ? 'WHIP' : String(P.off || '').toUpperCase();
-      const t = 'KIT=ALL (not saved)   \\ hide panel\n, .  SWORD  ' + ct('sword') + ': ' + nameOf('sword') + live('sword') + '\n; \'  WHIP   ' + ct('whip') + ': ' + nameOf('whip') + live('whip') + '\n`     RANGED ' + ct('ranged') + ': ' + nameOf('ranged') + live('ranged') + '\n/     SHIELD ' + (['wood', 'star'].concat(EPI()).indexOf(shCur()) + 1) + '/' + (2 + EPI().length) + ': ' + (SHN[shCur()] || shCur()) + '\nOFF-HAND NOW: ' + offN + '   (1 whip, 2 shield, Tab swap)';
+      const t = 'KIT=ALL (not saved)   \\ show/hide panel\n, .  SWORD  ' + ct('sword') + ': ' + nameOf('sword') + live('sword') + '\n; \'  WHIP   ' + ct('whip') + ': ' + nameOf('whip') + live('whip') + '\n`     RANGED ' + ct('ranged') + ': ' + nameOf('ranged') + live('ranged') + '\n/     SHIELD ' + (['wood', 'star'].concat(EPI()).indexOf(shCur()) + 1) + '/' + (2 + EPI().length) + ': ' + (SHN[shCur()] || shCur()) + '\nOFF-HAND NOW: ' + offN + '   (1 whip, 2 shield, Tab swap)';
       if (AL.el.textContent !== t) AL.el.textContent = t; return;
     }
-    AL.el.textContent = 'KIT=ALL (not saved)  \\ hides panel\n, .  SWORD : ' + nameOf('sword') + '\n; \'  WHIP  : ' + nameOf('whip') + '\n`     RANGED: ' + nameOf('ranged') + '\n/     SHIELD: ' + (SHN[shCur()] || shCur()) + '   (1 whip / 2 shield / Tab)';
+    AL.el.textContent = 'KIT=ALL (not saved)  \\ shows/hides panel\n, .  SWORD : ' + nameOf('sword') + '\n; \'  WHIP  : ' + nameOf('whip') + '\n`     RANGED: ' + nameOf('ranged') + '\n/     SHIELD: ' + (SHN[shCur()] || shCur()) + '   (1 whip / 2 shield / Tab)';
   }
   function equipG(g, dir) {
     const L = AL.grp[g]; if (!L.length) return; applyD(AL.dl[g], 0); if (AL.dl[g] && AL.dl[g].pk) RUN.picks = RUN.picks.filter(x => !AL.dl[g].pk.includes(x)); AL.dl[g] = null;

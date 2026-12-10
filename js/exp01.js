@@ -645,6 +645,12 @@
   // so the fight layout, spawns, foes and boss are untouched. Nothing on the main path is gated. ?exp02=0 (or ?exp02s3/s4/s5=0) = off.
   // Puzzles reuse the engine: jumps over pits, sinking/rising platforms (lid machinery), a held plate + gate, whip targets
   // (the skull-hook machinery) in an order, a false wall, keys + vault doors, the shrine and Ansel.
+  // fndR: two new key-room puzzles (?fndR=0 master = fndQ; ?fndRplates=0 / ?fndRmural=0 each = that stage's old Bone/Plank/Glass hop room)
+  //   plates (stages 5, 10): three floor stones - step on all three within 7 s and the stone gate to the Iron Key opens (stays open)
+  //   mural  (stage 8):      three coloured stones - step on them in the colour order shown above the gate, left to right
+  const FRQ = location.search || '', frz = k => new RegExp('[?&]' + k + '=0(&|$)').test(FRQ), FROFF = frz('fndR');
+  const FRK = M.FRK = { plates: !FROFF && !frz('fndRplates'), mural: !FROFF && !frz('fndRmural') };
+  const frKR = th => (th.st === 5 || th.st === 10) && FRK.plates ? 'plates' : th.st === 8 && FRK.mural ? 'mural' : th.keyR;
   const TH2 = {
     ossuary: { st: 3, fl: 0, fl2: 1, mar: 2, pit: 3, step: 8, ch: 3.2, warm: [1.0, 0.5, 0.3], pitc: [1.0, 0.15, 0.2], cool: [0.85, 0.75, 0.9], hop: 'rise', order: 'skull', keyR: 'climb' },
     courtyard: { st: 4, fl: 0, fl2: 1, mar: 5, pit: 6, grass: 3, hedge: 5, step: 11, ch: 3.4, warm: [1.0, 0.65, 0.35], pitc: [0.6, 0.7, 1.0], cool: [0.55, 0.7, 1.0], order: 'dial', keyR: 'climb' },
@@ -817,6 +823,54 @@
     (S.route = S.route || {}).run = [[3.5, 6.4], [1.5, 5.5], [3.5, 3.5], [3.5, 1.5], [2.4, 0.6], [4.6, 0.6]].map(q => X.p(q[0], q[1]));
     return Lt;
   }
+  // fndR P: Stone Plates / Colour Plates -> a stone gate -> the Iron Key (+ the token spot)
+  const FRT = {
+    plates: { tip: ['Three stones in the floor. A gate at the back.', 'Step on all three before they go dark.'], slow: ['The stones go dark.', 'Too slow. Step on all three, quickly.'], open: ['THE STONE GATE OPENS', 'It stays open. The Iron Key is inside.'] },
+    mural: { tip: ['Three coloured stones. Three colours above the gate.', 'Step on the stones in that order, left to right.'], wrong: ['Wrong colour. The stones go dark.', 'Look above the gate. Left to right.'], open: ['THE STONE GATE OPENS', 'It stays open. The Iron Key is inside.'] },
+  };
+  function stampPlates(S, X, th, kind, R) {
+    const E = ex(), st = th.st, Lt = [], ch = th.ch;
+    fillRoom(S, X, 0, 3, 6, 6, 0, ch, (u, v) => v >= 5 ? th.fl2 : th.fl);
+    fillRoom(S, X, 1, 0, 5, 1, 0, ch, th.mar);
+    for (let u = 0; u <= 6; u++) if (u !== 3) { const [x, y] = X.c(u, 2); wallSet(S, x, y, 0); }
+    const [gx, gy] = X.c(3, 2); wallSet(S, gx, gy, 7);
+    const open = !!E.used['fpl' + st];
+    const g = { id: 'fpl', x: gx, y: gy, ch, state: 'closed', t: 0, dur: 1e9, ft: th.mar, wt: 7, inside: boxOf(X, 1, 0, 5, 1), latched: false, perm: true, wasOpen: open, label: 'STONE GATE', msg: FRT[kind].open };
+    S.gates.push(g);
+    const pos = [[1, 3], [5, 3], [3, 5]];
+    const pls = pos.map(([u, v], n) => { const [x, y] = X.c(u, v); cellSet(S, x, y, 0.04, ch, th.mar, 0, th.step); const pl = { x, y, gate: 'fpl', down: false, multi: kind, n, lit: open, col: kind === 'mural' ? GLASSC[n] : null }; S.plates.push(pl); return pl; });
+    let seq = [0, 1, 2]; if (kind === 'mural') for (let i = 2; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = seq[i]; seq[i] = seq[j]; seq[j] = t; }
+    const mural = kind === 'mural' ? seq.map((n, k) => { const [x, y] = X.p(2.8 + 0.7 * k, 3.3); return { x, y, z: 1.2, c: GLASSC[n] }; }) : null;
+    S.fpz = { kind, pls, seq, got: 0, t: 0, g, mural, st };
+    const ks = X.p(3.5, 0.55); S.keySpot = [ks[0], ks[1], 0]; S.tokSpot = X.p(1.6, 0.6);
+    const tp = X.p(3.5, 6.4); S.tips.push({ x: tp[0], y: tp[1], r: 1.7, t: FRT[kind].tip, need: () => g.state !== 'open' });
+    S.rooms.push({ id: kind === 'mural' ? 'fmural' : 'fplates', box: boxOf(X, 0, 0, 6, 6), kind: 'puzzle', entry: X.p(3.5, 6.4) });
+    okRow6(S, X, 0, 6);
+    for (const [u, v] of pos) { const [x, y] = X.p(u + 0.5, v + 0.5); Lt.push({ x, y, r: 1.6, i: 0.8, c: [1.0, 0.8, 0.45] }); }
+    { const [x, y] = X.p(3.5, 5.6); Lt.push({ x, y, r: 4.0, i: 0.7, c: th.warm, flicker: true }); }
+    { const [x, y] = X.p(3.5, 0.8); Lt.push({ x, y, r: 3.2, i: 0.95, c: th.cool }); }
+    { const [x, y] = X.p(6.5, 6.5); S.spr.push({ k: 'candelabra', x, y }); }
+    (S.route = S.route || {})[kind] = [[3.5, 6.4], ...(kind === 'mural' ? seq.map(n => pos[n]) : [[3, 5], [1, 3], [5, 3]]).map(q => [q[0] + 0.5, q[1] + 0.5]), [3.5, 2.5], [3.5, 0.6]].map(q => X.p(q[0], q[1]));
+    return Lt;
+  }
+  function fpTick(S, dt) {
+    const F = S.fpz; if (!F) return;
+    if (F.g.state === 'open') { for (const pl of F.pls) pl.lit = true; return; }
+    const E = ex();
+    const reset = (pl, why) => { for (const q of F.pls) q.lit = false; F.got = 0; F.t = 0; try { sparks(pl.x + 0.5, pl.y + 0.5, 0.3, 16, RGB(255, 60, 60)); SFX.play('block', 0.5); } catch (e) { } G.shake += 1; const m = FRT[F.kind][why]; toast(m[0], m[1], '#ffb0a0', 2.4); cnt('fpReset'); };
+    if (F.t > 0) { F.t -= dt; if (F.t <= 0 && F.got > 0 && F.got < 3) reset(F.pls[0], 'slow'); }
+    for (const pl of F.pls) {
+      const i = I(pl.x, pl.y), on = Math.floor(P.x) === pl.x && Math.floor(P.y) === pl.y && P.z - FH[i] < 0.15;
+      if (!on) { if (pl.down) { pl.down = false; FH[i] = 0.04; } continue; }
+      if (pl.down) continue; pl.down = true; FH[i] = 0;
+      if (pl.lit) continue;
+      if (F.kind === 'mural' && pl.n !== F.seq[F.got]) { reset(pl, 'wrong'); continue; }
+      pl.lit = true; F.got++; tone(523 + 131 * F.got, 0.12, 1.2); try { SFX.play('block', 0.4); sparks(pl.x + 0.5, pl.y + 0.5, 0.3, 10, RGB(120, 255, 170)); } catch (e) { }
+      if (F.got === 1 && F.kind === 'plates') F.t = 7;
+      if (F.got >= 3) { F.t = 0; F.g.latched = true; openGate(F.g); E.used['fpl' + S.st] = 1; tone(659, 0.12, 2.0); row(S.st, F.kind); cnt('fpSolved'); }
+    }
+  }
+  M.fpz = () => { const S = L(); return S && S.fpz ? { kind: S.fpz.kind, seq: S.fpz.seq, got: S.fpz.got, open: S.fpz.g.state, route: S.route && S.route[S.fpz.kind], plates: S.fpz.pls.map(p => [p.x, p.y, p.lit]), key: S.keySpot, keyAt: S.keyAt, gate: [S.fpz.g.x, S.fpz.g.y] } : null; };
   // B: the stage's rest room: Wayside Shrine + Ansel + the vault door (a 3-cell nook in the slot border). combo = also a small stair with the key.
   function stampRest(S, X, th, combo) {
     const E = ex(), st = th.st, Lt = [], ch = th.ch, rpg = M.k.rpg, puz = M.k.puz;
@@ -887,7 +941,7 @@
       return out;
     }
     M.lastCands = cands().length;
-    const KR = th.keyR, PZ = th.order;
+    const KR = frKR(th), PZ = th.order;
     const T3 = [[[KR, 0.45], [PZ, 0.75], ['rest', 0.3]], [[PZ, 0.75], [KR, 0.45], ['rest', 0.3]], [['rest', 0.3], [KR, 0.45], [PZ, 0.75]]], T2p = [[[KR, 0.45], ['rest', 0.3]], [['rest', 0.3], [KR, 0.45]], [['combo', 0.4]]];
     // fndA: the pin's tries first (identical result wherever it already built all three rooms), then the same three-room orders on the extended search, then the partial packings (grid, then extended)
     const tries = M.k.puz ? (FK.place ? [...T3.map(o => [o, 0]), ...T3.map(o => [o, 1]), ...T2p.map(o => [o, 0]), ...T2p.map(o => [o, 1])] : [...T3, ...T2p].map(o => [o, 0])) : [[[['rest', 0.4]], 0]];
@@ -900,7 +954,7 @@
         if (!c) { okAll = false; break; }
         const sx = c.sx != null ? c.sx : OX + c.cx * SS, sy = c.sy != null ? c.sy : OY + c.cy * SS, X = xf(sx, sy, c.door.d); const before = new Set(S.cells), nr0 = S.rooms.length;
         try {
-          const lt = kind === 'hop' ? stampHop(S, X, th) : kind === 'climb' ? stampClimb(S, X, th) : (kind === 'skull' || kind === 'bell' || kind === 'torch' || kind === 'dog' || kind === 'glass' || kind === 'chain') ? stampOrder(S, X, th, R) : kind === 'dial' ? stampDial(S, X, th) : kind === 'run' ? stampRun(S, X, th) : stampRest(S, X, th, kind === 'combo');
+          const lt = (kind === 'plates' || kind === 'mural') ? stampPlates(S, X, th, kind, R) : kind === 'hop' ? stampHop(S, X, th) : kind === 'climb' ? stampClimb(S, X, th) : (kind === 'skull' || kind === 'bell' || kind === 'torch' || kind === 'dog' || kind === 'glass' || kind === 'chain') ? stampOrder(S, X, th, R) : kind === 'dial' ? stampDial(S, X, th) : kind === 'run' ? stampRun(S, X, th) : stampRest(S, X, th, kind === 'combo');
           for (const [x, y] of c.door.cells) cellSet(S, x, y, 0, 2.7, 1, 0);
           const mineCells = new Set([...S.cells].filter(i => !before.has(i)));
           for (let q = nr0; q < S.rooms.length; q++) S.rooms[q].bk = kind;
@@ -1161,12 +1215,13 @@
     }
     // plates + timed gates
     for (const pl of S.plates) {
-      if (pl.hold) continue;
+      if (pl.hold || pl.multi) continue;   // fndR: the multi-stone rooms run in fpTick
       const on = Math.floor(P.x) === pl.x && Math.floor(P.y) === pl.y && P.z - FH[I(pl.x, pl.y)] < 0.15;
       const g = S.gates.find(q => q.id === pl.gate);
       if (on && !pl.down) { pl.down = true; FH[I(pl.x, pl.y)] = 0; try { SFX.play('block', 0.5); } catch (e) { } if (g && g.state === 'closed') openGate(g); else if (g && g.state === 'open') g.t = 0; }
       if (!on && pl.down) { pl.down = false; FH[I(pl.x, pl.y)] = 0.04; }
     }
+    if (S.fpz) fpTick(S, dt);
     for (const g of S.gates) {
       if (g.state !== 'open') continue;
       if (inBox(g.inside, P.x, P.y)) { if (!g.latched) { g.latched = true; cnt('gateLatched'); if (g.id === 'run') { const E2 = ex(); if (!E2.used['run' + S.st]) { E2.used['run' + S.st] = 1; if (S.runGift) { const p = mkPickup('shards', S.runGift[0], S.runGift[1]); p.drop = false; p.amt = 6; G.pickups.push(p); } row(S.st, 'run'); cnt('runDone'); tone(659, 0.12, 1.6); } } } continue; }
@@ -1249,7 +1304,9 @@
           gl(cx, cy, z + 0.02, 1.15, 0.16, a, c); gl(cx, cy, z + 0.05, 0.6, 0.3, a * 0.5, c);
         }
         if (S.st === 1) for (const i of S.pits) { const x = i % MW + 0.5, y = ((i / MW) | 0) + 0.5; gl(x, y, -0.35, 1.1, 0.9, 0.22 + 0.05 * Math.sin(t * 2 + x), [255, 40, 50]); }
-        for (const pl of S.plates) { const g = S.gates.find(q => q.id === pl.gate); const live = g && g.state === 'open' && !g.latched; gl(pl.x + 0.5, pl.y + 0.5, FH[I(pl.x, pl.y)] + 0.03, 1.05, 0.3, live ? 0.6 + 0.25 * Math.sin(t * 10) : 0.4 + 0.12 * Math.sin(t * 3), live ? [120, 255, 170] : [255, 200, 90]); gl(pl.x + 0.5, pl.y + 0.5, 0.25, 0.5, 0.5, live ? 0.3 : 0.18 + 0.08 * Math.sin(t * 3), live ? [120, 255, 170] : [255, 220, 120]); }
+        if (S.fpz && S.fpz.mural && S.fpz.g.state !== 'open') for (const m of S.fpz.mural) { gl(m.x, m.y, m.z, 0.42, 0.42, 0.75 + 0.15 * Math.sin(t * 3), m.c); gl(m.x, m.y, m.z, 0.8, 0.8, 0.22, m.c); }   // fndR mural: the colour order above the gate
+        for (const pl of S.plates) { if (pl.multi) { const c = pl.lit ? [120, 255, 170] : (pl.col || [255, 200, 90]), a = pl.lit ? 0.75 : 0.45 + 0.15 * Math.sin(t * 3 + pl.n); gl(pl.x + 0.5, pl.y + 0.5, FH[I(pl.x, pl.y)] + 0.03, 1.05, 0.3, a, c); gl(pl.x + 0.5, pl.y + 0.5, 0.25, 0.5, 0.5, a * 0.5, c); continue; }
+          const g = S.gates.find(q => q.id === pl.gate); const live = g && g.state === 'open' && !g.latched; gl(pl.x + 0.5, pl.y + 0.5, FH[I(pl.x, pl.y)] + 0.03, 1.05, 0.3, live ? 0.6 + 0.25 * Math.sin(t * 10) : 0.4 + 0.12 * Math.sin(t * 3), live ? [120, 255, 170] : [255, 200, 90]); gl(pl.x + 0.5, pl.y + 0.5, 0.25, 0.5, 0.5, live ? 0.3 : 0.18 + 0.08 * Math.sin(t * 3), live ? [120, 255, 170] : [255, 220, 120]); }
         for (const h of LEVEL.hooks) if (h.id === 'exskull' && !h.used) { S0.push({ tex: 'skullgreen', x: h.x, y: h.y, z: h.z - 0.18, w: 0.36, h: 0.36, lit: false, glow: 0.6 }); gl(h.x, h.y, h.z - 0.2, 0.8, 0.8, 0.35 + 0.15 * Math.sin(t * 4), [90, 255, 140]); }
         // more than one censer in a stage: the engine draws hooks[1]; we draw the others the same way
         for (const h of LEVEL.hooks) if (h.ex && h.id === 'censer') { const d = Math.hypot(h.x - P.x, h.y - P.y); if (d < h.range + 4) { const k = Math.max(0, Math.min(1, (h.range + 4 - d) / 3)); gl(h.x, h.y, h.z - 0.55, 1.3, 1.3, (0.16 + 0.1 * Math.sin(t * 4)) * k, [255, 200, 90]); gl(h.x, h.y, h.z + 0.02, 0.35, 0.35, 0.5 * k, [255, 230, 150]); } }
