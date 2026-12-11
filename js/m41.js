@@ -39,7 +39,8 @@
     ctx.globalAlpha = Math.max(0, Math.min(1, a)); ctx.drawImage(img, dx, dy, dw, dh); ctx.globalAlpha = 1;
   }
   function unlockAudio() { try { if (typeof SFX !== 'undefined' && SFX) { if (SFX.init) SFX.init(); if (SFX.ctx && SFX.ctx.resume && SFX.ctx.state !== 'running') SFX.ctx.resume(); M.audio = SFX.ctx ? SFX.ctx.state : 'none'; } } catch (e) { fail('audio', e); } }
-  function skip(how) { if (skipAt || finished) return; skipAt = performance.now(); M.skipped = how; M.t.skip = Math.round(skipAt - T0); }
+  function skip(how) { if (window.FNDM2HOLD) return;   // fndM2: input before the logo shows never skips it
+    if (skipAt || finished) return; skipAt = performance.now(); M.skipped = how; M.t.skip = Math.round(skipAt - T0); }
   M.skip = skip;
   // ---- input: swallow everything while the splash is up ----
   const EV = ['keydown', 'keyup', 'keypress', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend', 'contextmenu', 'wheel'];
@@ -73,6 +74,7 @@
     try {
       const now = performance.now();
       if (gp0) { const d = anyDown(); if (base === null) base = d; else { if (d.some(x => base.indexOf(x) < 0)) { unlockAudio(); skip('pad'); } base = base.filter(x => d.indexOf(x) >= 0); } }
+      if (window.FNDM2HOLD) { start = now; draw(0); requestAnimationFrame(frame); return; }   // fndM2: hold the logo (black) until the title song has started
       let a = 0;
       if (ready) {
         const e = now - start;
@@ -82,7 +84,7 @@
         if (!outAt) a = Math.min(1, e / IN);
         else { const o = now - outAt, dur = outDur; a = aOut * Math.max(0, 1 - o / dur); if (o >= dur && !revealAt && (titleReady() || now - T0 > CAP)) revealAt = now; }
       } else if (skipAt && (titleReady() || now - T0 > CAP)) revealAt = revealAt || now;
-      if (now - T0 > CAP + 2000) { finish('cap'); return; }
+      if (now - (window.FNDM2REL || T0) > CAP + 2000) { finish('cap'); return; }
       draw(a);
       if (revealAt) { const r = (now - revealAt) / REVEAL; el.style.opacity = String(Math.max(0, 1 - r)); if (r >= 1) { finish(skipAt ? 'skip' : 'auto'); return; } }
     } catch (e) { fail('frame', e); finish('err'); return; }
