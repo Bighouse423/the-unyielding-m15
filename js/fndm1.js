@@ -42,7 +42,7 @@
       if (!D.tbytes && !MENUTHEME.src) return;   // first load is still in menutheme.js's hands
       busy = true; const t0 = performance.now();
       const bytes = D.tbytes ? Promise.resolve(D.tbytes)
-        : fetch('audio/title_menutheme.m4a').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => scriptBytes());
+        : MENUTHEME.src === 'data' ? scriptBytes() : fetch('audio/title_menutheme.m4a').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => scriptBytes());
       bytes.then(ab => { D.tbytes = ab; return decode(ab.slice(0)); }).then(b => {
         busy = false; if (gs() !== 'title') return;
         SFX.buf[TT] = b; SFX.fileVol[TT] = MENUTHEME.vol || 0.6; SFX.fileXF[TT] = (MENUTHEME.loop && MENUTHEME.loop.xf) || 1.692;
@@ -81,7 +81,7 @@
 
   // ---------------- the director ----------------
   const vol = n => (SFX.muted || !SFX.musicOn ? 0 : (SFX.fileVol[n] ?? 0.5));
-  const curve = (a, b, up) => { const N = 32, c = new Float32Array(N); for (let i = 0; i < N; i++) { const x = i / (N - 1); c[i] = a + (b - a) * (up ? Math.sin(x * Math.PI / 2) : Math.cos(x * Math.PI / 2)); } return c; };
+  const curve = (a, b, up) => { const N = 32, c = new Float32Array(N); for (let i = 0; i < N; i++) { const x = i / (N - 1); c[i] = up ? a + (b - a) * Math.sin(x * Math.PI / 2) : b + (a - b) * Math.cos(x * Math.PI / 2); } return c; };
   const FAKE = { duration: 1e9 };   // watchdogs that still look at fm.buf.duration see a live voice
   function posOf(fm) {
     if (!fm || !fm.m1) return 0; const t = now() - fm.m1.t0 + fm.m1.off, lp = fm.m1.lp;
