@@ -217,8 +217,18 @@
       try { const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 220; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
         SFX.master.connect(hp); lp.connect(SFX.out); VB = { hp, lp, cur: null }; } catch (e) { fail('verb', e); }
     }
+    // fndV3 (?fndV3verb=0 = old path): build each room's impulse response in idle time once audio is up, so a stage change
+    // reuses a cached buffer instead of generating seconds of noise on the frame it starts. Same buffers (own seeded RNG).
+    let warmV3 = /[?&]fndV3(verb)?=0(&|$)/.test(location.search) ? -1 : 0;
+    function warmIR() {
+      if (warmV3 !== 0 || !SFX.ctx) return; warmV3 = 1;
+      const lens = []; for (const k in ROOM) { const r = ROOM[k]; if (r && lens.indexOf(r[0]) < 0) lens.push(r[0]); }
+      const step = () => { try { const L = lens.find(l => !irs[l]); if (L == null) return; irs[L] = ir(L); M.n.irWarm = (M.n.irWarm || 0) + 1; } catch (e) { return; }
+        (window.requestIdleCallback ? requestIdleCallback(step, { timeout: 2000 }) : setTimeout(step, 300)); };
+      (window.requestIdleCallback ? requestIdleCallback(step, { timeout: 2000 }) : setTimeout(step, 300));
+    }
     function verbTick() {
-      if (!VB) return; const c = SFX.ctx, t = c.currentTime;
+      if (!VB) return; try { warmIR(); } catch (e) { } const c = SFX.ctx, t = c.currentTime;
       const sk = playing() ? (SFX.stageKey || 'castle') : 'none';
       const R = ROOM[sk]; let surf = 'stone'; try { if (R && typeof P !== 'undefined' && M.surfAt) surf = M.surfAt(P.x, P.y); } catch (e) { }
       const want = R ? R[1] * (SURF[surf] || 1) : 0;

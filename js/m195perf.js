@@ -12,16 +12,26 @@
   if (M.perf2 && typeof updateFlicker === 'function') {
     const _uf = PF._uf = updateFlicker;
     let IDX = new Int32Array(0), nI = 0, srcR = null, srcF = null, cnt = 0;
+    // fndV3 (?fndV3flk=0 = old path): per lit texel cos/sin of its phase cached at rebuild, so a frame needs 4 sines total
+    // instead of 2 per texel (angle addition; same values to ~1e-15).
+    const FV3 = !/[?&]fndV3(flk)?=0(&|$)/.test(location.search);
+    let C1 = new Float64Array(0), S1 = new Float64Array(0), C2 = new Float64Array(0), S2 = new Float64Array(0), srcP = null;
     const rebuild = () => {
-      srcR = LTr; srcF = FLK; const N = FLK.length;
+      srcR = LTr; srcF = FLK; srcP = FLKP; const N = FLK.length;
       if (IDX.length < N) IDX = new Int32Array(N);
       nI = 0; for (let i = 0; i < N; i++) if (LTr[i] !== 0 || LTg[i] !== 0 || LTb[i] !== 0) IDX[nI++] = i;
+      if (FV3) { if (C1.length < nI) { C1 = new Float64Array(N); S1 = new Float64Array(N); C2 = new Float64Array(N); S2 = new Float64Array(N); }
+        for (let k = 0; k < nI; k++) { const p = FLKP[IDX[k]]; C1[k] = Math.cos(p); S1[k] = Math.sin(p); C2[k] = Math.cos(p * 3.1); S2[k] = Math.sin(p * 3.1); } }
       PF.flk = nI;
     };
+    PF.fv3 = FV3;
     updateFlicker = function (t) {
       try {
         if (!FLK || !LTr) return _uf(t);
-        if (srcR !== LTr || srcF !== FLK || (++cnt % 90) === 0) rebuild();
+        if (srcR !== LTr || srcF !== FLK || srcP !== FLKP || (++cnt % 90) === 0) rebuild();
+        if (FV3) { const a = t * 9.1, b = t * 23.7, sa = 0.13 * Math.sin(a), ca = 0.13 * Math.cos(a), sb = 0.07 * Math.sin(b), cb = 0.07 * Math.cos(b);
+          for (let k = 0; k < nI; k++) FLK[IDX[k]] = 0.82 + (sa * C1[k] + ca * S1[k]) + (sb * C2[k] + cb * S2[k]);
+          return; }
         for (let k = 0; k < nI; k++) { const i = IDX[k], p = FLKP[i]; FLK[i] = 0.82 + 0.13 * Math.sin(t * 9.1 + p) + 0.07 * Math.sin(t * 23.7 + p * 3.1); }
       } catch (e) { M.fail('flk', e); return _uf(t); }
     };

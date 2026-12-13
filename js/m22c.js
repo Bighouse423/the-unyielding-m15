@@ -548,7 +548,7 @@
       }
     } catch (e) { err('spr', e); }
     return S;
-  };
+  }; try { if (!/[?&]fndV3(mk)?=0(&|$)/.test(location.search)) for (const k in _cs) if (!(k in collectSprites)) collectSprites[k] = _cs[k]; } catch (e) { }   // fndV3: keep earlier hook markers (_m21i/_m21g race)
   // ---------- world rendering: 2D overlays (crescents, ribbons, lightning, nets, tethers, rings) ----------
   const occl = pr => { try { const ix = (pr.x * RK) | 0, iy = (pr.y * RK) | 0; if (ix < 0 || iy < 0 || ix >= EW || iy >= EH) return false; return ZB[iy * EW + ix] < pr.d - 0.25; } catch (e) { return false; } };
   const css = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
