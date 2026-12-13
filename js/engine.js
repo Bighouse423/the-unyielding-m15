@@ -74,6 +74,7 @@ let ctxLow, imgData, PIX, ZB;
 let RK = 1, EW = W, EH = H, EP = PROJ, LOWC = null;
 // fndD3: walking foes (s.legs != 0) drew their lower rows through the slow general path (per-pixel divisions, no opaque-span clamp). Same arithmetic, hoisted,
 // plus the span clamp over both texel rows the leg warp can pick. Pixel-identical (replay test). ?fndD3=0 = the old loop.
+let FP4 = !/[?&](fndP4|fndF4)=0(&|$)/.test(location.search); window.FNDP4E = { get on() { return FP4; }, set on(v) { FP4 = !!v; } };   // fndF4: read the m34 per-cell override tables once per frame instead of once per span/face (same arrays, same pixels)
 let FD3 = !/[?&]fndD3(spr)?=0(&|$)/.test(location.search); window.FNDD3 = { v: 'fndD3a', get on() { return FD3; }, set on(v) { FD3 = !!v; } };
 function initBuffers(lowCanvas) {
   LOWC = lowCanvas; if (lowCanvas.width !== EW || lowCanvas.height !== EH) { lowCanvas.width = EW; lowCanvas.height = EH; }
@@ -230,6 +231,7 @@ let M54F = !/[?&](m54|m54hd)=0(&|$)/.test(location.search);   // m54: hoisted pe
 let M53B = false;   // m53: sample 64x128 / 64x96 wall bases over their full height (2 m / 1.5 m repeat) instead of the top 64 rows every metre. Set by m53.js; ?m53gates=0 leaves it off   // m34: per-cell wall/floor texture overrides, set per level by m34.js (null = engine as before)
 function renderWorld(cam) {
   hazeVivid();
+  const W34 = FP4 ? M34V.w : null, F34 = FP4 ? M34V.f : null;   // fndP4
   // a camera sitting exactly on a cell edge gives a zero-length first step (div by 0 -> whole columns of sky); nudge it
   if (Math.abs(cam.x - Math.round(cam.x)) < 1e-4) cam.x += 2e-4; if (Math.abs(cam.y - Math.round(cam.y)) < 1e-4) cam.y += 2e-4;
   const dx = Math.cos(cam.ang), dy = Math.sin(cam.ang);
@@ -265,7 +267,7 @@ function renderWorld(cam) {
         const ya = hor + (eye - f) * EP / d1, yb = hor + (eye - f) * EP / d0;
         let r0 = Math.max(ytop, Math.ceil(ya - 0.5)), r1 = Math.min(ybot, Math.ceil(yb - 0.5));
         if (r1 > r0) {
-          const ft = (M34V.f && M34V.f[ci]) || FLOORTEX[FT[ci]]; const td = ft.d; const dec = FDEC.get(ci);   // m34: per-cell floor art override (inert unless m34 fills it). Kill: ?m34tex=0
+          const ft = (FP4 ? (F34 && F34[ci]) : (M34V.f && M34V.f[ci])) || FLOORTEX[FT[ci]]; const td = ft.d; const dec = FDEC.get(ci);   // m34: per-cell floor art override (inert unless m34 fills it). Kill: ?m34tex=0
           const isBlood = FT[ci] === 6;
           const fp56 = M56F && !!(window.M35 && M35.floorOld && M35.k && M35.k.floor), f54 = M54F, mip54 = !isBlood && !!(window.M21B && M21B.floormip && typeof M21B.floorPix === 'function'), lm54 = RK > 1 && !!(window.M20M && M20M.lmap), inl54 = INL && (RK === 1 || !!(window.M50 && M50.inl));   // m54: per-span invariants (were re-read per pixel). ?m54hd=0 -> as m53
           const PLATG = M39PLAT && f - P.z > 0.1 && eye - f < 0.5;   // m39: a raised top seen at a grazing angle -> footprint mip (Kill: ?m39plat=0)
@@ -365,7 +367,7 @@ function renderWorld(cam) {
       if (nf > f) {
         const ya = hor - (nf - eye) * EP / d1, yb = hor - (f - eye) * EP / d1;
         const r0 = Math.max(ytop, Math.ceil(ya - 0.5)), r1 = Math.min(ybot, Math.ceil(yb - 0.5));
-        if (r1 > r0) drawFace(col, r0, r1, d1, hor, eye, (M34V.w && M34V.w[ni]) || WALLDEFS[WT[ni]], wallX, wint, key, hx, hy, side, f, nf);   // m34: per-cell wall art override (inert)
+        if (r1 > r0) drawFace(col, r0, r1, d1, hor, eye, (FP4 ? (W34 && W34[ni]) : (M34V.w && M34V.w[ni])) || WALLDEFS[WT[ni]], wallX, wint, key, hx, hy, side, f, nf);   // m34: per-cell wall art override (inert)
         ybot = Math.min(ybot, Math.max(ytop, Math.ceil(ya - 0.5)));
       }
       if (solid && FH[ni] > 6) break;
