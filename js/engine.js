@@ -72,6 +72,9 @@ let ctxLow, imgData, PIX, ZB;
 // M9a HD: the world (walls, floors, sky, fog, lights, sprites, particles) renders into an EWxEH buffer = RK x 480x270.
 // Everything else (HUD, UI, text, game logic, input, project() for HUD placement) stays in 480x270 units.
 let RK = 1, EW = W, EH = H, EP = PROJ, LOWC = null;
+// fndD3: walking foes (s.legs != 0) drew their lower rows through the slow general path (per-pixel divisions, no opaque-span clamp). Same arithmetic, hoisted,
+// plus the span clamp over both texel rows the leg warp can pick. Pixel-identical (replay test). ?fndD3=0 = the old loop.
+let FD3 = !/[?&]fndD3(spr)?=0(&|$)/.test(location.search); window.FNDD3 = { v: 'fndD3a', get on() { return FD3; }, set on(v) { FD3 = !!v; } };
 function initBuffers(lowCanvas) {
   LOWC = lowCanvas; if (lowCanvas.width !== EW || lowCanvas.height !== EH) { lowCanvas.width = EW; lowCanvas.height = EH; }
   ctxLow = lowCanvas.getContext('2d');
@@ -525,9 +528,19 @@ function drawSprite(cam, s) {
     if (best > 0) { if (ka <= x0) { cs = kb; ka = EW + 1; } if (kb >= x1 && ka <= EW) { ce = ka; ka = EW + 1; } }
     // fast affine path: no legs warp / rotation on this row -> u is linear in c
     const fast = !simpleCols && !s.rot && !(s.legs && v > 0.6);
-    const du = fast ? 1 / (sw * rs) : 0, u0 = fast ? ((0.5 - cx) / sw) / rs + 0.5 - shift : 0;
+    const legRow = FD3 && !simpleCols && !fast && !s.rot, fl2 = fast || legRow;   // legRow = the rows below 60% height of a sprite with a leg warp
+    const du = fl2 ? 1 / (sw * rs) : 0, u0 = fl2 ? ((0.5 - cx) / sw) / rs + 0.5 - shift : 0;
+    let lgs = 0, tyLA = 0, tyLB = 0, okLB = false;
+    if (legRow) { lgs = s.legs; const vqB = 0.6 + (v - 0.6) * (1 + Math.abs(lgs) * 3.2); okLB = vqB >= 0 && vqB < 1; tyLA = ((sv0 + v * svh) | 0) * tw; if (okLB) tyLB = ((sv0 + vqB * svh) | 0) * tw; }
     const tyF = fast ? ((sv0 + v * svh) | 0) * tw : 0;
-    if (fast && du > 0) { const lo = Math.floor(-u0 / du) - 1, hi = Math.ceil((1 - u0) / du) + 1; if (lo > cs) cs = lo; if (hi < ce) ce = hi; }
+    if (fl2 && du > 0) { const lo = Math.floor(-u0 / du) - 1, hi = Math.ceil((1 - u0) / du) + 1; if (lo > cs) cs = lo; if (hi < ce) ce = hi; }
+    if (legRow && spans && du > 0) {   // fndD3: opaque-span clamp over both texel rows the leg warp can pick on this screen row (texels outside are below every alpha threshold)
+      const rA = (sv0 + v * svh) | 0; let f = spans[rA * 2], l = spans[rA * 2 + 1];
+      if (okLB) { const vqB = 0.6 + (v - 0.6) * (1 + Math.abs(lgs) * 3.2), rB = (sv0 + vqB * svh) | 0, f2 = spans[rB * 2], l2 = spans[rB * 2 + 1]; if (f2 <= l2) { if (f > l) { f = f2; l = l2; } else { if (f2 < f) f = f2; if (l2 > l) l = l2; } } }
+      if (f > l) continue;
+      let A = (f - su0) / suw, B = (l + 1 - su0) / suw; if (flip) { const t2 = 1 - B; B = 1 - A; A = t2; }
+      const lo = Math.floor((A - u0) / du) - 1, hi = Math.ceil((B - u0) / du) + 2; if (lo > cs) cs = lo; if (hi < ce) ce = hi;
+    }
     // m6 perf: clamp to this texel row's opaque span (exact: texels outside it are below every alpha threshold)
     if (spans && (fast || simpleCols)) {
       const ty = ((sv0 + v * svh) | 0); const f = spans[ty * 2], l = spans[ty * 2 + 1];
@@ -576,6 +589,12 @@ function drawSprite(cam, s) {
       let ti;
       if (simpleCols) { const tx = COLTX[c]; if (tx < 0) continue; ti = tyRow + tx; }
       else if (fast) { const u = u0 + c * du; if (u < 0 || u >= 1) continue; ti = tyF + ((su0 + (flip ? 1 - u : u) * suw) | 0); }
+      else if (legRow) {   // fndD3: same arithmetic as the general branch below, no rotation, row constants hoisted
+        const qq = (c + 0.5 - cx) / sw, u = qq / rs + 0.5 - shift, side = qq * (flip ? -1 : 1);
+        let ty = tyLA; if (side * lgs > 0 && Math.abs(side) > 0.07) { if (!okLB) continue; ty = tyLB; }
+        if (u < 0 || u >= 1) continue;
+        ti = ty + ((su0 + (flip ? 1 - u : u) * suw) | 0);
+      }
       else {
         let u = ((c + 0.5 - cx) / sw) / rs + 0.5 - shift;
         let vq = v;
