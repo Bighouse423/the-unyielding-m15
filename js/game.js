@@ -1654,6 +1654,7 @@ function drawViewModel(ctx, cam) {
   if (G.finisher) pose = samplePose(window.__m64fin ? FK2 : FK, window.M64D ? M64D.finT(G.finisher) : G.finisher.t);   // [m64d] F5: per-frame finisher pose
   else if (P.sw) { keys = SWK[P.sw.step]; st = P.sw.t / SWING[P.sw.step].dur; pose = samplePose(keys, st); }
   else { pose = [408 + Math.sin(t * 0.7) * 2, 216 + Math.sin(t * 1.4) * 1.5, -0.72 + swayRot + Math.sin(t * 0.9) * 0.025, 1]; }
+  if (window.FNDA3 && FNDA3.on) pose = FNDA3.settle(pose, !!(P.sw || G.finisher), t);   // fndA3: swing follow-through (?fndA3=0)
   if (P.shieldUp && P.raise > 0.2 && !P.sw) pose = [lerp(pose[0], 440, P.raise), lerp(pose[1], 236, P.raise), lerp(pose[2], 0.3, P.raise), pose[3]];
   if (window.M64D) pose = M64D.finPose(pose);   // [m64d] F4: finisher entry blends from the current pose over 4 f
   VFY += ((P.sw || G.finisher ? 0.97 : 0.86) - VFY) * 0.25;
