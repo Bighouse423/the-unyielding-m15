@@ -8,7 +8,7 @@
 // ?fndK3=0 = fndS3 exactly.
 (function () {
   const Q = location.search || '', off = /[?&]fndK3=0(&|$)/.test(Q);
-  const M = window.FNDK3 = { on: !off, n: {}, err: [], v: 'fndK3a' };
+  const M = window.FNDK3 = { on: !off, n: {}, err: [], v: 'fndK3b' };
   if (off) return;
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; }, fail = (t, e) => { if (M.err.length < 20) M.err.push(t + ': ' + (e && e.message || e)); };
   const cp = (f, g) => { for (const x of Object.keys(f)) try { g[x] = f[x]; } catch (e) { } };
@@ -65,7 +65,7 @@
     try {
       const s = (typeof RUN !== 'undefined' && RUN.on && !RUN.hub) ? RUN.stage : 0; if (s < 2 || s > 10 || inFloor() || typeof SOLID === 'undefined' || !SOLID || !LEVEL || (LEVEL.fndK3 && LEVEL.fndK3.SOLID === SOLID)) return;
       const R = mulb(fnv(String(RUN.seed | 0) + ':fndK3:' + s));
-      const K = LEVEL.fndK3 = { SOLID, st: s, rooms: [], cells: new Set() };
+      const K = LEVEL.fndK3 = { SOLID, st: s, rooms: [], cells: new Set(), wtc: new Set() };
       const nV = (LEVEL.fndV && LEVEL.fndV.SOLID === SOLID ? LEVEL.fndV.rooms.length : 0) + (LEVEL.fndX && LEVEL.fndX.SOLID === SOLID ? LEVEL.fndX.rooms.length : 0);
       if (R() > 0.45 || nV >= 2) { cnt('skip'); return; }
       const RE = reach(); if (!RE) return; const B = blocked(); let C = [];
@@ -75,12 +75,32 @@
     } catch (e) { fail('build', e); }
   }
   M.build = build;
+  // plain wall type for the new room's walls: the most common non-decor, non-door wall facing open floor near the tunnel mouth
+  // (rock cells deep in the map can carry window / banner / glass types that were never visible; owner rule: no windows in tunnels)
+  const DECOR = /window|banner|statue|glass|slit|skull|rack|crystal|tomb|gate|door|crack|grate|kennel|secret|sign|plaque|hook/i;
+  function plainWT(hx, hy) {
+    try {
+      const tx = (typeof Engine !== 'undefined' && Engine.tex) || {}, rev = new Map(); for (const k of Object.keys(tx)) rev.set(tx[k], k);
+      const nm = t => rev.get(t) || (t && (rev.get(t.m21src) || rev.get(t.src) || rev.get(t.base))) || '';
+      const ok = w => { const df = typeof WALLDEFS !== 'undefined' && WALLDEFS[w]; if (!df || !df.base || df.tall) return false; const n = nm(df.base); return !(n && DECOR.test(n)); };   // processed textures have no name: then only 'no tall decor' + most common wins
+      const C = new Map(), RF = new Map();
+      for (let y = Math.max(1, hy - 7); y <= Math.min(MH - 2, hy + 7); y++) for (let x = Math.max(1, hx - 7); x <= Math.min(MW - 2, hx + 7); x++) {
+        const i = I(x, y); if (!SOLID[i] || !WT[i]) continue; if (![I(x + 1, y), I(x - 1, y), I(x, y + 1), I(x, y - 1)].some(j => !SOLID[j])) continue;
+        if (ok(WT[i])) { C.set(WT[i], (C.get(WT[i]) || 0) + 1); if (!RF.has(WT[i])) RF.set(WT[i], []); RF.get(WT[i]).push(i); }
+      }
+      let best = 0, bn = 0; for (const [w, n] of C) if (n > bn) { bn = n; best = w; } plainWT.refs = RF.get(best) || []; return best;
+    } catch (e) { fail('wt', e); return 0; }
+  }
   function stamp(K, c, R) {
     const hx = c.hit % MW, hy = (c.hit / MW) | 0, f0 = FH[c.hit], ch = Math.max(CH[c.hit], f0 + 3.0), ft = FT[c.hit], ct = CT[c.hit], n = c.n;
+    const RE0 = j => { const x = j % MW, y = (j / MW) | 0; return [I(x + 1, y), I(x - 1, y), I(x, y + 1), I(x, y - 1)].some(q => !SOLID[q] && !K.cells.has(q) && c.tun.indexOf(q) < 0); };
     const r = { k: 'candles', x0: c.x0, y0: c.y0, n, side: c.side, f0, tun: c.tun.slice(), hit: c.hit, state: 0, step: 0, last: -1, t: 0 };
     r.X = (u, v) => c.side === 0 ? [c.x0 + u, c.y0 + n - 1 - v] : c.side === 1 ? [c.x0 + n - 1 - u, c.y0 + v] : c.side === 2 ? [c.x0 + n - 1 - v, c.y0 + n - 1 - u] : [c.x0 + v, c.y0 + u];
     r.P = (u, v) => { const [x, y] = r.X(Math.floor(u), Math.floor(v)); const fu = u - Math.floor(u), fv = v - Math.floor(v); return c.side === 0 ? [x + fu, y + 1 - fv] : c.side === 1 ? [x + 1 - fu, y + fv] : c.side === 2 ? [x + 1 - fv, y + 1 - fu] : [x + fv, y + fu]; };
     const carve = (i, fh, chh) => { SOLID[i] = 0; FH[i] = fh; CH[i] = chh; FT[i] = ft; CT[i] = ct; SKY[i] = 0; K.cells.add(i); };
+    const wt = plainWT(hx, hy); r.wt = wt; K.refs = (plainWT.refs || []).slice();
+    if (wt) for (let y = c.y0 - 1; y <= c.y0 + n; y++) for (let x = c.x0 - 1; x <= c.x0 + n; x++) { const i = I(x, y); if (SOLID[i] && !RE0(i)) { WT[i] = wt; K.wtc.add(i); } }
+    if (wt) for (const t of c.tun) { const x = t % MW, y = (t / MW) | 0; for (const j of [I(x + 1, y), I(x - 1, y), I(x, y + 1), I(x, y - 1)]) if (SOLID[j] && c.tun.indexOf(j) < 0 && !RE0(j)) { WT[j] = wt; K.wtc.add(j); } }
     for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) { const [x, y] = r.X(u, v); carve(I(x, y), f0, ch); }
     c.tun.forEach(i => carve(i, f0, Math.min(ch, f0 + 2.6)));
     r.box = (() => { const a = r.X(0, 0), b = r.X(n - 1, n - 1); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]) + 1, Math.max(a[1], b[1]) + 1]; })();
@@ -107,7 +127,18 @@
   // the first stage can start before this file loads (boot runs earlier in index.html): build for it once it is up
   poll(() => { if (typeof LEVEL === 'undefined' || !LEVEL || typeof SOLID === 'undefined' || !SOLID || typeof RUN === 'undefined' || typeof G === 'undefined' || G.state !== 'play') return false; build(); return true; }, 300);
   if (typeof buildLightmap === 'function') { const _bl = buildLightmap; buildLightmap = function () { const r = _bl.apply(this, arguments); try { const K = LK(); if (K && K.rooms.length) relight(K); } catch (e) { } return r; }; cp(_bl, buildLightmap); }
+  // the per-cell wall-art layer (M34V.w: m34 variants, fndG1 windows, m56 mood) was resolved before the carve, so a new wall could show a
+  // window or glass variant. Each time that array is (re)built, give our walls the most common art of the plain reference walls.
+  function artFix() {
+    const K = LK(); if (!K || !K.wtc.size || typeof M34V === 'undefined') return; const w = M34V.w; if (!w || w === K.wDone || typeof w.length !== 'number') return;
+    const df = WALLDEFS[K.R.wt], pl = v => !v || v.m36plain || (df && v.base === df.base);   // only plain art (no banner / glass / window base)
+    const C = new Map(); for (const i of K.refs) { const v = w[i] || null; if (!pl(v)) continue; C.set(v, (C.get(v) || 0) + 1); }
+    let best = null, bn = 0; for (const [v, n] of C) if (n > bn) { bn = n; best = v; }
+    for (const i of K.wtc) w[i] = best; for (const i of K.cells) if (w[i]) w[i] = best;
+    K.wDone = w; cnt('artFix');
+  }
   function tick(dt) {
+    try { artFix(); } catch (e) { fail('art', e); }
     const K = LK(); if (!K || G.state !== 'play') return; const r = K.R; if (!r) return;
     const inside = P.x >= r.box[0] && P.x < r.box[2] && P.y >= r.box[1] && P.y < r.box[3];
     if (inside && !r.seen) { r.seen = 1; cnt('enter'); toast('THE CANDLE ORDER', 'One, two, three. Light them as they were lit.', '#ffd090', 3.4); }
