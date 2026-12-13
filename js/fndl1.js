@@ -13,10 +13,11 @@
 //   throw : thrown weapons (shield throws, thrown blades) keep a soft glow on the weapon and along their trail (a few additive glow sprites,
 //           depth-tested by the sprite pass) since there is no bloom to make them shine. No new trails: only throws that already had one.
 // Flags: ?fndL1=0 (master: the pin before this slice) | ?fndL1wpn=0 | ?fndL1floor=0 | ?fndL1throw=0 | ?fndL1title=0 | ?fndL1def=0
+var __keepL1 = {}; try { for (const n of ['render','renderWorld','postFX','drawHUD','drawTitle','drawBolts','collectSprites','drawVMHD','drawViewModel','drawVMP','drawRot','damageEnemy']) __keepL1[n] = window[n]; } catch (e) { }
 (function () {
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q);
   const off = z('fndL1');
-  const M = window.FNDL1 = { v: 'fndL1a', on: !off, k: { wpn: !off && !z('fndL1wpn'), floor: !off && !z('fndL1floor'), title: !off && !z('fndL1title'), throw: !off && !z('fndL1throw'), def: !off && !z('fndL1def') },
+  const M = window.FNDL1 = { v: 'fndL1c', on: !off, k: { wpn: !off && !z('fndL1wpn'), floor: !off && !z('fndL1floor'), title: !off && !z('fndL1title'), throw: !off && !z('fndL1throw'), def: !off && !z('fndL1def') },
     n: { thr: 0, vm: 0, bolt: 0, title: 0, floor: 0, texels: 0, defOff: 0 }, err: [], ms: { floor: 0 } };
   const fail = (t, e) => { if (M.err.length < 20) M.err.push(t + ': ' + (e && e.message || e)); };
   M.st = () => ({ v: M.v, on: M.on, k: M.k, n: M.n, err: M.err, fx: FX.on, clean: M.on && !FX.on, floorMs: +M.ms.floor.toFixed(3) });
@@ -91,8 +92,8 @@
       const endT = () => { if (tScope) { tScope = false; inScope = false; FX.on = false; } };
       drawBolts = function () { try { return _b2.apply(this, arguments); } finally { endT(); } };
       // safety: if a title frame bails out before drawBolts, close the window before the HUD / settings code runs
-      if (typeof drawHUD === 'function') { const _h = drawHUD; drawHUD = function () { endT(); return _h.apply(this, arguments); }; }
-      if (typeof drawTitle === 'function') { const _t = drawTitle; drawTitle = function () { endT(); return _t.apply(this, arguments); }; }
+      if (typeof drawHUD === 'function') { const _h = drawHUD; drawHUD = function () { endT(); return _h.apply(this, arguments); }; Object.assign(drawHUD, _h); }
+      if (typeof drawTitle === 'function') { const _t = drawTitle; drawTitle = function () { endT(); return _t.apply(this, arguments); }; Object.assign(drawTitle, _t); }
       M.endT = endT;
     }
   } catch (e) { fail('title', e); }
@@ -172,6 +173,10 @@
         try { const o = window.OPT; if (o && o.msg === 'SETTINGS RESET' && o.msgT > 1.0 && o.msgT !== lastMsg) { lastMsg = o.msgT; if (FX.on) { FX.on = false; o.S.fx = false; M.n.reset = (M.n.reset || 0) + 1; } o.S.fndL1 = 1; o.save(); } else if (!o.msg || o.msgT <= 0) lastMsg = 0; } catch (e) { fail('reset', e); }
         return _r.apply(this, arguments);
       };
+      Object.assign(render, _r);   // fndL3: keep the m21n/m21x hook markers on the wrapped render
     }
   } catch (e) { fail('reset0', e); }
 })();
+
+// fndL3: wrappers keep the hook markers (render._m21n, drawHUD._m21p, collectSprites._m21i ...) that pubcheck and later code read
+try { for (const n in __keepL1) { const o = __keepL1[n], w = window[n]; if (typeof o === 'function' && typeof w === 'function' && o !== w) for (const k of Object.keys(o)) if (!(k in w)) w[k] = o[k]; } } catch (e) { }
