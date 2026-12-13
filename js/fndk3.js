@@ -6,9 +6,12 @@
 // On stages 2-10 when no fndV/fndX room crowds it and it fits; about 45% of loads per stage, seeded from run seed + stage (own RNG, never the
 // game's). Built after the whole newGame so foes, spawns and the main route are exactly fndS3's.
 // ?fndK3=0 = fndS3 exactly.
+// fndH3 (round 3, platform-reach secret): the same room slot (same places, same frequency) is now one of two kinds, picked by the own RNG
+// after the place is chosen: the candle order, or THE HIGH SHELF - three stone steps (+0.5 m each, inside the 0.66 m jump) up to a shelf
+// with a small reward and a line. Falling just lands you on the room floor. ?fndK3shelf=0 = candle rooms only (fndK3b exactly).
 (function () {
   const Q = location.search || '', off = /[?&]fndK3=0(&|$)/.test(Q);
-  const M = window.FNDK3 = { on: !off, n: {}, err: [], v: 'fndK3b' };
+  const M = window.FNDK3 = { on: !off, n: {}, err: [], v: 'fndK3c', shelf: !/[?&]fndK3shelf=0(&|$)/.test(Q) };
   if (off) return;
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; }, fail = (t, e) => { if (M.err.length < 20) M.err.push(t + ': ' + (e && e.message || e)); };
   const cp = (f, g) => { for (const x of Object.keys(f)) try { g[x] = f[x]; } catch (e) { } };
@@ -22,6 +25,13 @@
     5: 'The bell-ringer lit one for every hour he stayed.', 6: 'Champions lit them before a bout. Most never came back for them.',
     7: 'Three graves. Three candles. Somebody remembered the order.', 8: 'The smiths lit these to count the days of the hunt.',
     9: 'The choir lit them, low to high, like a hymn.', 10: 'The last candles anyone lit for him. You finish the prayer.'
+  };
+  const SHELF = {
+    2: 'A sailor kept his pay up here, out of the water. He never came back for it.', 3: 'A child hid here once. They left their marbles behind.',
+    4: 'A gardener kept his seeds up high, away from the rats.', 5: 'The bell-ringer slept up here. It was the only quiet place.',
+    6: 'A champion stashed his winnings. Nobody ever won them back.', 7: 'A mourner climbed up here to be alone. The candle is still warm.',
+    8: 'A smith hid his best work from the hounds.', 9: 'A choirboy hid his songbook here. Someone kept it dry.',
+    10: "A guard's last ration, saved for a better day."
   };
   function reach() {
     const s0 = LEVEL.start; if (!s0) return null; const seen = new Uint8Array(MW * MH), q = [I(Math.floor(s0.x), Math.floor(s0.y))]; seen[q[0]] = 1;
@@ -71,7 +81,7 @@
       const RE = reach(); if (!RE) return; const B = blocked(); let C = [];
       for (const mt of [8, 12]) { C = fit(4, R, RE, B, mt); if (C.length) break; }
       if (!C.length) { cnt('noFit'); return; }
-      C.sort((a, b) => a.r - b.r); const d0 = route(); stamp(K, C[0], R); relight(K); cnt('built'); M.last = { st: s, fit: C.length, tun: C[0].tun.length, route0: d0, route1: route(), cells: K.cells.size };
+      C.sort((a, b) => a.r - b.r); const d0 = route(); K.kind = 'candles'; if (M.shelf && R() < 0.5) K.kind = 'shelf'; stamp(K, C[0], R); relight(K); cnt('built'); M.last = { st: s, fit: C.length, tun: C[0].tun.length, route0: d0, route1: route(), cells: K.cells.size, kind: K.kind };
     } catch (e) { fail('build', e); }
   }
   M.build = build;
@@ -109,6 +119,14 @@
     r.plates = spots.map((s, i) => ({ p: r.P(s[0], s[1]), c: cnts[i], lit: 0 }));
     r.reward = r.P(2.0, 1.6);
     K.fills = [{ p: r.P(2, 2.6), r: 2.6, i: 0.7, c: [1.0, 0.7, 0.4] }];
+    if (K.kind === 'shelf') {
+      r.k = 'shelf'; r.plates = []; const top = f0 + 4.4;
+      for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) { const [x, y] = r.X(u, v); CH[I(x, y)] = top; }
+      r.steps = [[3, 1, 0.5], [3, 2, 1.0], [3, 3, 1.5], [2, 3, 2.0], [1, 3, 2.0]];
+      for (const [u, v, h] of r.steps) { const [x, y] = r.X(u, v); FH[I(x, y)] = f0 + h; }
+      r.shelfZ = f0 + 2.0; r.reward = r.P(1.5, 3.5); r.stepPts = r.steps.map(([u, v, h]) => [...r.P(u + 0.5, v + 0.5), f0 + h]);
+      K.fills = [{ p: r.P(1.5, 3.3), r: 2.4, i: 0.8, c: [1.0, 0.72, 0.4] }, { p: r.P(3.5, 1.5), r: 1.8, i: 0.35, c: [0.8, 0.6, 0.45] }];
+    }
     K.rooms.push(r); K.R = r;
   }
   function relight(K) {
@@ -141,6 +159,16 @@
     try { artFix(); } catch (e) { fail('art', e); }
     const K = LK(); if (!K || G.state !== 'play') return; const r = K.R; if (!r) return;
     const inside = P.x >= r.box[0] && P.x < r.box[2] && P.y >= r.box[1] && P.y < r.box[3];
+    if (r.k === 'shelf') {
+      if (inside && !r.seen) { r.seen = 1; cnt('shelfEnter'); toast('THE HIGH SHELF', 'Something was left up there. Climb.', '#ffd090', 3.4); }
+      if (r.state === 0 && inside && P.onGround && P.z > r.shelfZ - 0.1 && Math.hypot(P.x - r.reward[0], P.y - r.reward[1]) < 1.3) {
+        r.state = 2; cnt('shelfDone');
+        try { SFX.play('secret', 0.7); } catch (e) { }
+        try { if (typeof shardGain === 'function') shardGain(4 + RUN.stage, null); } catch (e) { fail('give', e); }
+        toast('THE HIGH SHELF', SHELF[RUN.stage] || 'Someone hid this well.', '#ffe0a0', 5.5);
+      }
+      return;
+    }
     if (inside && !r.seen) { r.seen = 1; cnt('enter'); toast('THE CANDLE ORDER', 'One, two, three. Light them as they were lit.', '#ffd090', 3.4); }
     if (r.state !== 0 || !inside || !P.onGround) return;
     let on = -1; r.plates.forEach((pl, i) => { if (Math.hypot(P.x - pl.p[0], P.y - pl.p[1]) < 0.45) on = i; });
@@ -175,6 +203,12 @@
           const r = K.R, t = G.t || 0, T = Engine.tex;
           if (Math.abs(P.x - r.box[0]) < 20 && Math.abs(P.y - r.box[1]) < 20) {
             const gl = (x, y, zz, w, h, a, c) => S0.push({ tex: 'glow_w', x, y, z: zz, w, h, add: true, alpha: a, lit: false, tint: [c[0], c[1], c[2], 1] });
+            if (r.k === 'shelf') {
+              const done = r.state === 2;
+              gl(r.reward[0], r.reward[1], r.shelfZ + 0.02, 0.9, 0.18, done ? 0.15 : 0.35 + 0.1 * Math.sin(t * 2.5), done ? [150, 255, 150] : [255, 200, 110]);
+              if (!done) gl(r.reward[0], r.reward[1], r.shelfZ + 0.5, 0.5, 0.5, 0.18 + 0.06 * Math.sin(t * 3), [255, 210, 130]);
+              if (T.p_excandle) { S0.push({ tex: 'p_excandle', x: r.reward[0] + 0.3, y: r.reward[1], z: r.shelfZ, w: 0.24, h: 0.44 }); for (const q of r.stepPts.slice(0, 3)) S0.push({ tex: 'p_excandle', x: q[0], y: q[1], z: q[2], w: 0.18, h: 0.32 }); }
+            }
             for (const pl of r.plates) {
               const done = r.state === 2;
               gl(pl.p[0], pl.p[1], r.f0 + 0.02, 0.8, 0.16, done ? 0.35 : pl.lit ? 0.45 : 0.3 + 0.08 * Math.sin(t * 2), pl.lit || done ? [255, 200, 110] : [170, 150, 130]);
