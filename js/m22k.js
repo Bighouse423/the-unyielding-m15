@@ -42,7 +42,7 @@
   }
   if (typeof startFinisher === 'function') {
     const _sf = startFinisher;
-    startFinisher = function (e) { const sl0 = G.slow || 0; const r = _sf.apply(this, arguments); try { if (!(e && e.d && e.d.boss) && G.slow > Math.max(sl0, HEAVY)) { G.slow = Math.max(sl0, HEAVY); M.n.fin++; } } catch (er) { } return r; };
+    startFinisher = function (e) { const sl0 = G.slow || 0; const r = _sf.apply(this, arguments); try { if (!(e && e.d && e.d.boss) && G.slow > Math.max(sl0, HEAVY)) { G.slow = Math.max(sl0, HEAVY); M.n.fin++; } } catch (er) { } return r; }; try { if (!/[?&]fndV3(mk)?=0(&|$)/.test(location.search)) for (const k in _sf) if (!(k in startFinisher)) startFinisher[k] = _sf[k]; } catch (e) { }   // fndV3: keep earlier hook markers (_m21i/_m21g race)
   }
   if (typeof updateFinisher === 'function') {
     const _uf = updateFinisher;

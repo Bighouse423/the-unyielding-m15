@@ -215,6 +215,6 @@
         }
       } catch (e) { err('pyre', e); }
       return S;
-    };
+    }; try { if (!/[?&]fndV3(mk)?=0(&|$)/.test(location.search)) for (const k in _cs) if (!(k in collectSprites)) collectSprites[k] = _cs[k]; } catch (e) { }   // fndV3: keep earlier hook markers (_m21i/_m21g race)
   }
 })();
