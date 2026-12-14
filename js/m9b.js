@@ -69,6 +69,47 @@
     x._fndV3 = 1;
   }
   let LY = null, MK = null, MD = null, active = false, base = null, lastT = 0, fdt = 0;
+  // fndG10 (?fndG10=0 / ?fndS10=0 = old path): the glow layer LY is cleared and composited only inside the box of what was drawn
+  // into it this frame (+3 px), instead of the whole screen twice a frame. Any op without a known box (strokes, text) -> whole screen.
+  const G10 = !/[?&](fndG10|fndS10)=0(&|$)/.test(location.search);
+  const LB = [1e9, 1e9, -1e9, -1e9]; let lbFull = true, prevLR = null;
+  const G10N = (window.FNDG10 = { v: 'fndG10a', on: G10, n: { sub: 0, full: 0, skip: 0 } }).n;
+  window.FNDG10.ly = () => LY && LY.c; window.FNDG10.r = () => prevLR; window.FNDG10.st = () => ({ on: G10, n: Object.assign({}, G10N), r: prevLR });
+  function lbAdd(x, dx, dy, dw, dh) {
+    if (x.shadowBlur || x.shadowOffsetX || x.shadowOffsetY || (x.filter && x.filter !== 'none')) { lbFull = true; return; }
+    const t = x.getTransform();
+    for (let k = 0; k < 4; k++) { const cx = (k & 1) ? dx + dw : dx, cy = (k & 2) ? dy + dh : dy; const X = t.a * cx + t.c * cy + t.e, Y = t.b * cx + t.d * cy + t.f; if (!(X === X && Y === Y)) { lbFull = true; return; }
+      if (X < LB[0]) LB[0] = X; if (Y < LB[1]) LB[1] = Y; if (X > LB[2]) LB[2] = X; if (Y > LB[3]) LB[3] = Y; }
+  }
+  function instrLY(x) {
+    const di = x.drawImage, fr = x.fillRect;
+    x.drawImage = function (img, a, b, c, d, e, f, g, h) {
+      if (x.globalCompositeOperation === 'destination-out') return di.apply(x, arguments);   // the hand cut only removes
+      try { const n = arguments.length; if (n === 3) lbAdd(x, a, b, img.naturalWidth || img.videoWidth || img.width, img.naturalHeight || img.videoHeight || img.height); else if (n === 5) lbAdd(x, a, b, c, d); else if (n === 9) lbAdd(x, e, f, g, h); else lbFull = true; } catch (er) { lbFull = true; }
+      return di.apply(x, arguments); };
+    x.fillRect = function (a, b, c, d) { try { lbAdd(x, a, b, c, d); } catch (er) { lbFull = true; } return fr.apply(x, arguments); };
+    // paths: their device-space box is built as they are made (the transform applies at build time); stroke/fill add it padded
+    const PB = [1e9, 1e9, -1e9, -1e9]; let pbBad = false;
+    const pt = (cx, cy, rr) => { const t = x.getTransform(); const X = t.a * cx + t.c * cy + t.e, Y = t.b * cx + t.d * cy + t.f; if (!(X === X && Y === Y)) { pbBad = true; return; }
+      const k = rr ? rr * Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d)) : 0;
+      if (X - k < PB[0]) PB[0] = X - k; if (Y - k < PB[1]) PB[1] = Y - k; if (X + k > PB[2]) PB[2] = X + k; if (Y + k > PB[3]) PB[3] = Y + k; };
+    const wrapP = (m, f) => { const o = x[m]; if (typeof o === 'function') x[m] = function () { try { f.apply(null, arguments); } catch (er) { pbBad = true; } return o.apply(x, arguments); }; };
+    wrapP('beginPath', () => { PB[0] = PB[1] = 1e9; PB[2] = PB[3] = -1e9; pbBad = false; });
+    wrapP('moveTo', (a, b) => pt(a, b)); wrapP('lineTo', (a, b) => pt(a, b));
+    wrapP('quadraticCurveTo', (a, b, c, d) => { pt(a, b); pt(c, d); }); wrapP('bezierCurveTo', (a, b, c, d, e, f) => { pt(a, b); pt(c, d); pt(e, f); });
+    wrapP('arc', (a, b, r) => pt(a, b, Math.abs(r))); wrapP('ellipse', (a, b, rx, ry) => pt(a, b, Math.max(Math.abs(rx), Math.abs(ry))));
+    wrapP('rect', (a, b, c, d) => { pt(a, b); pt(a + c, b); pt(a, b + d); pt(a + c, b + d); });
+    wrapP('arcTo', () => { pbBad = true; }); wrapP('roundRect', () => { pbBad = true; });
+    const usePath = (pad) => { if (pbBad || !(PB[2] >= PB[0])) { if (pbBad) { lbFull = true; G10N.w_path = (G10N.w_path || 0) + 1; } return; }
+      if (x.shadowBlur || x.shadowOffsetX || x.shadowOffsetY || (x.filter && x.filter !== 'none')) { lbFull = true; return; }
+      if (PB[0] - pad < LB[0]) LB[0] = PB[0] - pad; if (PB[1] - pad < LB[1]) LB[1] = PB[1] - pad; if (PB[2] + pad > LB[2]) LB[2] = PB[2] + pad; if (PB[3] + pad > LB[3]) LB[3] = PB[3] + pad; };
+    const scl = () => { const t = x.getTransform(); return Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d)); };
+    { const o = x.stroke; x.stroke = function (p2) { if (p2) { lbFull = true; G10N.w_p2 = (G10N.w_p2 || 0) + 1; } else usePath((x.lineWidth || 1) * scl() * Math.max(1, x.lineJoin === 'miter' ? (x.miterLimit || 10) : 1) * 0.5 + 2); return o.apply(x, arguments); }; }
+    { const o = x.fill; x.fill = function (p2) { if (p2 && typeof p2 !== 'string') { lbFull = true; G10N.w_p2 = (G10N.w_p2 || 0) + 1; } else usePath(2); return o.apply(x, arguments); }; }
+    { const o = x.strokeRect; x.strokeRect = function (a, b, c, d) { try { const lw = (x.lineWidth || 1) * Math.max(1, x.lineJoin === 'miter' ? (x.miterLimit || 10) : 1) * 0.5 + 2; lbAdd(x, a - lw, b - lw, c + 2 * lw, d + 2 * lw); } catch (er) { lbFull = true; } return o.apply(x, arguments); }; }
+    for (const m of ['fillText', 'strokeText', 'putImageData', 'drawFocusIfNeeded']) { const o = x[m]; if (typeof o === 'function') x[m] = function () { if (!lbFull) G10N['w_' + m] = (G10N['w_' + m] || 0) + 1; lbFull = true; return o.apply(x, arguments); }; }
+    x._fndG10 = 1;
+  }
   const VX = [];   // overlay particles: {x,y,vx,vy,t,life,c,sz,g,sig}
   let used = false;   // m21z perf: nothing drawn into the layer this frame -> its cut + composite are no-ops, skip them (?vmgpu=0 restores)
   const lay = (ctx) => { used = true; const x = LY.x; if (ctx && ctx.getTransform) x.setTransform(ctx.getTransform()); else x.setTransform(1, 0, 0, 1, 0, 0); return x; };
@@ -80,7 +121,11 @@
     const L = lvl(); if (!L) { VX.length = 0; return _dvm(ctx, cam); }
     if (!LY) { LY = mk(); MK = mk(); MD = mk(); }
     fdt = Math.max(0, Math.min(0.05, G.t - lastT)); lastT = G.t;
-    LY.x.setTransform(1, 0, 0, 1, 0, 0); LY.x.globalCompositeOperation = 'source-over'; LY.x.globalAlpha = 1; LY.x.clearRect(0, 0, W, H);
+    LY.x.setTransform(1, 0, 0, 1, 0, 0); LY.x.globalCompositeOperation = 'source-over'; LY.x.globalAlpha = 1;
+    if (G10) { if (!LY.x._fndG10) { instrLY(LY.x); prevLR = null; }
+      if (prevLR) { if (prevLR[2] > 0) LY.x.clearRect(prevLR[0], prevLR[1], prevLR[2], prevLR[3]); } else LY.x.clearRect(0, 0, W, H);
+      LB[0] = LB[1] = 1e9; LB[2] = LB[3] = -1e9; lbFull = false;
+    } else LY.x.clearRect(0, 0, W, H);
     MK.x.setTransform(1, 0, 0, 1, 0, 0); MK.x.globalCompositeOperation = 'source-over'; MK.x.globalAlpha = 1; MK.x.clearRect(0, 0, W, H);
     MK.x.imageSmoothingEnabled = ctx.imageSmoothingEnabled !== false;   // the mask matches how the hands are rasterised (crisp in game)
     if (DR3 && MK && !MK.x._fndV3) instrBB(MK.x);
@@ -97,6 +142,7 @@
       x.fillStyle = (q.c2 && ((q.t * 30) | 0) & 1) ? q.c2 : q.c; const s = q.sz || 1; x.fillRect(Math.round(q.x), Math.round(q.y), s, s);
     }
     if (VX.length) used = true;
+    if (G10) { if (lbFull) prevLR = null; else if (LB[2] >= LB[0]) { const rx = Math.max(0, Math.floor(LB[0]) - 3), ry = Math.max(0, Math.floor(LB[1]) - 3), rx2 = Math.min(W, Math.ceil(LB[2]) + 3), ry2 = Math.min(H, Math.ceil(LB[3]) + 3); prevLR = (rx2 > rx && ry2 > ry) ? [rx, ry, rx2 - rx, ry2 - ry] : [0, 0, 0, 0]; } else prevLR = [0, 0, 0, 0]; }
     if (VMGPU && !used) return;
     // cut the hands/arms out of the layer, then add it on top
     if (DR3 && !bbFull) {
@@ -121,7 +167,7 @@
       MD.x.setTransform(1, 0, 0, 1, 0, 0); MD.x.globalCompositeOperation = 'copy'; MD.x.drawImage(MK.c, 0, 0); MD.x.globalCompositeOperation = 'source-over'; for (let i = 1; i < OFFS.length; i++) MD.x.drawImage(MK.c, OFFS[i][0], OFFS[i][1]);   // 1px dilation of the hand mask
       x.globalAlpha = 1; x.globalCompositeOperation = 'destination-out'; x.drawImage(MD.c, 0, 0); x.globalCompositeOperation = 'source-over';
     }
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(LY.c, 0, 0); ctx.restore();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter'; if (G10 && prevLR) { if (prevLR[2] > 0) { ctx.drawImage(LY.c, prevLR[0], prevLR[1], prevLR[2], prevLR[3], prevLR[0], prevLR[1], prevLR[2], prevLR[3]); G10N.sub++; } else G10N.skip++; } else { ctx.drawImage(LY.c, 0, 0); if (G10) G10N.full++; } ctx.restore();
   };
   const vpush = (q) => { if (VX.length < (lvl() > 1 ? 220 : 90)) VX.push(q); };
   // tiny rune sigil: ring + rotating triangle + ticks (pixel-art lines)
