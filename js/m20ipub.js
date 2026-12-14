@@ -8,7 +8,12 @@
   const Q = location.search;
   const tryOn = !/[?&](m21w|m21|try)=0/.test(Q) && (/[?&]tryall=1/.test(Q) || /[?&]try_(hitstop|style|buffer|assist|daily|mutators|ascension)=1/.test(Q));
   const all = (/[?&]m35uall=0(&|$)/.test(location.search) ? /[?&]unlockall=1/.test(Q) : /[?&#]unlockall(=(1|true|yes|on|all))?(?=[&#]|$)/i.test(location.search + location.hash)) && !/[?&]unlockall=0/.test(Q);   // m35: tolerant flag (t344u); ?m35uall=0 = old strict check
-  const NS = tryOn ? (all ? 'tub_m39_try_all:' : 'tub_m39_try:') : (all ? 'tub_m39_all:' : 'tub_m39:');
+  let NS = tryOn ? (all ? 'tub_m39_try_all:' : 'tub_m39_try:') : (all ? 'tub_m39_all:' : 'tub_m39:');
+  // fndS5b (owner t716u/t717u): ?newsave=1 = a totally fresh profile under its own key prefix (tub_fresh_fndS5:), basic kit only,
+  // prologue first, and it keeps its own progress across reloads. ?profile=NAME = another fresh profile (tub_fresh_NAME:).
+  // The tub_m39: save (and every other prefix) is never read, written or deleted here. tu_pad / tu_settings still carry over (setmig).
+  // Without the flag nothing changes. Kill: ?fndS5b=0
+  try { if (!/[?&]fndS5b=0(&|$)/.test(Q)) { const pm = /[?&]profile=([A-Za-z0-9_-]{1,24})(&|$)/.exec(Q); if (pm) NS = 'tub_fresh_' + pm[1].toLowerCase() + ':'; else if (/[?&]newsave=1(&|$)/.test(Q)) NS = 'tub_fresh_fndS5:'; } } catch (e) { }
   let ls = null; try { ls = window.localStorage; } catch (e) { return; }
   if (!ls) return;
   // m21y: carry controller + key/option settings (tu_pad, tu_settings) into this build's fresh save namespace.
