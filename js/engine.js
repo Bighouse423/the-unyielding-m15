@@ -248,7 +248,7 @@ function renderWorld(cam) {
   const skyH = skyT.h || 128, skyO = skyH + 22, skyM = skyH - 1, OW = OPENW;
   const _cstep = (window.M21E && M21E.stride) ? (M21E.stride() | 0) : 1;
   const cstep = (_cstep === 2 || _cstep === 3) ? _cstep : 1;
-  const F8 = !!(window.FNDP8 && FNDP8.on && RK > 1), F8D = F8 ? FNDP8.far : 1e9;   // fndP8: far floor/ceiling rows at half vertical resolution in HD (?fndP8=0 -> false = as before)
+  const F8 = !!(window.FNDP8 && FNDP8.on && RK > 1), F8D = F8 ? ((window.FNDP9 && FNDP9.fl) ? 0 : FNDP8.far) : 1e9;   // fndP9 fl: every floor/ceiling row pair in HD (a near texel already spans 2+ HD rows)   // fndP8: far floor/ceiling rows at half vertical resolution in HD (?fndP8=0 -> false = as before)
   for (let col = 0; col < EW; col += cstep) {
     const camX = (col + 0.5 - EW / 2) / EP;
     const rdx = dx - dy * camX, rdy = dy + dx * camX;

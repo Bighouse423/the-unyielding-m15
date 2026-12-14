@@ -88,8 +88,26 @@
     for (const k of Object.keys(_cs)) try { collectSprites[k] = _cs[k]; } catch (e) { }
     collectSprites._m60 = 1; return true;
   });
+  function rimAdd(P32, j, ar, ag, a) { const q = P32[j]; let R = (q & 255) + ar, Gc = ((q >> 8) & 255) + ag, B = ((q >> 16) & 255) + a; if (R > 255) R = 255; if (Gc > 255) Gc = 255; if (B > 255) B = 255; P32[j] = (q & 0xff000000) | (B << 16) | (Gc << 8) | R; }
+  function avgR(P32, j, MK) { const b = P32[j]; P32[j] = (b & 0xff000000) | (((P32[j - 1] & MK) >>> 1) + ((b & MK) >>> 1)); }   // fndP9 helpers: same arithmetic as the array loops below
+  function avgL(P32, j, MK) { const a = P32[j]; P32[j] = (a & 0xff000000) | (((a & MK) >>> 1) + ((P32[j + 1] & MK) >>> 1)); }
+  function avgD(P32, j, w, MK) { const b = P32[j]; P32[j] = (b & 0xff000000) | (((P32[j - w] & MK) >>> 1) + ((b & MK) >>> 1)); }
+  function avgU(P32, j, w, MK) { const a = P32[j]; P32[j] = (a & 0xff000000) | (((a & MK) >>> 1) + ((P32[j + w] & MK) >>> 1)); }
+  function edgePassHD9(P32, Z, w, h, MK) {
+    for (let y = 0; y < h - 2; y += 2) {
+      const row = y * w;
+      for (let x = 1; x < w - 2; x += 2) {
+        const i = row + x, z0 = Z[i], z1 = Z[i + 1];
+        if (z1 > z0 * 1.28 + 0.2) { avgR(P32, i + 1, MK); avgR(P32, i + 1 + w, MK); }
+        else if (z0 > z1 * 1.28 + 0.2) { avgL(P32, i, MK); avgL(P32, i + w, MK); }
+        const k = i + w, zd = Z[k + w], zk = Z[k];
+        if (zd > zk * 1.28 + 0.2) { avgD(P32, k + w, w, MK); avgD(P32, k + w - 1, w, MK); }
+        else if (zk > zd * 1.28 + 0.2) { avgU(P32, k, w, MK); avgU(P32, k - 1, w, MK); }
+      }
+    }
+  }
   function rimPassHD() {   // HD: sample on the 2x grid (4x fewer reads), 2px rim written as a 2x2 block
-    const P32 = PIX, Z = ZB, w = EW, w2 = w * 2;
+    const P32 = PIX, Z = ZB, w = EW, w2 = w * 2, F9 = !!(window.FNDP9 && FNDP9.pf);
     for (let k = 0; k < NR; k++) {
       const r = RECTS[k], x0 = (r[0] + 2) & ~1, y0 = (r[1] + 2) & ~1, x1 = r[2] - 2, y1 = r[3] - 2, dm = r[4] + 0.7, dn = r[4] - 0.9;
       for (let y = y0; y < y1; y += 2) {
@@ -100,6 +118,7 @@
           if (Z[i - w2] > t) a = 74; else if (Z[i - 2] > t) a = 58; else if (Z[i + 2] > t) a = 40;
           if (!a) continue;
           const ar = a * 0.55 | 0, ag = a * 0.7 | 0;
+          if (F9) { rimAdd(P32, i, ar, ag, a); rimAdd(P32, i + 1, ar, ag, a); rimAdd(P32, i + w, ar, ag, a); rimAdd(P32, i + w + 1, ar, ag, a); continue; }   // fndP9: no per-pixel array (pixel-identical)
           for (const j of [i, i + 1, i + w, i + w + 1]) {
             const q = P32[j]; let R = (q & 255) + ar, Gc = ((q >> 8) & 255) + ag, B = ((q >> 16) & 255) + a;
             if (R > 255) R = 255; if (Gc > 255) Gc = 255; if (B > 255) B = 255;
@@ -111,6 +130,7 @@
   }
   function edgePassHD() {   // HD: the frame is already 2x; one AA check per 2x2 block, blended across the block seam
     const P32 = PIX, Z = ZB, w = EW, h = EH, MK = 0x00fefefe;
+    if (window.FNDP9 && FNDP9.pf) return edgePassHD9(P32, Z, w, h, MK);
     for (let y = 0; y < h - 2; y += 2) {
       const row = y * w;
       for (let x = 1; x < w - 2; x += 2) {

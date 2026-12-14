@@ -47,7 +47,7 @@
     const P32 = PIX, Z = ZB, w = EW, n = P32.length, hd = (typeof RK === 'number' && RK > 1), s = hd ? 2 : 1, ws = w * s, K = M.K;
     if (!ST || ST.length !== n) ST = new Int32Array(n);
     if (++TAG > 2e9) { TAG = 1; ST.fill(0); }
-    const tg = TAG;
+    const tg = TAG, F9 = !!(window.FNDP9 && FNDP9.pf);
     for (let k = 0; k < NR; k++) {
       const r = R[k], dn = r[4], dm = r[5];
       const x0 = hd ? (r[0] + 2) & ~1 : r[0], y0 = hd ? (r[1] + 2) & ~1 : r[1], x1 = r[2] - s, y1 = r[3] - s;
@@ -56,6 +56,12 @@
         for (let x = x0; x < x1; x += s, i += s) {
           const zc = Z[i]; if (zc > dm || zc < dn) continue;
           const t = zc * 1.3 + 0.15;
+          if (F9) {   // fndP9: same three neighbours in the same order, no per-pixel array (pixel-identical)
+            let j = i - ws; if (Z[j] > t && ST[j] !== tg) { ST[j] = tg; dark(P32, j, K); if (hd) { dark(P32, j + 1, K); dark(P32, j + w, K); dark(P32, j + w + 1, K); } }
+            j = i - s; if (Z[j] > t && ST[j] !== tg) { ST[j] = tg; dark(P32, j, K); if (hd) { dark(P32, j + 1, K); dark(P32, j + w, K); dark(P32, j + w + 1, K); } }
+            j = i + s; if (Z[j] > t && ST[j] !== tg) { ST[j] = tg; dark(P32, j, K); if (hd) { dark(P32, j + 1, K); dark(P32, j + w, K); dark(P32, j + w + 1, K); } }
+            continue;
+          }
           for (const j of [i - ws, i - s, i + s]) {
             if (Z[j] <= t || ST[j] === tg) continue;
             ST[j] = tg; dark(P32, j, K);
