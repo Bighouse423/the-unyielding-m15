@@ -52,6 +52,11 @@
   const TH = new Set(['thrust', 'lunge', 'charge', 'pounce', 'gore', 'bite']), SW = new Set(['sweep', 'cleave', 'reap', 'claw', 'rend', 'blades']),
     PL = new Set(['plunge', 'slam', 'stomp', 'swoop']), CA = new Set(['bats', 'spikes', 'wave', 'mist', 'cast', 'volley', 'blink', 'hands', 'breath', 'stone', 'drain', 'raise', 'toll', 'gust', 'venom', 'storm']);
   const KIND = a => TH.has(a) ? 'th' : SW.has(a) ? 'sw' : PL.has(a) ? 'pl' : CA.has(a) ? 'ca' : null;   // 'combo' stays fndM7's
+  // fndM9 (?fndM9=0): floor bosses (their attack sits in e.m20a.k) and the attack names fndM8 left on the plain frame
+  const TH9 = new Set(['charge', 'lane']), SW9 = new Set(['swing']), PL9 = new Set(['submerge', 'drop', 'rubble']),
+    CA9 = new Set(['rain', 'ring', 'summon', 'traps', 'volley', 'spit', 'spears', 'skulls', 'nova', 'erupt', 'brood', 'howl', 'guards', 'whelps', 'throw']);
+  const KIND9 = a => TH9.has(a) ? 'th' : SW9.has(a) ? 'sw' : PL9.has(a) ? 'pl' : CA9.has(a) ? 'ca' : null;
+  const kindOf = e => { const k = KIND(e.atk); if (k || !(window.FNDM9 && FNDM9.on)) return k; const a = e.atk || (e.m20a && e.m20a.k); const k9 = KIND(a) || KIND9(a); if (k9) FNDM9.n[k9] = (FNDM9.n[k9] || 0) + 1; return k9; };
   function build(name) {
     const t = Engine.tex[name]; if (!t || t.w < 12 || t.h < 12) { M.frames[name] = { none: 1 }; return; }
     const A = anat(t, { hip: 0.6, body: 0.2 }); if (A.bh < 10 || A.bw < 6) { M.frames[name] = { none: 1 }; return; }
@@ -80,12 +85,12 @@
       try {
         if (!v || !e || !e.d || e.dead || !e.d.spr || !isBoss(e)) return v;
         const st = e.state; if (st !== 'windup' && st !== 'strike') return v;
-        const kd = KIND(e.atk); if (!kd) return v;
+        const kd = kindOf(e); if (!kd) return v;
         const nm = e.d.spr, F = M.frames[nm]; if (!F) { want(nm); return v; } if (F.none) return v;
         const F6 = window.FNDF6 && FNDF6.frames && FNDF6.frames[nm], F7 = window.FNDM7 && FNDM7.frames && FNDM7.frames[nm];
         let curK = null, src = null;
         if (v.tex !== nm) { for (const [tag, FF] of [['f6', F6], ['m7', F7]]) { if (!FF) continue; const k = Object.keys(FF).find(k => FF[k] && FF[k].n === v.tex); if (k) { curK = k; src = FF[k]; break; } } if (!curK) return v; }
-        if (curK && (curK.startsWith('a1h') || curK.startsWith('a2h'))) return v;   // keep fndM7's in-between first moments
+        if (curK && (curK.startsWith('a1h') || curK.startsWith('a2h')) && !(window.FNDM9 && FNDM9.on && window.M20 && M20.FL && M20.FL.boss === e)) return v;   // fndM9: floor bosses hold fndM7's in-between frame the whole windup, so they take the attack pose   // keep fndM7's in-between first moments
         const side = curK ? curK.slice(-1) : ((e.side || 1) * (v.flip ? -1 : 1) > 0 ? 'R' : 'L');
         let k = null;
         if (kd === 'th' || kd === 'sw') k = kd + (st === 'windup' ? 'W' : 'S') + side;
