@@ -248,6 +248,7 @@ function renderWorld(cam) {
   const skyH = skyT.h || 128, skyO = skyH + 22, skyM = skyH - 1, OW = OPENW;
   const _cstep = (window.M21E && M21E.stride) ? (M21E.stride() | 0) : 1;
   const cstep = (_cstep === 2 || _cstep === 3) ? _cstep : 1;
+  const F8 = !!(window.FNDP8 && FNDP8.on && RK > 1), F8D = F8 ? FNDP8.far : 1e9;   // fndP8: far floor/ceiling rows at half vertical resolution in HD (?fndP8=0 -> false = as before)
   for (let col = 0; col < EW; col += cstep) {
     const camX = (col + 0.5 - EW / 2) / EP;
     const rdx = dx - dy * camX, rdy = dy + dx * camX;
@@ -274,6 +275,7 @@ function renderWorld(cam) {
           for (let r = r0; r < r1; r++) {
             let dist = (eye - f) * EP / (r + 0.5 - hor);
             if (dist < d0) dist = d0; if (dist > d1) dist = d1;
+            if (F8 && (r & 1) && r > r0 && dist > F8D) { const ix = r * EW + col; PIX[ix] = PIX[ix - EW]; ZB[ix] = dist; continue; }
             const wx = cam.x + rdx * dist, wy = cam.y + rdy * dist;
             let fx = wx - mx, fy = wy - my; if (fx < 0) fx = 0; if (fx > 0.999) fx = 0.999; if (fy < 0) fy = 0; if (fy > 0.999) fy = 0.999;
             let tu = (fx * 64) | 0, tv = (fy * 64) | 0;
@@ -321,6 +323,7 @@ function renderWorld(cam) {
             for (let r = r0; r < r1; r++) {
               let dist = (c - eye) * EP / (hor - (r + 0.5));
               if (dist < d0) dist = d0; if (dist > d1) dist = d1;
+              if (F8 && (r & 1) && r > r0 && dist > F8D) { const ix = r * EW + col; PIX[ix] = PIX[ix - EW]; ZB[ix] = dist; continue; }
               const wx = cam.x + rdx * dist, wy = cam.y + rdy * dist;
               const tu = ((wx - Math.floor(wx)) * 64) | 0, tv = ((wy - Math.floor(wy)) * 64) | 0;
               const p = td[tv * 64 + tu];
