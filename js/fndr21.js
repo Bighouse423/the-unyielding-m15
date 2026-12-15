@@ -10,8 +10,8 @@
 (function () {
   const Q = location.search || '', z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q);
   const off = z('fndS21') || z('fndR21');
-  const M = window.FNDR21 = { v: 'fndR21c', on: !off, foes: {}, n: {}, err: [], built: [], ms: 0, kb: 0, fr: {} };
-  M.st = () => ({ v: M.v, on: M.on, foes: Object.assign({}, M.foes), n: Object.assign({}, M.n), err: M.err.slice(), built: M.built.slice(), ms: Math.round(M.ms), kb: Math.round(M.kb) });
+  const M = window.FNDR21 = { v: 'fndR23a', on: !off, foes: {}, n: {}, err: [], built: [], ms: 0, kb: 0, fr: {} };
+  M.st = () => ({ auto: M.auto ? { on: M.auto.on, built: M.auto.built.slice(), q: M.auto.q.length } : null, v: M.v, on: M.on, foes: Object.assign({}, M.foes), n: Object.assign({}, M.n), err: M.err.slice(), built: M.built.slice(), ms: Math.round(M.ms), kb: Math.round(M.kb) });
   if (off) return;
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; }, fail = (w, e) => { if (M.err.length < 12) M.err.push(w + ': ' + String(e && e.message || e)); };
   const TAU = Math.PI * 2, WN = 12;   // 12-step walk / flap cycle
@@ -335,6 +335,106 @@
     return F;
   }
   const FR = {};
+  // ===== fndR23 (fndS23 round, owner pt730u "for every single enemy"): auto-rig for every other regular foe.
+  //   ?fndS23=0 / ?fndR23=0  off = fndS21a exactly   ?fndR23_<type>=0  one foe off
+  // Parts come from the sprite's own anatomy (bounds, hip line, centre of mass): head, two arms, two legs (bipeds); head + four leg
+  // bands (wide quadrupeds); two wings (flyers). The side carrying more mass is the weapon arm: it gets the overhead chop, the other
+  // arm guards. Baked lazily, one foe type per tick, as soon as that type exists on the current level (not when first seen).
+  const offA = z('fndS23') || z('fndR23'); M.auto = { on: !offA, built: [], q: [], skip: {} };
+  function autoRig(type, t) {
+    const W = t.w, H = t.h, d = t.d; let top = H, bot = -1, l = W, r = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((d[y * W + x] >>> 24) > 24) { if (y < top) top = y; if (y > bot) bot = y; if (x < l) l = x; if (x > r) r = x; }
+    if (bot - top < 16 || r - l < 10) return null;
+    const bh = bot - top, bw = r - l, def = EDEF[type] || {};
+    let sx = 0, n = 0; for (let y = top; y <= bot; y++) for (let x = 0; x < W; x++) if ((d[y * W + x] >>> 24) > 24) { sx += x; n++; }
+    const cx = n ? sx / n : (l + r) / 2, R = { spr: def.spr, W, H, pad: { x: Math.round(W * 0.28), t: Math.round(H * 0.2), b: def.fly ? Math.round(H * 0.1) : 0 }, auto: 1 };
+    const kind = def.fly ? 'fly' : bw > bh * 1.15 ? 'quad' : 'biped';
+    if (kind === 'fly') {
+      const wl = l + bw * 0.3, wr = r - bw * 0.3, wy = top + bh * 0.75;
+      R.parts = { torso: { piv: [cx, top + bh * 0.6], has: () => true },
+        wingL: { piv: [wl + 1, top + bh * 0.35], par: 'torso', has: (x, y, m) => x <= wl + m && y <= wy },
+        wingR: { piv: [wr - 1, top + bh * 0.35], par: 'torso', has: (x, y, m) => x >= wr - m && y <= wy } };
+      R.claim = ['wingL', 'wingR', 'torso']; R.order = ['wingL', 'wingR', 'torso'];
+      R.D = { list: ['torso', 'wingL', 'wingR'], wings: ['wingL', 'wingR'], drop: bh * 0.2 };
+      R.poses = function () { const o = walk6((s, c) => ({ torso: { dy: 2 * s }, wingL: { a: -0.42 * c }, wingR: { a: 0.42 * c } })); o.idle = o.w0;
+        o.u1 = { torso: { dy: -3 }, wingL: { a: -0.55 }, wingR: { a: 0.55 } }; o.u2 = { torso: { dy: -6 }, wingL: { a: -0.85 }, wingR: { a: 0.85 } };
+        o.s1 = { torso: { dy: 0 }, wingL: { a: 0.25 }, wingR: { a: -0.25 } }; o.s2 = { torso: { dy: 5 }, wingL: { a: 0.52 }, wingR: { a: -0.52 } }; o.s3 = { torso: { dy: 7 }, wingL: { a: 0.6 }, wingR: { a: -0.6 } };
+        o.r1 = { torso: { a: 0.1, dy: 6 }, wingL: { a: 0.5 }, wingR: { a: -0.42 } }; o.h1 = { torso: { a: 0.18, dy: 2 }, wingL: { a: 0.45 }, wingR: { a: 0.15 } };
+        return death4(o, this.D); };
+      return R;
+    }
+    if (kind === 'quad') {   // side-on beast: head at the end with the higher top, four leg bands under the belly
+      let mL = 0, mR = 0; for (let y = top; y < top + bh * 0.3; y++) for (let x = 0; x < W; x++) if ((d[y * W + x] >>> 24) > 24) { if (x < cx) mL++; else mR++; }
+      const f = mL >= mR ? -1 : 1, hip = top + bh * 0.62, hx = f < 0 ? l + bw * 0.3 : r - bw * 0.3, q = bw / 4;
+      const band = i => (x, y, m) => y >= hip - m && x >= l + q * i - (i ? m : 0) && x < l + q * (i + 1) + (i < 3 ? m : 0);
+      R.parts = { torso: { piv: [cx, hip], has: () => true }, head: { piv: [hx, top + bh * 0.45], par: 'torso', has: (x, y, m) => y < hip && (f < 0 ? x <= hx + m : x >= hx - m) } };
+      for (let i = 0; i < 4; i++) R.parts['leg' + i] = { piv: [l + q * (i + 0.5), hip], join: 'torso', has: band(i) };
+      R.claim = ['head', 'leg0', 'leg1', 'leg2', 'leg3', 'torso']; R.order = ['leg1', 'leg3', 'torso', 'leg0', 'leg2', 'head'];
+      R.D = { list: ['torso', 'head', 'leg0', 'leg1', 'leg2', 'leg3'], drop: bh * 0.22 };
+      R.poses = function () {
+        const o = walk6((s, c, lA, lB) => { const bob = 1.5 - Math.abs(c) * 1.5; return { torso: { dy: -bob }, head: { a: 0.04 * s, dy: bob * 0.5 },
+          leg0: { a: 0.25 * s, dy: -3 * lA }, leg3: { a: 0.25 * s, dy: -3 * lA }, leg1: { a: -0.25 * s, dy: -3 * lB }, leg2: { a: -0.25 * s, dy: -3 * lB } }; });
+        o.idle = { torso: { dy: 1 }, head: { a: 0.04 * f, dy: 1 } };
+        // POUNCE (straight-in lane): sinks back on the haunches, head drawn in low; launches forward; lands low, head down (punish)
+        o.u1 = { torso: { dx: -3 * f, dy: 3 }, head: { dx: -2 * f, dy: 3, a: -0.08 * f }, leg0: { a: -0.12 }, leg1: { a: -0.12 }, leg2: { a: 0.12 }, leg3: { a: 0.12 } };
+        o.u2 = { torso: { dx: -6 * f, dy: 6 }, head: { dx: -4 * f, dy: 5, a: -0.16 * f }, leg0: { a: -0.25 }, leg1: { a: -0.25 }, leg2: { a: 0.25 }, leg3: { a: 0.25 } };
+        o.s1 = { torso: { dx: 4 * f, dy: -4 }, head: { dx: 3 * f, dy: -3, a: 0.1 * f }, leg0: { a: 0.3 * f }, leg1: { a: 0.3 * f }, leg2: { a: -0.3 * f }, leg3: { a: -0.3 * f } };
+        o.s2 = { torso: { dx: 8 * f, dy: -2 }, head: { dx: 5 * f, dy: 0, a: 0.18 * f }, leg0: { a: 0.4 * f }, leg1: { a: 0.3 * f }, leg2: { a: -0.4 * f }, leg3: { a: -0.3 * f } };
+        o.s3 = { torso: { dx: 9 * f, dy: 3 }, head: { dx: 6 * f, dy: 4, a: 0.12 * f }, leg0: { a: 0.2 * f }, leg3: { a: -0.2 * f } };
+        o.r1 = { torso: { dx: 5 * f, dy: 5 }, head: { dx: 3 * f, dy: 7, a: 0.2 * f } };
+        o.h1 = { torso: { dx: -3 * f, dy: 2, a: -0.06 * f }, head: { dx: -3 * f, a: -0.25 * f }, leg0: { a: -0.1 }, leg3: { a: 0.1 } };
+        return death4(o, this.D); };
+      return R;
+    }
+    // biped
+    const hip = top + bh * 0.58, ch = 0.2 * bw, shY = top + bh * 0.25, neck = top + bh * 0.2;
+    let tx = 0, tn = 0; for (let y = top; y < neck; y++) for (let x = 0; x < W; x++) if ((d[y * W + x] >>> 24) > 24) { tx += x; tn++; }
+    const hx = tn ? tx / tn : cx; let mL = 0, mR = 0;
+    let tL = H, tR = H;   // weapon side = the outer side whose pixels reach highest (a raised blade/mace beats a shield's bulk)
+    for (let y = top; y < bot; y++) for (let x = 0; x < W; x++) if ((d[y * W + x] >>> 24) > 24) { if (x < cx - ch * 1.3) { mL++; if (y < tL) tL = y; } else if (x > cx + ch * 1.3) { mR++; if (y < tR) tR = y; } }
+    const D = Math.abs(tL - tR) > bh * 0.06 ? (tR < tL ? 1 : -1) : (mR >= mL ? 1 : -1);
+    R.parts = {
+      legL: { piv: [cx - bw * 0.1, hip], join: 'torso', has: (x, y, m) => y >= hip - m && x < cx && x >= cx - ch * 1.6 },
+      legR: { piv: [cx + bw * 0.1, hip], join: 'torso', has: (x, y, m) => y >= hip - m && x >= cx && x <= cx + ch * 1.6 },
+      torso: { piv: [cx, hip], has: () => true },
+      head: { piv: [hx, neck], par: 'torso', has: (x, y, m) => y <= neck + m && Math.abs(x - hx) <= bw * 0.24 },
+      armL: { piv: [cx - ch, shY], par: 'torso', has: (x, y, m) => x <= cx - ch + m && y >= shY - m && y < hip + bh * 0.2 },
+      armR: { piv: [cx + ch, shY], par: 'torso', has: (x, y, m) => x >= cx + ch - m && y >= shY - m && y < hip + bh * 0.2 } };
+    R.claim = ['head', 'armL', 'armR', 'legL', 'legR', 'torso']; R.order = ['legL', 'legR', 'torso', 'head', D > 0 ? 'armL' : 'armR', D > 0 ? 'armR' : 'armL'];
+    R.D = { list: ['legL', 'legR', 'torso', 'head', 'armL', 'armR'], armsL: ['armL'], armsR: ['armR'], legsL: ['legL'], legsR: ['legR'], drop: bh * 0.18 };
+    R.heavy = { u2: 1, s1: 1, s3: 1 };
+    const W_ = D > 0 ? 'armR' : 'armL', O_ = D > 0 ? 'armL' : 'armR', sg = D > 0 ? -1 : 1;   // sg: sign that raises the weapon arm outward/up
+    R.poses = function () {
+      const o = walk6((s, c, lL, lR) => { const bob = 1.5 - Math.abs(c) * 1.5; return { torso: { dy: -bob, dx: 0.6 * s }, head: { a: 0.04 * s },
+        legL: { a: -0.14 * s, dy: -3 * lL - bob, sy: 1 - 0.06 * lL }, legR: { a: -0.14 * s, dy: -3 * lR - bob, sy: 1 - 0.06 * lR }, armL: { a: 0.18 * s }, armR: { a: 0.18 * s } }; });
+      o.idle = { torso: { dy: 1 }, head: { a: 0.04 } };
+      const P = (wa, oa, ta, tdy, hdy, la) => { const q = { torso: { a: ta, dy: tdy }, head: { a: ta * 1.4, dy: hdy } }; q[W_] = { a: wa }; q[O_] = { a: oa }; q.legL = { a: la }; q.legR = { a: -la }; return q; };
+      // OVERHEAD CHOP (vertical lane) with the weapon arm; off arm braces. Ends doubled over, guard down (punish)
+      o.u1 = P(sg * 1.2, -sg * 0.15, sg * 0.04, -1, -1, 0.06);
+      o.u2 = P(sg * 2.5, -sg * 0.3, sg * 0.07, -3, -2, 0.12);
+      o.s1 = P(sg * 1.8, -sg * 0.15, 0, -2, 0, 0.12);
+      o.s2 = P(-sg * 0.1, sg * 0.1, -sg * 0.05, 3, 2, 0.16);
+      o.s3 = P(-sg * 0.5, sg * 0.25, -sg * 0.07, 6, 3, 0.2);
+      o.r1 = P(-sg * 0.4, sg * 0.45, -sg * 0.06, 5, 4, 0.16);
+      o.h1 = { torso: { a: -sg * 0.07, dy: 2 }, head: { a: -sg * 0.22 }, armL: { a: 0.4 }, armR: { a: -0.4 }, legL: { a: 0.06 }, legR: { a: -0.06 } };
+      return death4(o, this.D); };
+    return R;
+  }
+  const autoQ = M.auto.q, autoWant = type => {
+    if (!M.auto.on || M.auto.skip[type] || RIG[type] || autoQ.includes(type)) return;
+    const def = EDEF[type]; if (!def || def.boss || !def.spr || FR[def.spr] || z('fndR23_' + type)) { M.auto.skip[type] = 1; return; }
+    autoQ.push(type); if (autoQ.length === 1) setTimeout(autoPump, 30);
+  };
+  function autoPump() {
+    const type = autoQ[0]; if (!type) return;
+    try { const def = EDEF[type], t = Engine.tex[def.spr];
+      if (t && t.d) { const R = autoRig(type, t); if (R) { const t0 = performance.now(); FR[def.spr] = bake(R, t); M.ms += performance.now() - t0; M.auto.built.push(type); M.fr[type] = Object.keys(FR[def.spr]).length; } M.auto.skip[type] = 1; }
+      else M.auto.skip[type] = 1;
+    } catch (er) { fail('auto ' + type, er); M.auto.skip[type] = 1; }
+    autoQ.shift(); if (autoQ.length) setTimeout(autoPump, 80);
+  }
+  // queue every type on the current level shortly after it is built (spreads the bake before the foes are met)
+  setInterval(() => { try { if (M.auto.on && typeof G !== 'undefined' && G.enemies) for (const e of G.enemies) if (e && e.type && !(e.d && e.d.boss)) autoWant(e.type); } catch (er) { } }, 1500);
   function build() {
     if (typeof Engine === 'undefined' || !Engine.tex || typeof EDEF === 'undefined') return false;
     for (const f of Object.keys(RIG)) { const t = Engine.tex[RIG[f].spr]; if (M.foes[f] && (!t || !t.d)) return false; }
@@ -381,7 +481,7 @@
       let v; try { v = _ev.apply(this, arguments); } finally { if (rig && G) G.bypass = b0; }
       try {
         if (!v || !e || !e.d || e.d.boss) return v;
-        const F = FR[e.d.spr]; if (!F) return v;
+        const F = FR[e.d.spr]; if (!F) { autoWant(e.type); return v; }
         if (e.dead) {   // collapse: the rig's slack fall carries the motion (size from pixel scale, code squash dropped like fndI)
           if (e.deathType !== 'collapse' || !F.d1) return v;
           const dt = e.deathT || 0, f = dt < 0.15 ? F.d1 : dt < 0.32 ? F.d2 : dt < 0.55 ? F.d3 : F.d4;
