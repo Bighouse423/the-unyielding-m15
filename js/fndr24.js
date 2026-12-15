@@ -547,7 +547,7 @@
     if (t.w !== R.W || t.h !== R.H) { JOBS[type] = { dead: 1 }; fail('size ' + type, t.w + 'x' + t.h); return; }
     JOBS[type] = { type, C: null, keys: null, t0: performance.now() }; Q_.push(type); if (Q_.length === 1) setTimeout(pump, 40);
   }
-  function pump() {
+  function step() {
     const type = Q_[0]; if (!type) return; const J = JOBS[type];
     const t0 = performance.now();
     try {
@@ -558,9 +558,9 @@
         if (!J.keys.length) { M.built[type] = Math.round(performance.now() - J.t0); J.done = 1; Q_.shift(); J.C.poses = null; } }
     } catch (er) { fail('bake ' + type, er); if (J) J.dead = 1; Q_.shift(); }
     M.ms += performance.now() - t0; M.maxSlice = Math.max(M.maxSlice || 0, Math.round(performance.now() - t0));
-    if (Q_.length) setTimeout(pump, 24);
   }
-  M.api = { prep, bakeGen, RIG, FR, JOBS };   // fndS25 (fndW25) reads these; no behaviour change
+  function pump() { step(); if (Q_.length) setTimeout(pump, 24); }   // fndS27: body split out as step() so fndX27 can pre-bake at level load; same behaviour
+  M.api = { prep, bakeGen, RIG, FR, JOBS, want, step, Q_ };   // fndS25 (fndW25) reads these; no behaviour change
   M._want = t => { want(t); if (JOBS[t]) JOBS[t].pin = 1; };
   function free(type) {
     const J = JOBS[type]; if (!J) return; if (J.C) for (const n of J.C.names) delete Engine.tex[n];

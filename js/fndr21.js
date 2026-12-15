@@ -425,17 +425,48 @@
     const def = EDEF[type]; if (!def || def.boss || !def.spr || FR[def.spr] || z('fndR23_' + type)) { M.auto.skip[type] = 1; return; }
     autoQ.push(type); if (autoQ.length === 1) setTimeout(autoPump, 30);
   };
-  function autoPump() {
+  function autoStep() {
     const type = autoQ[0]; if (!type) return;
     try { const def = EDEF[type], t = Engine.tex[def.spr];
       if (t && t.d) { const R = autoRig(type, t); if (R) { const t0 = performance.now(); FR[def.spr] = bake(R, t); M.ms += performance.now() - t0; M.auto.built.push(type); M.fr[type] = Object.keys(FR[def.spr]).length; } M.auto.skip[type] = 1; }
       else M.auto.skip[type] = 1;
     } catch (er) { fail('auto ' + type, er); M.auto.skip[type] = 1; }
-    autoQ.shift(); if (autoQ.length) setTimeout(autoPump, 80);
+    autoQ.shift();
   }
+  function autoPump() { autoStep(); if (autoQ.length) setTimeout(autoPump, 80); }   // fndS27: body split out (pre-bake); same behaviour
   // queue every type on the current level shortly after it is built (spreads the bake before the foes are met)
   setInterval(() => { try { if (M.auto.on && typeof G !== 'undefined' && G.enemies) for (const e of G.enemies) if (e && e.type && !(e.d && e.d.boss)) autoWant(e.type); } catch (er) { } }, 1500);
-  M.api = { bake, RIG, FR, autoRig };   // fndS25 (fndW25) reads these; no behaviour change
+  // fndS27 (fndX27rig): azombie gets rigged legs (the mound stays put), (imp arm rig tried and dropped: its claws share pixels with the wings). ?fndS27=0 / ?fndX27rig=0 = the fndS26a rigs
+  if (!z('fndS27') && !z('fndX27rig')) {
+    RIG.azombie = {
+      spr: 's_azombie', W: 102, H: 143, pad: { x: 26, t: 20, b: 0 }, heavy: { u2: 1, s3: 1, r1: 1 },
+      parts: {
+        base: { piv: [50, 128], has: (x, y) => x >= 22 && (y >= 130 || (y >= 118 && (x < 29 || x > 80))) },
+        legL: { piv: [40, 88], join: 'torso', has: (x, y, m) => y >= 88 - m && y < 130 && x >= 27 && x < 52 },
+        legR: { piv: [64, 88], join: 'torso', has: (x, y, m) => y >= 92 - m && y < 130 && x >= 52 && x < 82 },
+        torso: { piv: [50, 112], has: () => true },
+        head: { piv: [40, 28], par: 'torso', has: (x, y, m) => y <= 27 + m && x >= 26 && x <= 54 },
+        armL: { piv: [30, 38], par: 'torso', has: (x, y, m) => x <= 31 + m && y >= 36 - m && (x < 22 || (x < 29 && y >= 100 && y < 132) || (y < 118 && (x < 27 || y < 90))) },
+        armR: { piv: [70, 36], par: 'torso', has: (x, y, m) => x >= 68 - m && y >= 32 - m && y < 112 && (y < 92 || x >= 80) }
+      },
+      claim: ['armL', 'base', 'head', 'armR', 'legL', 'legR', 'torso'], order: ['base', 'legL', 'legR', 'torso', 'head', 'armR', 'armL'],
+      D: { list: ['base', 'legL', 'legR', 'torso', 'head', 'armL', 'armR'], armsL: ['armL'], armsR: ['armR'], legsL: ['legL'], legsR: ['legR'], drop: 26 },
+      poses() {
+        const o = walk6((s, c, lL, lR) => ({ torso: { a: 0.05 * s, dy: -Math.abs(c) * 1.2 }, head: { a: 0.08 * s }, armL: { a: 0.22 * s }, armR: { a: 0.2 * s },
+          legL: { a: -0.07 * s, dy: -0.8 * lL }, legR: { a: -0.07 * s, dy: -0.5 * lR } }));
+        o.idle = { torso: { a: 0.02 }, head: { a: -0.08 }, armL: { a: 0.05 }, armR: { a: -0.04 } };
+        o.u1 = { torso: { a: 0.08, dx: -2 }, head: { a: 0.12 }, armL: { a: 1.0 }, armR: { a: -0.3 }, legL: { a: 0.04 }, legR: { a: -0.05 } };
+        o.u2 = { torso: { a: 0.16, dx: -4, dy: 1 }, head: { a: 0.2 }, armL: { a: 1.75 }, armR: { a: -0.55 }, legL: { a: 0.07 }, legR: { a: -0.08 } };
+        o.s1 = { torso: { a: 0.08, dx: -2 }, head: { a: 0.08 }, armL: { a: 1.2 }, armR: { a: -0.35 }, legL: { a: 0.05 }, legR: { a: -0.05 } };
+        o.s2 = { torso: { a: -0.12, dx: 2, dy: 2 }, head: { a: -0.1 }, armL: { a: -0.4 }, armR: { a: 0.25 }, legL: { a: 0.08 }, legR: { a: -0.08 } };
+        o.s3 = { torso: { a: -0.2, dx: 4, dy: 3 }, head: { a: -0.18 }, armL: { a: -1.05 }, armR: { a: 0.4 }, legL: { a: 0.1 }, legR: { a: -0.1 } };
+        o.r1 = { torso: { a: -0.14, dx: 3, dy: 5 }, head: { a: -0.25, dy: 3 }, armL: { a: -0.8 }, armR: { a: 0.5 }, legL: { a: 0.08 }, legR: { a: -0.06 } };
+        o.h1 = { torso: { a: 0.08, dy: 2 }, head: { a: 0.25, dy: 1 }, armL: { a: 0.45 }, armR: { a: -0.5 }, legL: { a: -0.05 }, legR: { a: 0.05 } };
+        return death4(o, this.D);
+      }
+    };
+  }
+  M.api = { bake, RIG, FR, autoRig, autoWant, autoStep, autoQ };   // fndS25 (fndW25) reads these; no behaviour change
   function build() {
     if (typeof Engine === 'undefined' || !Engine.tex || typeof EDEF === 'undefined') return false;
     for (const f of Object.keys(RIG)) { const t = Engine.tex[RIG[f].spr]; if (M.foes[f] && (!t || !t.d)) return false; }

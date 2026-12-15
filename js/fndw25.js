@@ -106,7 +106,7 @@
     JOB[type] = { type, R2, g, t, keys: Object.keys(poses), poses, F: {}, names: [], t0: performance.now(), boss: g.boss };
     Q_.push(type); if (Q_.length === 1) setTimeout(pump, 30);
   }
-  function pump() {
+  function step() {
     const type = Q_[0]; if (!type) return; const J = JOB[type], t0 = performance.now();
     try {
       if (!J) Q_.shift();
@@ -121,8 +121,8 @@
         M.kb[type] = Math.round(J.names.reduce((s, n) => s + (Engine.tex[n] ? Engine.tex[n].d.length * 4 / 1024 : 0), 0)); J.done = 1; Q_.shift(); if (J.C) J.C.poses = null; }
     } catch (er) { fail('bake ' + type, er); if (J) J.dead = 1; Q_.shift(); }
     const dt = performance.now() - t0; M.ms += dt; M.maxSlice = Math.max(M.maxSlice, Math.round(dt));
-    if (Q_.length) setTimeout(pump, 30);
   }
+  function pump() { step(); if (Q_.length) setTimeout(pump, 30); }   // fndS27: body split out as step() so fndX27 can pre-bake at level load; same behaviour
   function free(type) { const J = JOB[type]; if (J) for (const n of J.names) delete Engine.tex[n]; delete MINE[type]; delete JOB[type]; const i = Q_.indexOf(type); if (i >= 0) Q_.splice(i, 1); M.freed.push(type); M.fr[type] = 0; delete M.built[type]; }
   setInterval(() => { try {
     if (typeof G === 'undefined' || !G.enemies || typeof Engine === 'undefined' || !Engine.tex) return;
@@ -130,7 +130,8 @@
     for (const t in here) want(t);
     for (const t in JOB) { const J = JOB[t]; if (!J.boss || J.pin) continue; if (!here[t]) { J.gone = (J.gone || 0) + 1; if (J.gone > 4) free(t); } else J.gone = 0; }
   } catch (er) { fail('tick', er); } }, 1000);
-  M._want = t => { want(t); if (JOB[t]) JOB[t].pin = 1; };   // harness only
+  M._want = t => { want(t); if (JOB[t]) JOB[t].pin = 1; };
+  M.api = { want, step, Q_, JOB };   // fndS27 (fndX27) pre-bake; no behaviour change   // harness only
   // ---- size of whatever frame the layers underneath chose (to keep their scale / squash)
   const SC = {};
   function scaleOf(e, v) {
