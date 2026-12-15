@@ -560,6 +560,7 @@
     M.ms += performance.now() - t0; M.maxSlice = Math.max(M.maxSlice || 0, Math.round(performance.now() - t0));
     if (Q_.length) setTimeout(pump, 24);
   }
+  M.api = { prep, bakeGen, RIG, FR, JOBS };   // fndS25 (fndW25) reads these; no behaviour change
   M._want = t => { want(t); if (JOBS[t]) JOBS[t].pin = 1; };
   function free(type) {
     const J = JOBS[type]; if (!J) return; if (J.C) for (const n of J.C.names) delete Engine.tex[n];

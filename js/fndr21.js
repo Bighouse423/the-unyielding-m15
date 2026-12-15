@@ -435,6 +435,7 @@
   }
   // queue every type on the current level shortly after it is built (spreads the bake before the foes are met)
   setInterval(() => { try { if (M.auto.on && typeof G !== 'undefined' && G.enemies) for (const e of G.enemies) if (e && e.type && !(e.d && e.d.boss)) autoWant(e.type); } catch (er) { } }, 1500);
+  M.api = { bake, RIG, FR, autoRig };   // fndS25 (fndW25) reads these; no behaviour change
   function build() {
     if (typeof Engine === 'undefined' || !Engine.tex || typeof EDEF === 'undefined') return false;
     for (const f of Object.keys(RIG)) { const t = Engine.tex[RIG[f].spr]; if (M.foes[f] && (!t || !t.d)) return false; }
