@@ -197,12 +197,15 @@
     }
   }
   const V_st = () => st();
-  function open(r) { const i = r.door; SOLID[i] = 0; FH[i] = r.f0; r.state = 2; SFX.play('door'); SFX.play('secret', 0.6); say('THE CRYPT IS QUIET', 'The door grinds open.', '#a0c0ff', 2.4); give(r, 6 + st(), 'vial'); cnt('cryptDone'); }
+  const S30F = k => !/[?&]fndS30=0(&|$)/.test(location.search) && !new RegExp('[?&]fndS30' + k + '=0(&|$)').test(location.search);
+  const S30CHAP = S30F('chapel'), S30CRYPT = S30F('crypt');   // fndS30: chapel heal 15% / one crypt boon pick per run (?fndS30=0 = fndS27a)
+  const s30crypt = () => { try { const E = RUN.exp; if (!S30CRYPT || !E || E.seed !== RUN.seed || E.s30crypt || !(window.PICK && PICK.fnd30crypt)) return false; E.s30crypt = 1; return true; } catch (e) { return false; } };
+  function open(r) { const i = r.door; SOLID[i] = 0; FH[i] = r.f0; r.state = 2; SFX.play('door'); SFX.play('secret', 0.6); say('THE CRYPT IS QUIET', 'The door grinds open.', '#a0c0ff', 2.4); give(r, 6 + st(), s30crypt() ? 'fnd30crypt' : 'vial'); cnt('cryptDone'); }
   function chapel(r, dt, inside) {
     if (r.state >= 2 || !inside) { r.t = 0; return; }
     const d = Math.hypot(P.x - r.candle[0], P.y - r.candle[1]), still = Math.hypot(P.vx || 0, P.vy || 0) < 0.4;
     if (d < 1.6 && still) { r.t += dt; if (Math.random() < dt * 10) addP({ k: 'ember', x: r.candle[0], y: r.candle[1], z: r.f0 + 0.5, vx: 0, vy: 0, vz: 0.6, size: 0.04, col: RGB(255, 200, 120), life: 0.6 }); } else r.t = Math.max(0, r.t - dt * 2);
-    if (r.t > 1.5) { r.state = 2; const h = Math.round(P.maxhp * 0.3); P.hp = Math.min(P.maxhp, P.hp + h); const Lr = LORE[st()] || LORE[1]; M.card = { a: Lr[0], b: Lr[1], c: '#ffe0a0', t0: G.t, dur: 7 }; SFX.play('secret', 0.4); dmgNumP('+' + h); cnt('chapelDone'); }
+    if (r.t > 1.5) { r.state = 2; const h = Math.round(P.maxhp * (S30CHAP ? 0.15 : 0.3)); P.hp = Math.min(P.maxhp, P.hp + h); const Lr = LORE[st()] || LORE[1]; M.card = { a: Lr[0], b: Lr[1], c: '#ffe0a0', t0: G.t, dur: 7 }; SFX.play('secret', 0.4); dmgNumP('+' + h); cnt('chapelDone'); }
   }
   function dmgNumP(s) { try { dmgNum(P.x + Math.cos(P.ang), P.y + Math.sin(P.ang), P.z + 1.2, s, '#ff8090'); } catch (e) { } }
   function reliq(r, dt) {

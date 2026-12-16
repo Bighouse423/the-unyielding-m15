@@ -98,6 +98,7 @@
       ['ARMS', wpnName(), '#ffffff'], ['BEST MULTI-KILL', s.best >= 2 ? s.best + ' FOES' : '-', '#ffc040'], ['HEAVY HITS', String(s.heavy), '#ffd060'],
       ['WARDS BROKEN', String(s.wards), '#80e8ff'], ['THIEVES CAUGHT', s.thief + (s.thiefLost ? '   (' + s.thiefLost + ' got away)' : ''), '#ffd860'],
       ['BLOOD PACTS', String(s.pacts), '#ff6070'], ['WRATH ORBS', String(s.wraths), '#ff8090'], ['SOULS FOUND', String(RUN.m10souls || 0), '#d8c0ff'],
+      ...((window.FNDS30 && FNDS30.bestRow) ? [FNDS30.bestRow()] : []),   // fndS30 style: the run's best style rank
     ];
     let y = 36; for (const [k, v, c] of rows) { text(ctx, k, 196, y, '#f0c040', 'right'); fitBlock(ctx, v, 206, y, W - 260, 9, c, 'left'); y += 11; }
     // per-stage strip: kills (bar) + time
