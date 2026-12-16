@@ -122,6 +122,36 @@
     const a = Math.atan2(dy, dx) - P.ang; return { dist, pan: Math.max(-0.85, Math.min(0.85, Math.sin(a) * Math.min(1, dist / 1.5))), behind: Math.cos(a) < 0 };
   }
   const RANGE = 13;
+  // ---- fndS28a: quiet the constant background rattle ----
+  // Measured on stage 1: bats flap on a clock (e.t) even while asleep / perched and standing still, and "idle" enemies that are really
+  // wandering play steps; with a 13-tile range this ran ~5-8 step/wing sounds per second almost everywhere.
+  //   move  ground enemies only step while actually moving (> 0.12 tiles/s, smoothed); flyers only flap while awake, or while moving.
+  //   seen  no steps from hidden (ambush) or still-rising enemies, or from enemies with no line of sight to the player.
+  //   gap   at least 0.3 s between steps of the same enemy.
+  //   dist  range 13 -> 9 tiles, steeper falloff; bone / skitter steps (the clicky, rattly ones) a bit softer.
+  // Switches: ?fndS28=0 (exactly fndS27a), ?fndS28move=0, ?fndS28seen=0, ?fndS28gap=0, ?fndS28dist=0.
+  const S28OFF = z('fndS28');
+  const K28 = { move: !S28OFF && !z('fndS28move'), seen: !S28OFF && !z('fndS28seen'), gap: !S28OFF && !z('fndS28gap'), dist: !S28OFF && !z('fndS28dist') };
+  M.s28 = { v: 'fndS28a', k: K28, n: {} };
+  const c28 = k => { M.s28.n[k] = (M.s28.n[k] || 0) + 1; };
+  const RANGE28 = K28.dist ? 9 : RANGE;
+  function gate28(e, cat, now) {
+    const dt = Math.max(0.001, (now - (e._s28t || now)) / 1000);
+    const moved = e._s28x === undefined ? 0 : Math.hypot(e.x - e._s28x, e.y - e._s28y);
+    e._s28x = e.x; e._s28y = e.y; e._s28t = now;
+    const inst = moved > 1.5 ? 0 : moved / dt;            // ignore teleports / pulls
+    e._s28sp = (e._s28sp || 0) * 0.6 + inst * 0.4;
+    if (K28.seen) {
+      if (e.hidden || (e.riseT !== undefined && e.riseT < 1)) { c28('skipHidden'); return false; }
+      try { if (typeof losTo === 'function' && !losTo(e.x, e.y, P.x, P.y)) { c28('skipLos'); return false; } } catch (er) { }
+    }
+    if (K28.move) {
+      if (cat[0] === 'wing') { if (!e.awake && e._s28sp < 0.12) { c28('skipStillWing'); return false; } }
+      else if (e._s28sp < 0.12) { c28('skipStill'); return false; }
+    }
+    if (K28.gap && e._s28last !== undefined && now - e._s28last < 300) { c28('skipGap'); return false; }
+    return true;
+  }
   const PEND = [];
   function stepTick() {
     const es = G.enemies; PEND.length = 0;
@@ -129,13 +159,14 @@
       const e = es[i]; if (!e || !e.alive || e.hidden || e.dead || !e.d) continue;
       const st = e.state, d = e.d;
       if (st !== 'chase' && st !== 'idle') { e._a26h = undefined; continue; }
-      const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy > RANGE * RANGE) { e._a26h = undefined; continue; }
+      const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy > RANGE28 * RANGE28) { e._a26h = undefined; continue; }
       const cat = catOf(e);
       let h;
       if (d.fly || cat[0] === 'ghost' && !d.boss) { if (st === 'idle' && cat[0] !== 'wing') continue; h = Math.floor((e.t || 0) * (FLYR[e.type] || 9) / TAU); }
       else h = Math.floor((e.walk || 0) * kOf(d) / Math.PI);
       if (e._a26h === undefined) { e._a26h = h; continue; }
       if (h === e._a26h) continue; e._a26h = h;
+      if (!S28OFF && !gate28(e, cat, performance.now())) continue;
       if (cat[0] === 'ghost' && RND() > 0.3) continue;
       PEND.push([dx * dx + dy * dy, e, cat]);
     }
@@ -144,10 +175,12 @@
     const t = A.ctx.currentTime; let live = 0; for (const v of VOICES) if (v.end >= t) live++;
     for (let i = 0; i < PEND.length && live < CAP; i++) {
       const [, e, cat] = PEND[i], C = CAT[cat[0]], r = rel(e);
-      const fall = Math.pow(Math.max(0, 1 - r.dist / RANGE), 1.7) / (1 + 0.04 * r.dist * r.dist);
+      const fall = K28.dist ? Math.pow(Math.max(0, 1 - r.dist / RANGE28), 2.0) / (1 + 0.08 * r.dist * r.dist) : Math.pow(Math.max(0, 1 - r.dist / RANGE), 1.7) / (1 + 0.04 * r.dist * r.dist);
+      const soft = K28.dist && (cat[0] === 'bone' || cat[0] === 'skit') ? 0.7 : 1;
       if (fall < 0.01) continue;
       const big = (e.d.boss ? 1.25 : 1);
-      if (play('a26_' + cat[0] + ((RND() * 3) | 0), C.g * fall * big, cat[1] * (0.93 + RND() * 0.14), r.pan, r.behind ? 2800 : 0)) {
+      if (play('a26_' + cat[0] + ((RND() * 3) | 0), C.g * fall * big * soft, cat[1] * (0.93 + RND() * 0.14), r.pan, r.behind ? 2800 : 0)) {
+        if (!S28OFF) e._s28last = performance.now();
         live++; cnt('step'); cnt('s_' + cat[0]);
         if (cat[0] === 'stomp' && r.dist < 7) { G.shake = Math.max(G.shake || 0, 1.6 * (1 - r.dist / 7)); cnt('shake'); }
       }
