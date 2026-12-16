@@ -49,7 +49,7 @@
     if (A) return A;
     if (typeof SFX === 'undefined' || !SFX.ctx || !SFX.master) return null;
     const c = SFX.ctx; A = { ctx: c, buf: {} };
-    A.bus = c.createGain(); A.bus.gain.value = 1; A.bus.connect(SFX.sfxBus || SFX.master);
+    A.bus = c.createGain(); A.bus.gain.value = 1; A.bus.connect(SFX.sfxBus || SFX.master); M.A = A;
     if (M.verb) {   // cheap shared SFX room bus: 4 feedback combs (delay + lowpass + gain), retuned per area; no convolver
       A.send = c.createGain(); A.send.gain.value = 0; A.hp = c.createBiquadFilter(); A.hp.type = 'highpass'; A.hp.frequency.value = 280;
       A.wet = c.createGain(); A.wet.gain.value = 0.8; A.combs = [];
@@ -59,7 +59,7 @@
         lp.type = 'lowpass'; lp.frequency.value = 4000; d.delayTime.value = 0.05 + i * 0.013; fb.gain.value = 0;
         A.hp.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(A.wet); A.combs.push({ d, lp, fb });
       }
-      A.wet.connect(SFX.out || c.destination);
+      A.wet.connect(SFX.out || c.destination); A.wetFrom = SFX.out || c.destination;
     }
     return A;
   }

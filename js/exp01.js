@@ -14,8 +14,6 @@
 (function () {
   'use strict';
   const Q = location.search, z = k => new RegExp('[?&]' + k + '=0(&|$)').test(Q);
-  const S30F = k => !/[?&]fndS30=0(&|$)/.test(location.search) && !new RegExp('[?&]fndS30' + k + '=0(&|$)').test(location.search);
-  const S30PUZ = S30F('puz'), S30GATE = S30F('gate'), S30CH = S30F('chase'), S30GD = 2.2;   // fndS30: late puzzles / stage-7 run gate / mythic first finds (?fndS30=0 = fndS27a)
   const off = z('exp01');
   const M = window.EXP01 = { on: !off, k: { puz: !off && !z('exp01puz'), rpg: !off && !z('exp01rpg'), story: !off && !z('exp01story') }, n: {}, err: [], v: 'exp04a' };
   for (const k of [3, 4, 5]) M.k['s' + k] = !off && !z('exp02') && !z('exp02s' + k);
@@ -239,11 +237,6 @@
     const E = ex(), st = stageOf(); const have = CURSED.filter(c => c.ok());
     const R = mul(fnv((RUN.seed | 0) + ':exvault:' + st)); const pool = have.slice(), out = [];
     while (out.length < 2 && pool.length) out.push(pool.splice((R() * pool.length) | 0, 1)[0]);
-    if (S30CH && (st === 5 || st === 8)) try {   // fndS30 chase: the mythic shield's first find (stage 5 vault = Thornwheel, stage 8 = Vesper Rose); the stage-reach unlock stays as the fallback
-      const mid = st === 5 ? 'm64thorn' : 'm64rose', M6 = window.M64C, it = M6 && M6.items && M6.items.find(q => q.id === mid), sv = SAVE.fnd30 = (SAVE.fnd30 && typeof SAVE.fnd30 === 'object') ? SAVE.fnd30 : {}; sv.mf = sv.mf || {};
-      const ownM = !!(P.mods && (P.mods.m64thorn || P.mods.m64rose || P.mods.m64crown));
-      if (it && !sv.mf[mid] && !ownM && M6.unlocked && M6.unlocked(mid) && !window.DEBUGRUN) { sv.mf[mid] = 1; if (out.length >= 2) out[1] = it; else out.push(it); toast('A MYTHIC SHIELD LIES HERE', it.name, '#ff6070', 3.4); try { writeSave(); } catch (e) { } cnt('s30myth'); }
-    } catch (e) { fail('s30myth', e); }
     if (!out.length) { const v = shardGain(25, null); toast('THE RELIQUARY IS BARE', '+' + v + ' shards for your trouble.', '#d090ff', 3); return; }   // never the heal-to-full fallback
     openPick('vault', out); cnt('vaultPick');
   }
@@ -691,7 +684,6 @@
     act1p: n => ['ANSEL COUNTS CANDLES: ' + n + ' OF 3', 'Still brighter in here. Thanks for trying.'],
     bell: n => ["ANSEL'S BELL  " + n + ' / 3', n >= 3 ? 'All three. He will ring them badly. Forever.' : 'Small, cracked, still rings. Keep it.'],
   };
-  if (S30PUZ) { T2.order.chain = [T2.order.chain[0], 'Watch them glow. Whip them in that order.']; T2.wrong.chain = ['The chains go still. Wrong order.', 'Watch which chain glows first.']; }   // fndS30 puz
   M.T2 = T2;
   // dbg01 (Pixel QA B4): per-stage room tips instead of another stage's theme
   const HOPTIP = { 6: ['Pillars in a sand pit. They sink in turn.', 'Watch the wave. Jump when the next one is up.'], 8: ['Cage tops over a drop. They give way.', 'Keep moving.'] };
@@ -753,13 +745,12 @@
     // glass: each window gets its own colour (0 red, 1 blue, 2 gold), shuffled, so the answer is never "left to right"
     if (kind === 'glass') { const c = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = c[i]; c[i] = c[j]; c[j] = t; } hooks.forEach((h, i) => { h.col = c[i]; }); }
     let seq; if (kind === 'glass') { seq = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = seq[i]; seq[i] = seq[j]; seq[j] = t; } } else if (kind === 'bell') seq = [0, 1, 2].sort((a, b) => hooks[a].z - hooks[b].z); else if (kind === 'torch') seq = [0, 1, 2]; else if (kind === 'dog') seq = [0, 1, 2].sort((a, b) => pos[a][0] - pos[b][0]); else { seq = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = (R() * (i + 1)) | 0; const t = seq[i]; seq[i] = seq[j]; seq[j] = t; } }
-    if (S30PUZ && kind === 'chain') seq = seq.filter(i => i < 2);   // fndS30 puz: the two chains get a real order (same RNG draws)
     if (kind === 'bell') hooks.forEach(h => { h.rank = seq.indexOf(h.n); });
     const solved = !!E.used['ord' + st];
     if (M.k.puz && !solved) for (const h of hooks) S.hooks.push(h);
     const items = []; const tk = X.p(3.3, -0.5);
     if (rpg) { if (kind === 'skull' && !E.tokens[st]) items.push({ type: 'excandle', x: tk[0], y: tk[1] }); if ((kind === 'bell' || kind === 'torch') && !(E.bells && E.bells[st])) items.push({ type: 'exbell', x: tk[0], y: tk[1] }); }
-    if (kind === 'dog' || kind === 'glass' || kind === 'chain') items.push({ type: 'shards', amt: (S30PUZ && st >= 7) ? Math.min(10, st + 1) : (kind === 'chain' ? 4 : 6), x: tk[0], y: tk[1] });
+    if (kind === 'dog' || kind === 'glass' || kind === 'chain') items.push({ type: 'shards', amt: kind === 'chain' ? 4 : 6, x: tk[0], y: tk[1] });
     let mosaic = null, plaque = null;
     if (kind === 'glass') {   // the floor mosaic: three coloured tiles by the entry, read left to right
       const u = X.p(1, 0), u2 = X.p(2, 0); let dx = u2[0] - u[0], dy = u2[1] - u[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
@@ -818,7 +809,7 @@
     const [gx, gy] = X.c(3, 2); wallSet(S, gx, gy, 7);
     const [px, py] = X.c(1, 5); cellSet(S, px, py, 0.04, ch, th.mar, 0, th.step);
     const open = !!E.used['run' + st];
-    S.gates.push({ id: 'run', x: gx, y: gy, ch, state: 'closed', t: 0, dur: S30GATE ? S30GD : 3.2, ft: th.fl2, wt: 7, inside: boxOf(X, 1, 0, 5, 1), latched: false, wasOpen: open, label: 'RUN GATE', msg: ['THE GATE OPENS. RUN!', (S30GATE ? 'It shuts again in ' + Math.round(S30GD) + ' seconds.' : 'It shuts again in 3 seconds.')] });
+    S.gates.push({ id: 'run', x: gx, y: gy, ch, state: 'closed', t: 0, dur: 3.2, ft: th.fl2, wt: 7, inside: boxOf(X, 1, 0, 5, 1), latched: false, wasOpen: open, label: 'RUN GATE', msg: ['THE GATE OPENS. RUN!', 'It shuts again in 3 seconds.'] });
     S.plates.push({ x: px, y: py, gate: 'run', down: false });
     S.runBox = boxOf(X, 1, 0, 5, 1); S.runGift = X.p(2.4, 0.6);
     S.orderLore = X.p(4.6, 0.6);
@@ -998,7 +989,7 @@
   function hitOrder(h) {
     const S = L(), O = S && S.order; if (!O || O.solved || h.lit) return;
     const f = O.kind === 'bell' ? [196, 262, 349][h.rank] : [392, 494, 587][h.n]; tone(f, 0.16, O.kind === 'bell' ? 2.2 : 1.0); h.swing = 1;
-    if (O.kind === 'torch' || (O.kind === 'chain' && !S30PUZ) ? true : O.kind === 'glass' ? h.col === O.seq[O.got] : h.n === O.seq[O.got]) {
+    if (O.kind === 'torch' || O.kind === 'chain' ? true : O.kind === 'glass' ? h.col === O.seq[O.got] : h.n === O.seq[O.got]) {
       if (O.kind === 'torch' && O.got === 0) O.tl = 12; h.lit = true; O.got++; sparks(h.x, h.y, h.z, 14, RGB(255, 220, 120)); cnt('orderHit'); if (O.got >= O.hooks.length) setTimeout(() => { try { if (L() === S && !O.solved) solveOrder(S, O); } catch (e) { fail('solve', e); } }, 450); }
     else { for (const q of O.hooks) q.lit = false; O.got = 0; O.errT = 1.2; O.demo = 0; sparks(h.x, h.y, h.z, 16, RGB(255, 60, 60)); G.shake += 1; const t = T2.wrong[O.kind]; if (DBG01) toastNow(t[0], t[1], '#ffb0a0', 2.4); else toast(t[0], t[1], '#ffb0a0', 2.4); try { SFX.play('block', 0.5); } catch (e) { } cnt('orderWrong'); }
   }
@@ -1041,9 +1032,6 @@
       if (O.kind === 'skull' && O.got === 0 && O.errT <= 0 && near) {
         const prev = O.blink; O.demo += dt; const ph = O.demo % 3.65, k = Math.floor(ph / 0.75); O.blink = (k < 3 && ph - k * 0.75 < 0.6) ? O.seq[k] : -1;
         if (O.blink >= 0 && O.blink !== prev) tone([392, 494, 587][O.blink], 0.06, 0.8);
-      } else if (S30PUZ && O.kind === 'chain' && O.got === 0 && O.errT <= 0 && near) {   // fndS30 puz: which chain glows first (0.8 s each)
-        const prev = O.blink; O.demo += dt; const ph = O.demo % 2.6, k = Math.floor(ph / 0.8); O.blink = (k < 2 && ph - k * 0.8 < 0.65) ? O.seq[k] : -1;
-        if (O.blink >= 0 && O.blink !== prev) tone([392, 587][O.blink], 0.06, 0.8);
       } else O.blink = -1;
     }
     // Ansel: stage 3 closes Act I (the candles), stage 4 hands out the bells errand
@@ -1071,7 +1059,7 @@
           const hot = h.lit || O.blink === h.n, c = h.lit ? [255, 215, 110] : O.blink === h.n ? [180, 255, 190] : O.kind === 'bell' ? [255, 200, 120] : [90, 255, 140];
           if (O.kind === 'torch') { const fl = 0.8 + 0.2 * Math.sin(t * 11 + h.n); S0.push({ tex: 'p_excandle', x: h.x, y: h.y, z: h.z - 0.4, w: 0.3, h: 0.54, lit: false, glow: h.lit ? 1 : 0.15 }); gl(h.x, h.y, h.z - 0.25, h.lit ? 1.5 * fl : 0.7, h.lit ? 1.5 * fl : 0.7, h.lit ? 0.8 : 0.2, h.lit ? [255, 170, 60] : [120, 140, 200]); }
           else if (O.kind === 'glass') { const cc = GLASSC[h.col]; S0.push({ tex: 'ex_glass' + h.col, x: h.x, y: h.y, z: h.z - 1.25, w: 0.78, h: 1.34, lit: false, glow: h.lit ? 0.7 : 0.2 }); gl(h.x, h.y, h.z - 0.6, h.lit ? 1.3 : 0.9, h.lit ? 1.7 : 1.2, h.lit ? 0.35 : 0.1 + 0.04 * Math.sin(t * 3 + h.n), cc); }
-          else if (O.kind === 'chain') { const sw = Math.sin(t * 1.7 + h.n * 2) * 0.05; S0.push({ tex: 'ex_chain', x: h.x + sw, y: h.y, z: h.z - 1.9, w: 0.5, h: 2.1, lit: false, glow: (h.lit || O.blink === h.n) ? 0.9 : 0.55 }); gl(h.x, h.y, h.z - 1.8, (h.lit || O.blink === h.n) ? 1.2 : 0.9, (h.lit || O.blink === h.n) ? 1.4 : 1.1, (h.lit || O.blink === h.n) ? 0.7 : 0.42 + 0.12 * Math.sin(t * 3 + h.n), [110, 255, 160]); }
+          else if (O.kind === 'chain') { const sw = Math.sin(t * 1.7 + h.n * 2) * 0.05; S0.push({ tex: 'ex_chain', x: h.x + sw, y: h.y, z: h.z - 1.9, w: 0.5, h: 2.1, lit: false, glow: h.lit ? 0.9 : 0.55 }); gl(h.x, h.y, h.z - 1.8, h.lit ? 1.2 : 0.9, h.lit ? 1.4 : 1.1, h.lit ? 0.7 : 0.42 + 0.12 * Math.sin(t * 3 + h.n), [110, 255, 160]); }
           else if (O.kind === 'skull' || O.kind === 'dog') { S0.push({ tex: 'skullgreen', x: h.x, y: h.y, z: h.z - 0.18, w: 0.36, h: 0.36, lit: false, glow: 0.6, tint: h.lit ? [255, 210, 90, 0.6] : null }); gl(h.x, h.y, h.z - 0.2, hot ? 1.3 : 0.8, hot ? 1.3 : 0.8, hot ? 0.75 : 0.3 + 0.1 * Math.sin(t * 4 + h.n), c); }
           else { const sw = Math.sin(t * 9) * 0.08 * h.swing, sz = 0.5 + 0.12 * (2 - h.rank); S0.push({ tex: 'p_bell', x: h.x + sw, y: h.y, z: h.z - sz * 0.8, w: sz * 0.68 * 1.4, h: sz * 1.4 * 0.8, lit: true, glow: hot ? 0.4 : 0.08 }); gl(h.x, h.y, h.z - 0.3, hot ? 1.2 : 0.7, hot ? 1.2 : 0.7, hot ? 0.6 : 0.16, c); }
         }
@@ -1236,7 +1224,7 @@
     if (S.fpz) fpTick(S, dt);
     for (const g of S.gates) {
       if (g.state !== 'open') continue;
-      if (inBox(g.inside, P.x, P.y)) { if (!g.latched) { g.latched = true; cnt('gateLatched'); if (g.id === 'run') { const E2 = ex(); if (!E2.used['run' + S.st]) { E2.used['run' + S.st] = 1; if (S.runGift) { const p = mkPickup('shards', S.runGift[0], S.runGift[1]); p.drop = false; p.amt = (S30PUZ && S.st >= 7) ? 8 : 6; G.pickups.push(p); } row(S.st, 'run'); cnt('runDone'); tone(659, 0.12, 1.6); } } } continue; }
+      if (inBox(g.inside, P.x, P.y)) { if (!g.latched) { g.latched = true; cnt('gateLatched'); if (g.id === 'run') { const E2 = ex(); if (!E2.used['run' + S.st]) { E2.used['run' + S.st] = 1; if (S.runGift) { const p = mkPickup('shards', S.runGift[0], S.runGift[1]); p.drop = false; p.amt = 6; G.pickups.push(p); } row(S.st, 'run'); cnt('runDone'); tone(659, 0.12, 1.6); } } } continue; }
       if (g.latched) continue;
       const prev = g.t; g.t += dt; if (Math.floor(prev) !== Math.floor(g.t) && g.t < g.dur) { try { SFX.play('glint', 0.25 + 0.1 * Math.floor(g.t)); } catch (e) { } }
       const inCell = Math.floor(P.x) === g.x && Math.floor(P.y) === g.y;
