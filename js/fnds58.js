@@ -544,7 +544,10 @@
   // ---- Main enemyVisual Wrapper (O(1), zero allocations, enforces fndS56 clamps) ----
   let myEV = null;
   function wrapEV() {
-    if (typeof enemyVisual !== 'function' || enemyVisual === myEV) return false;
+    // fndS59a: install ONCE. fndX29 re-wraps enemyVisual every 700 ms to stay outermost; re-wrapping on top of it
+    // each time left every older fndS58 wrapper alive in the chain (stacked body motion). A buried wrapper still runs.
+    if (myEV) return true;
+    if (typeof enemyVisual !== 'function') return false;
     const prev = enemyVisual;
     const wrapped = function (e) {
       if (myEV !== wrapped) return prev.apply(this, arguments);
@@ -705,7 +708,11 @@
 
   let myCS = null;
   function wrapCS() {
-    if (!K.after || typeof collectSprites !== 'function' || collectSprites === myCS) return false;
+    // fndS59a: install ONCE. Re-wrapping whenever fndX29 (every 700 ms) put itself back on top stacked older afterimage
+    // wrappers underneath, and each one added up to 6 more full boss-sprite afterimages per strike (16, then 32 ghosts seen),
+    // which caused the big frame drops while bosses attacked.
+    if (myCS) return true;
+    if (!K.after || typeof collectSprites !== 'function') return false;
     const prev = collectSprites;
     const wrapped = function (cam) {
       const S = prev.apply(this, arguments);
