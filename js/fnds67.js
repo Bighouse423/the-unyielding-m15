@@ -1,18 +1,21 @@
 'use strict';
-// ===== fndS67a: Peaceful Live "Heaven" Main Menu (no Baron Kael, no characters) =====
-// Replaces the dark chapel / Baron Kael title backdrop with a serene, live, animated celestial
-// gothic pixel-art "heaven" vista (dithered dawn sky, distant ivory cathedral spires in golden mist,
-// 3-layer drifting pixel-art cloud sea, soft breathing golden light shafts, and deterministic rising
-// light motes), with the title logo and menu select cleanly centered and effortlessly readable.
-// Runs ONLY while G.state === 'title' — zero per-frame work during active gameplay.
-// Zero Math.random(), zero per-frame allocations.
+// ===== fndS67b: Dark Gothic Prelude Main Menu (no Baron Kael, no characters) =====
+// fndS67a replaced the dark chapel / Baron Kael title backdrop with a bright dawn "heaven".
+// The owner found that too cheerful ("way too happy"), so fndS67b keeps the character-free,
+// centered layout but turns the backdrop into a dark, brooding gothic prelude:
+// a dithered midnight sky with a pale cold moon and faint stars, a muted blood-dusk band low on
+// the horizon, dark cathedral / ruined-abbey silhouettes rising out of cold low mist,
+// three slow layers of storm-dark clouds with cold silver rim-light, faint pale moonbeams
+// breathing through the mist, drifting ash and mist motes with a few dying embers.
+// Runs ONLY while G.state === 'title'; zero per-frame work during gameplay.
+// Deterministic hashing only; zero per-frame allocations.
 // Master kill switch: ?fndS67=0 (restores exact fndS66a title screen).
 (function () {
   const Q = (typeof location !== 'undefined' && location.search) || '';
   const off = /[?&]fndS67=0(&|$)/.test(Q);
 
   const M = window.FNDS67 = {
-    v: 'fndS67a',
+    v: 'fndS67b',
     on: !off,
     stats: {
       framesDrawn: 0,
@@ -53,42 +56,49 @@
   let skyC = null, spiresC = null, cloudFarC = null, cloudMidC = null, cloudNearC = null;
   let sheenC = null, sheenCtx = null, sheenSrc = null;
 
-  // Pre-allocated deterministic rising golden light motes & serene ivory sparkles
+  // Pre-allocated deterministic drifting ash (falling), cold mist (slow lateral) and dying embers (rising)
   const MOTES = [];
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 46; i++) {
+    const k = h01(i * 103 + 29);
+    const kind = k < 0.18 ? 2 : (k < 0.55 ? 1 : 0); // 0 ash, 1 mist, 2 ember
     MOTES.push({
       x0: h01(i * 17 + 3) * W0,
       y0: h01(i * 29 + 11) * H0,
-      vy: 4.0 + h01(i * 41 + 7) * 8.5,
-      swayAmp: 3 + h01(i * 53 + 13) * 8,
-      swaySpd: 0.45 + h01(i * 67 + 19) * 0.85,
+      vy: kind === 2 ? -(2.0 + h01(i * 41 + 7) * 3.5) : (kind === 1 ? (0.6 + h01(i * 41 + 7) * 1.2) : (3.0 + h01(i * 41 + 7) * 5.0)),
+      vx: kind === 1 ? (3.0 + h01(i * 43 + 5) * 4.0) : (kind === 0 ? -1.2 - h01(i * 47 + 9) * 1.6 : 0),
+      swayAmp: 2 + h01(i * 53 + 13) * 5,
+      swaySpd: 0.35 + h01(i * 67 + 19) * 0.6,
       phase: h01(i * 79 + 23) * TAU,
-      sz: h01(i * 97 + 5) < 0.28 ? 2 : 1,
-      kind: h01(i * 103 + 29) < 0.35 ? 1 : 0,
-      alpha: 0.36 + h01(i * 113 + 31) * 0.48,
+      sz: (kind === 1 && h01(i * 97 + 5) < 0.4) ? 2 : 1,
+      kind,
+      alpha: kind === 2 ? (0.30 + h01(i * 113 + 31) * 0.40) : (kind === 1 ? (0.10 + h01(i * 113 + 31) * 0.14) : (0.22 + h01(i * 113 + 31) * 0.30)),
     });
   }
 
-  // Pre-allocated diagonal golden light shafts (soft, peaceful breathing god rays)
+  // Pre-allocated diagonal pale moonbeams, slanting down from the moon side (upper left); faint, slowly breathing
   const RAYS = [
-    { xTop: 152, wTop: 22, xBot: 54,  wBot: 76,  spd: 0.30, ph: 0.0,  base: 0.048, amp: 0.022 },
-    { xTop: 202, wTop: 28, xBot: 142, wBot: 86,  spd: 0.26, ph: 1.4,  base: 0.062, amp: 0.026 },
-    { xTop: 240, wTop: 32, xBot: 240, wBot: 96,  spd: 0.22, ph: 2.8,  base: 0.068, amp: 0.028 },
-    { xTop: 278, wTop: 28, xBot: 338, wBot: 86,  spd: 0.28, ph: 4.1,  base: 0.060, amp: 0.025 },
-    { xTop: 328, wTop: 22, xBot: 426, wBot: 76,  spd: 0.33, ph: 5.3,  base: 0.046, amp: 0.020 },
+    { xTop:  84, wTop: 16, xBot: 150, wBot: 54, spd: 0.21, ph: 0.0, base: 0.030, amp: 0.014 },
+    { xTop:  92, wTop: 22, xBot: 214, wBot: 66, spd: 0.17, ph: 1.4, base: 0.026, amp: 0.012 },
+    { xTop:  76, wTop: 12, xBot:  92, wBot: 44, spd: 0.25, ph: 2.8, base: 0.024, amp: 0.012 },
+    { xTop:  98, wTop: 18, xBot: 300, wBot: 70, spd: 0.19, ph: 4.1, base: 0.020, amp: 0.010 },
+    { xTop:  70, wTop: 10, xBot:  22, wBot: 40, spd: 0.23, ph: 5.3, base: 0.022, amp: 0.010 },
   ];
 
-  // Celestial dawn sky stops: serene azure-cerulean -> soft periwinkle -> warm pearl -> golden dawn -> rose-gold mist
+  // Midnight sky stops: near-black obsidian zenith -> deep indigo -> slate -> cold moonlit slate,
+  // with a muted, dying blood-dusk band just above the horizon, sinking back into cold dark at the bottom.
   const SKY_STOPS = [
-    [0.00,  72, 118, 182],
-    [0.16, 102, 148, 206],
-    [0.32, 146, 184, 224],
-    [0.48, 198, 214, 232],
-    [0.64, 238, 226, 198],
-    [0.78, 250, 214, 162],
-    [0.90, 244, 198, 158],
-    [1.00, 232, 188, 170],
+    [0.00,   4,   5,  11],
+    [0.18,   7,   9,  20],
+    [0.38,  12,  15,  30],
+    [0.56,  18,  22,  40],
+    [0.70,  26,  31,  50],
+    [0.80,  36,  36,  52],
+    [0.87,  52,  30,  36],
+    [0.93,  40,  24,  30],
+    [1.00,  14,  14,  22],
   ];
+
+  const MOON_X = 52, MOON_Y = 40, MOON_R = 13;
 
   function sampleSky(t) {
     if (t <= 0) return SKY_STOPS[0];
@@ -114,38 +124,62 @@
     const x = c.getContext('2d');
     const img = x.createImageData(W0, H0);
     const d = img.data;
-    const sunX = 240, sunY = 114;
-
     for (let y = 0; y < H0; y++) {
       const ty = y / (H0 - 1);
       const base = sampleSky(ty);
       for (let px = 0; px < W0; px++) {
-        const dx = (px - sunX) * 0.85, dy = (y - sunY) * 1.15;
+        // Cold lunar halo around the pale moon
+        const dx = (px - MOON_X) * 1.0, dy = (y - MOON_Y) * 1.0;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const glow = Math.max(0, 1 - dist / 165);
-        const g2 = glow * glow;
-        const bayer = (BAYER4[(y & 3) * 4 + (px & 3)] / 16 - 0.5) * 6;
-        let r = base[1] + g2 * 30 + bayer;
-        let g = base[2] + g2 * 24 + bayer;
-        let b = base[3] + g2 * 10 + bayer;
-        r = Math.max(0, Math.min(255, Math.round(r / 4) * 4));
-        g = Math.max(0, Math.min(255, Math.round(g / 4) * 4));
-        b = Math.max(0, Math.min(255, Math.round(b / 4) * 4));
+        const halo = Math.max(0, 1 - dist / 120);
+        const hg = halo * halo * halo;
+        // Faint cold horizon glow, slightly stronger toward the moon side
+        const hz = Math.max(0, 1 - Math.abs(y - 196) / 40) * (0.6 + 0.4 * (1 - px / W0));
+        const bayer = (BAYER4[(y & 3) * 4 + (px & 3)] / 16 - 0.5) * 5;
+        let r = base[1] + hg * 34 + hz * 6 + bayer;
+        let g = base[2] + hg * 38 + hz * 8 + bayer;
+        let b = base[3] + hg * 48 + hz * 12 + bayer;
+        r = Math.max(0, Math.min(255, Math.round(r / 3) * 3));
+        g = Math.max(0, Math.min(255, Math.round(g / 3) * 3));
+        b = Math.max(0, Math.min(255, Math.round(b / 3) * 3));
         const idx = (y * W0 + px) * 4;
         d[idx] = r; d[idx + 1] = g; d[idx + 2] = b; d[idx + 3] = 255;
       }
     }
     x.putImageData(img, 0, 0);
 
-    // Subtle delicate zenith stars
-    for (let i = 0; i < 26; i++) {
+    // Cold, faint stars across the upper sky
+    for (let i = 0; i < 70; i++) {
       const sx = Math.floor(h01(i * 31 + 5) * W0);
-      const sy = Math.floor(4 + h01(i * 47 + 9) * 42);
-      const a = 0.24 + h01(i * 59 + 13) * 0.36;
-      x.fillStyle = `rgba(255,252,238,${a.toFixed(2)})`;
+      const sy = Math.floor(2 + h01(i * 47 + 9) * 120);
+      const mdx = sx - MOON_X, mdy = sy - MOON_Y;
+      if (mdx * mdx + mdy * mdy < 34 * 34) continue;
+      const a = 0.18 + h01(i * 59 + 13) * 0.42;
+      x.fillStyle = h01(i * 71 + 3) < 0.25 ? `rgba(214,170,150,${a.toFixed(2)})` : `rgba(190,204,232,${a.toFixed(2)})`;
       x.fillRect(sx, sy, 1, 1);
     }
+
     return c;
+  }
+
+  // Moon is drawn after the far cloud layer so drifting storm clouds never swallow it.
+  function drawMoon(x) {
+    x.save();
+    // Pale cold moon with a soft halo, faint maria, and a thin crescent shade on its lower-right
+    x.fillStyle = 'rgba(150,168,204,0.10)';
+    x.beginPath(); x.arc(MOON_X, MOON_Y, MOON_R + 9, 0, TAU); x.fill();
+    x.fillStyle = 'rgba(170,186,216,0.14)';
+    x.beginPath(); x.arc(MOON_X, MOON_Y, MOON_R + 4, 0, TAU); x.fill();
+    x.fillStyle = '#c8d2e4';
+    x.beginPath(); x.arc(MOON_X, MOON_Y, MOON_R, 0, TAU); x.fill();
+    x.fillStyle = '#aab6cc';
+    x.fillRect(MOON_X - 6, MOON_Y - 4, 4, 3);
+    x.fillRect(MOON_X + 1, MOON_Y + 2, 5, 3);
+    x.fillRect(MOON_X - 3, MOON_Y + 6, 3, 2);
+    x.fillRect(MOON_X + 4, MOON_Y - 7, 2, 2);
+    x.fillStyle = 'rgba(70,80,104,0.34)';
+    x.beginPath(); x.arc(MOON_X + 3, MOON_Y + 2, MOON_R - 1, -0.6, 1.9); x.arc(MOON_X - 1, MOON_Y, MOON_R - 2, 1.9, -0.6, true); x.fill();
+    x.restore();
   }
 
   function drawSpire(x, cx, baseY, w, h, bodyCol, rimCol, shadCol, winCol) {
@@ -175,12 +209,12 @@
       if (cx < 240) x.fillRect(rx + rw - 1, baseY - h - ry, 1, 1);
       else x.fillRect(rx, baseY - h - ry, 1, 1);
     }
-    // Delicate golden finial
+    // Cold iron finial / cross
     x.fillStyle = rimCol;
     x.fillRect(cx, baseY - h - roofH - 6, 1, 7);
     x.fillRect(cx - 2, baseY - h - roofH - 3, 5, 1);
 
-    // Tall pointed arched lancet windows glowing with warm heavenly light
+    // Tall pointed arched lancet windows with a faint, dying ember glow
     if (w >= 14 && h >= 28) {
       const winW = w >= 24 ? 4 : 3;
       const winH = Math.min(18, Math.floor(h * 0.36));
@@ -206,18 +240,18 @@
 
     const baseY = 206;
 
-    // Distant misty heavenly mountain silhouette
-    x.fillStyle = 'rgba(176, 190, 216, 0.42)';
+    // Distant jagged mountain / ruin silhouette
+    x.fillStyle = 'rgba(14, 16, 28, 0.85)';
     for (let px = 0; px < W0; px += 2) {
       const mh = 18 + Math.sin(px * 0.017) * 10 + Math.sin(px * 0.043 + 1.2) * 6 + Math.cos(px * 0.009) * 8;
       x.fillRect(px, Math.round(baseY - mh), 2, Math.round(mh + 30));
     }
 
-    // Far central celestial sanctuary (softly veiled in golden sunlight behind open center)
-    const farBody = 'rgba(232, 224, 214, 0.68)';
-    const farRim  = 'rgba(255, 248, 218, 0.88)';
-    const farShad = 'rgba(166, 180, 208, 0.58)';
-    const farWin  = 'rgba(255, 242, 188, 0.92)';
+    // Far central ruined cathedral (cold, half-lost in mist)
+    const farBody = 'rgba(30, 34, 50, 0.86)';
+    const farRim  = 'rgba(104, 118, 150, 0.55)';
+    const farShad = 'rgba(10, 11, 18, 0.90)';
+    const farWin  = 'rgba(150, 62, 40, 0.55)';
 
     drawSpire(x, 240, baseY - 4, 26, 52, farBody, farRim, farShad, farWin);
     drawSpire(x, 212, baseY - 2, 14, 36, farBody, farRim, farShad, farWin);
@@ -226,14 +260,14 @@
     x.fillRect(194, baseY - 28, 92, 28);
     x.fillStyle = farRim;
     x.fillRect(194, baseY - 28, 92, 1);
-    x.fillStyle = 'rgba(255, 246, 204, 0.92)';
+    x.fillStyle = 'rgba(168, 70, 44, 0.62)';
     x.beginPath(); x.arc(240, baseY - 17, 5, 0, TAU); x.fill();
 
-    // Left heavenly cathedral spires & marble colonnade
-    const midBody = 'rgba(224, 218, 214, 0.86)';
-    const midRim  = 'rgba(255, 244, 206, 0.96)';
-    const midShad = 'rgba(148, 164, 196, 0.82)';
-    const midWin  = 'rgba(255, 236, 174, 0.95)';
+    // Left gothic cathedral spires & dark colonnade
+    const midBody = 'rgba(22, 24, 38, 0.96)';
+    const midRim  = 'rgba(120, 134, 168, 0.62)';
+    const midShad = 'rgba(6, 7, 12, 0.98)';
+    const midWin  = 'rgba(186, 78, 44, 0.70)';
 
     drawSpire(x, 38,  baseY + 4, 20, 60, midBody, midRim, midShad, midWin);
     drawSpire(x, 70,  baseY + 2, 28, 74, midBody, midRim, midShad, midWin);
@@ -246,12 +280,12 @@
     x.fillStyle = midRim;
     x.fillRect(16, baseY - 22, 128, 1);
     for (let ax = 24; ax <= 134; ax += 12) {
-      x.fillStyle = 'rgba(255, 236, 184, 0.72)';
+      x.fillStyle = 'rgba(140, 60, 40, 0.55)';
       x.fillRect(ax, baseY - 14, 5, 11);
       x.fillRect(ax + 1, baseY - 16, 3, 2);
     }
 
-    // Right heavenly cathedral spires & marble colonnade
+    // Right gothic cathedral spires & dark colonnade
     drawSpire(x, 442, baseY + 4, 20, 60, midBody, midRim, midShad, midWin);
     drawSpire(x, 410, baseY + 2, 28, 74, midBody, midRim, midShad, midWin);
     drawSpire(x, 374, baseY + 4, 16, 46, midBody, midRim, midShad, midWin);
@@ -263,15 +297,15 @@
     x.fillStyle = midRim;
     x.fillRect(336, baseY - 22, 128, 1);
     for (let ax = 342; ax <= 452; ax += 12) {
-      x.fillStyle = 'rgba(255, 236, 184, 0.72)';
+      x.fillStyle = 'rgba(140, 60, 40, 0.55)';
       x.fillRect(ax, baseY - 14, 5, 11);
       x.fillRect(ax + 1, baseY - 16, 3, 2);
     }
 
-    // Soft golden mist fade at base so spires float seamlessly in the clouds
+    // Cold low mist fade at base so the silhouettes sink into the drifting fog
     const mg = x.createLinearGradient(0, baseY - 24, 0, baseY + 18);
-    mg.addColorStop(0, 'rgba(255, 240, 208, 0)');
-    mg.addColorStop(1, 'rgba(255, 234, 198, 0.88)');
+    mg.addColorStop(0, 'rgba(70, 80, 104, 0)');
+    mg.addColorStop(1, 'rgba(58, 66, 88, 0.80)');
     x.globalCompositeOperation = 'source-atop';
     x.fillStyle = mg;
     x.fillRect(0, baseY - 24, W0, 48);
@@ -325,9 +359,9 @@
     if (M.stats.baked) return;
     skyC = bakeSky();
     spiresC = bakeSpires();
-    cloudFarC  = bakeCloudLayer(64,  101, 11, 20, 44, 34, 'rgba(255,252,240,0.62)', 'rgba(240,240,246,0.44)', 'rgba(182,198,226,0.34)', false);
-    cloudMidC  = bakeCloudLayer(90,  211, 16, 26, 52, 48, 'rgba(255,246,218,0.88)', 'rgba(246,232,216,0.78)', 'rgba(188,198,222,0.66)', true);
-    cloudNearC = bakeCloudLayer(84,  307, 15, 30, 60, 42, 'rgba(255,248,228,0.96)', 'rgba(248,232,210,0.92)', 'rgba(204,196,216,0.86)', true);
+    cloudFarC  = bakeCloudLayer(64,  101, 11, 20, 44, 34, 'rgba(96,106,134,0.40)', 'rgba(26,29,44,0.52)', 'rgba(8,9,16,0.40)', false);
+    cloudMidC  = bakeCloudLayer(90,  211, 16, 26, 52, 48, 'rgba(88,98,126,0.46)', 'rgba(20,22,34,0.74)', 'rgba(7,8,13,0.70)', true);
+    cloudNearC = bakeCloudLayer(84,  307, 15, 30, 60, 42, 'rgba(70,78,102,0.50)', 'rgba(12,13,21,0.90)', 'rgba(4,4,8,0.88)', true);
     M.stats.baked = true;
   }
 
@@ -341,25 +375,28 @@
     ensureBaked();
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Dithered celestial dawn sky
+    // 1. Dithered midnight sky with pale cold moon and faint stars
     ctx.drawImage(skyC, 0, 0);
 
-    // 2. Soft breathing central heavenly sun-halo
-    const breath = 0.5 + 0.5 * Math.sin(t * 0.52);
+    // 2. Slow, eerie lunar breathing around the moon
+    const breath = 0.5 + 0.5 * Math.sin(t * 0.38);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const sg = ctx.createRadialGradient(240, 112, 8, 240, 112, 122);
-    sg.addColorStop(0, `rgba(255,250,226,${(0.20 + 0.08 * breath).toFixed(3)})`);
-    sg.addColorStop(0.45, `rgba(255,228,168,${(0.09 + 0.04 * breath).toFixed(3)})`);
-    sg.addColorStop(1, 'rgba(255,216,154,0)');
-    ctx.fillStyle = sg;
-    ctx.fillRect(100, 0, 280, 236);
+    const mg = ctx.createRadialGradient(MOON_X, MOON_Y, 6, MOON_X, MOON_Y, 96);
+    mg.addColorStop(0, `rgba(176,192,224,${(0.10 + 0.04 * breath).toFixed(3)})`);
+    mg.addColorStop(0.5, `rgba(120,136,176,${(0.04 + 0.02 * breath).toFixed(3)})`);
+    mg.addColorStop(1, 'rgba(90,104,146,0)');
+    ctx.fillStyle = mg;
+    ctx.fillRect(0, 0, 190, 156);
     ctx.restore();
 
-    // 3. Far upper drifting clouds
-    drawTiled(ctx, cloudFarC, t * 2.6, 36);
+    // 3. Far high storm clouds, slowly drifting
+    drawTiled(ctx, cloudFarC, t * 2.2, 30);
 
-    // 4. Soft breathing diagonal golden god rays
+    // 3b. Pale cold moon above the far storm clouds
+    drawMoon(ctx);
+
+    // 4. Faint pale moonbeams breathing through the mist
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < RAYS.length; i++) {
@@ -367,9 +404,9 @@
       const a = r.base + r.amp * Math.sin(t * r.spd + r.ph);
       if (a <= 0.004) continue;
       const rg = ctx.createLinearGradient(r.xTop, 0, r.xBot, H0);
-      rg.addColorStop(0, `rgba(255,248,214,${(a * 1.1).toFixed(3)})`);
-      rg.addColorStop(0.55, `rgba(255,234,178,${(a * 0.65).toFixed(3)})`);
-      rg.addColorStop(1, 'rgba(255,220,162,0)');
+      rg.addColorStop(0, `rgba(188,202,232,${(a * 1.1).toFixed(3)})`);
+      rg.addColorStop(0.55, `rgba(150,164,200,${(a * 0.6).toFixed(3)})`);
+      rg.addColorStop(1, 'rgba(120,134,170,0)');
       ctx.fillStyle = rg;
       ctx.beginPath();
       ctx.moveTo(r.xTop - r.wTop * 0.5, 0);
@@ -381,34 +418,48 @@
     }
     ctx.restore();
 
-    // 5. Distant ethereal ivory/marble cathedral spires & colonnade
+    // 5. Dark gothic cathedral / ruined abbey silhouettes rising out of cold mist
     ctx.drawImage(spiresC, 0, 0);
 
-    // 6. Mid drifting cumulus banks
-    drawTiled(ctx, cloudMidC, t * 5.2, 156);
+    // 6. Mid storm-cloud bank
+    drawTiled(ctx, cloudMidC, t * 4.6, 150);
 
-    // 7. Foreground cloud sea framing bottom of viewport
-    drawTiled(ctx, cloudNearC, t * 8.8, 202);
-
-    // 8. Deterministic gently rising golden light motes & serene ivory sparkles
+    // 6b. Low cold ground mist drifting slowly between the mid and near banks
     ctx.save();
-    for (let i = 0; i < MOTES.length; i++) {
-      const m = MOTES[i];
-      const y = H0 - (((H0 - m.y0 + t * m.vy) % (H0 + 16)) + (H0 + 16)) % (H0 + 16) + 8;
-      const x = ((m.x0 + Math.sin(t * m.swaySpd + m.phase) * m.swayAmp) % W0 + W0) % W0;
-      const tw = 0.55 + 0.45 * Math.sin(t * 1.7 + m.phase * 2.1);
-      const a = m.alpha * tw;
-      ctx.fillStyle = m.kind === 0
-        ? `rgba(255,240,178,${a.toFixed(3)})`
-        : `rgba(255,253,246,${a.toFixed(3)})`;
-      ctx.fillRect(Math.round(x), Math.round(y), m.sz, m.sz);
-    }
+    const fg = ctx.createLinearGradient(0, 176, 0, 214);
+    const mistPulse = 0.5 + 0.5 * Math.sin(t * 0.27);
+    fg.addColorStop(0, 'rgba(96,108,138,0)');
+    fg.addColorStop(0.5, `rgba(104,116,146,${(0.16 + 0.05 * mistPulse).toFixed(3)})`);
+    fg.addColorStop(1, 'rgba(70,78,102,0)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, 176, W0, 38);
     ctx.restore();
 
-    // 9. Gentle luminous corner framing (no dark gloom)
-    const vg = ctx.createRadialGradient(W0 * 0.5, H0 * 0.46, 118, W0 * 0.5, H0 * 0.46, 296);
-    vg.addColorStop(0, 'rgba(255,250,235,0)');
-    vg.addColorStop(1, 'rgba(72,88,130,0.16)');
+    // 7. Foreground dark fog bank framing the bottom
+    drawTiled(ctx, cloudNearC, t * 7.4, 206);
+
+    // 8. Deterministic drifting ash, cold mist wisps and dying embers
+    for (let i = 0; i < MOTES.length; i++) {
+      const m = MOTES[i];
+      const span = H0 + 16;
+      let y = (m.y0 + t * m.vy) % span;
+      if (y < 0) y += span;
+      y -= 8;
+      let x = m.x0 + t * m.vx + Math.sin(t * m.swaySpd + m.phase) * m.swayAmp;
+      x = ((x % W0) + W0) % W0;
+      const tw = 0.5 + 0.5 * Math.sin(t * (m.kind === 2 ? 2.6 : 1.1) + m.phase * 2.1);
+      const a = m.alpha * (0.45 + 0.55 * tw);
+      if (m.kind === 2) ctx.fillStyle = `rgba(214,96,44,${a.toFixed(3)})`;
+      else if (m.kind === 1) ctx.fillStyle = `rgba(140,152,184,${a.toFixed(3)})`;
+      else ctx.fillStyle = `rgba(128,132,146,${a.toFixed(3)})`;
+      ctx.fillRect(Math.round(x), Math.round(y), m.sz, m.kind === 1 ? 1 : m.sz);
+    }
+
+    // 9. Heavy gothic vignette sinking the corners into darkness
+    const vg = ctx.createRadialGradient(W0 * 0.5, H0 * 0.46, 96, W0 * 0.5, H0 * 0.46, 290);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.7, 'rgba(2,2,6,0.28)');
+    vg.addColorStop(1, 'rgba(0,0,2,0.70)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W0, H0);
   }
@@ -419,17 +470,27 @@
     const tx = Math.round(W0 / 2 - ti.width / 2);
     const ty = 14;
 
-    // Soft warm drop-shadow so the golden gothic logo pops crisply over the bright sky
+    // Soft dark halo behind the logo so the gold lettering reads crisply against moonlit sky and clouds
     ctx.save();
-    ctx.globalAlpha = 0.28;
+    const lh = ctx.createRadialGradient(W0 / 2, ty + ti.height / 2, 10, W0 / 2, ty + ti.height / 2, ti.width * 0.62);
+    lh.addColorStop(0, 'rgba(2,2,6,0.62)');
+    lh.addColorStop(0.6, 'rgba(2,2,6,0.34)');
+    lh.addColorStop(1, 'rgba(2,2,6,0)');
+    ctx.fillStyle = lh;
+    ctx.fillRect(0, 0, W0, ty + ti.height + 30);
+    ctx.restore();
+
+    // Deep drop shadow under the golden gothic logo
+    ctx.save();
+    ctx.globalAlpha = 0.70;
     ctx.drawImage(ti, tx, ty + 2);
     ctx.restore();
 
-    // Soft celestial golden halo behind the logo
+    // Faint cold-gold halo behind the logo
     const pulse = 0.5 + 0.5 * Math.sin(t * 1.15);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.14 + 0.10 * pulse;
+    ctx.globalAlpha = 0.10 + 0.08 * pulse;
     ctx.drawImage(ti, tx - 1, ty);
     ctx.drawImage(ti, tx + 1, ty);
     ctx.drawImage(ti, tx, ty - 1);
@@ -657,7 +718,7 @@
     // Preserve build tag at bottom-left
     try {
       if (typeof tag === 'function') {
-        text(ctx, tag(), 6, H0 - 10, '#445074', 'left');
+        text(ctx, tag(), 6, H0 - 10, '#7a86a8', 'left');
       }
     } catch (e) { }
   }
@@ -684,7 +745,7 @@
   }
 
   // 1) Wrap drawTitle so even when sub-screens (TM.hide / Codex / Settings) are open,
-  //    the backdrop beneath them is our peaceful heaven scene (no Baron Kael).
+  //    the backdrop beneath them is our dark gothic prelude scene (no Baron Kael).
   let titleWrap = null;
   function hookTitle() {
     if (typeof drawTitle !== 'function') return false;
