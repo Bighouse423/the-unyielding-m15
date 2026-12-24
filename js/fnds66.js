@@ -15,7 +15,7 @@
   const progOn = !off && !z('fndS66prog');
 
   const M = window.FNDS66 = {
-    v: 'fndS66a',
+    v: 'fndS66b',
     on: !off,
     k: { tex: texOn, prog: progOn },
     stats: {
@@ -657,11 +657,25 @@
       if (drawPick._fndS66prog) return true;
       const _dp = drawPick;
       const wrapped = function (ctx) {
-        const r = _dp.apply(this, arguments);
+        // fndS66b: lift the "STAGE N CLEARED" heading (y=8 -> y=1) on boss pick screens so the milestone strip
+        // can sit cleanly below it and above the fndS49 grade ribbon (which starts at y=30).
+        let r;
+        const lift = typeof RUN !== 'undefined' && RUN && !RUN.mini && typeof text === 'function';
+        if (lift) {
+          const _tx = text;
+          text = function (c, str, x, y) {
+            if (y === 8 && typeof str === 'string' && /^STAGE \d+ CLEARED *$/.test(str)) arguments[3] = 1;
+            return _tx.apply(this, arguments);
+          };
+          cp(_tx, text);
+          try { r = _dp.apply(this, arguments); } finally { text = _tx; }
+        } else {
+          r = _dp.apply(this, arguments);
+        }
         try {
           if (typeof RUN === 'undefined' || !RUN || RUN.pickT < 0.35 || !RUN.choices || !RUN.cards) return r;
           const stg = RUN.stage | 0;
-          // Top Armory Milestone Strip (sits cleanly at y=36 between subtitle y=28 and cards y=44)
+          // fndS66b: Armory Milestone Strip at y=19..27: below the lifted heading (ends ~y=15) and above the grade ribbon (y=30)
           if (!RUN.mini && typeof text === 'function') {
             const nextS = stg + 1;
             const s3On = nextS >= 3 || hasXbow();
@@ -671,10 +685,10 @@
             const sw = Math.min(W - 8, strip.length * 6 + 10);
             const sx = Math.round(W / 2 - sw / 2);
             ctx.fillStyle = 'rgba(14,4,22,0.90)';
-            ctx.fillRect(sx, 22, sw, 8);
+            ctx.fillRect(sx, 19, sw, 8);
             ctx.fillStyle = 'rgba(240,192,64,0.55)';
-            ctx.fillRect(sx, 22, sw, 1);
-            text(ctx, strip, W / 2, 23, s3On ? '#ffe088' : '#c8b0e0', 'center', 0.66);
+            ctx.fillRect(sx, 19, sw, 1);
+            text(ctx, strip, W / 2, 20, s3On ? '#ffe088' : '#c8b0e0', 'center', 0.66);
           }
           // Purpose pill in upper-right of each card (clear of card number on left and centered icon)
           for (let i = 0; i < RUN.choices.length && i < RUN.cards.length; i++) {
