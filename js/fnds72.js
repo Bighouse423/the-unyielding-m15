@@ -1,11 +1,11 @@
-// ===== fndS72a: Full widescreen mobile/tablet (iPhone, iPad, Android) + complete Web Gamepad controller support =====
+// ===== fndS72b: Full widescreen mobile/tablet (iPhone, iPad, Android); uses the game's original controller bindings =====
 // Kill switch: ?fndS72=0 disables everything cleanly.
-// Zero FPS cost on desktop: no per-frame allocations, no render/collectSprites wrappers, desktop resize() untouched.
+// Desktop: complete no-op. No input, audio, controller, or resize hooks.
 (function () {
   'use strict';
   const q = (typeof location !== 'undefined' && location.search) || '';
   if (/[?&]fndS72=0(?:&|$)/.test(q)) {
-    window.FNDS72 = { on: false, ver: 'fndS72a' };
+    window.FNDS72 = { on: false, ver: 'fndS72b' };
     return;
   }
 
@@ -13,10 +13,15 @@
   const forceMob = /[?&]fndS72mob=1(?:&|$)/.test(q);
   const isiOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(ua);
-  const hasTouch = (navigator.maxTouchPoints > 0) || ('ontouchstart' in window) ||
-    (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const shortSide = () => Math.min(window.innerWidth || screen.width || 9999, window.innerHeight || screen.height || 9999);
-  const isMobile = forceMob || isiOS || isAndroid || /Mobile|Tablet/i.test(ua) || (hasTouch && shortSide() <= 1100);
+  const uaMobile = !!(navigator.userAgentData && navigator.userAgentData.mobile);
+  const isMobile = forceMob || isiOS || isAndroid || /Mobile|Tablet|Silk|Kindle/i.test(ua) || uaMobile || coarse;
+  // Desktop keeps every original control and input loop exactly as before.
+  if (!isMobile) {
+    window.FNDS72 = { on: false, ver: 'fndS72b' };
+    return;
+  }
   const isPhone = isMobile && shortSide() < 600;
   const isTablet = isMobile && !isPhone;
   const standalone = (typeof navigator !== 'undefined' && navigator.standalone === true) ||
@@ -24,7 +29,7 @@
 
   const S72 = window.FNDS72 = {
     on: true,
-    ver: 'fndS72a',
+    ver: 'fndS72b',
     isMobile,
     isPhone,
     isTablet,
@@ -38,9 +43,6 @@
     fit: null,
     err: []
   };
-
-  // Disable legacy m21y L1=roll/R1=swap alias so LB=Block/Parry and RB=Throw/Secondary work cleanly
-  try { if (window.M21Y) M21Y.padalias = false; } catch (e) {}
 
   // ---------- 1. Reliable iOS Safari / Android Chrome Audio Unlock ----------
   function unlockAudio() {
@@ -157,11 +159,11 @@
             '<div class="fnds72-pill"><b>L-STICK</b>Move / Strafe</div>' +
             '<div class="fnds72-pill"><b>R-STICK</b>Camera Look</div>' +
             '<div class="fnds72-pill"><b>RT / R2</b>Primary Attack</div>' +
-            '<div class="fnds72-pill"><b>LT / LB</b>Block / Parry</div>' +
-            '<div class="fnds72-pill"><b>RB / X</b>Throw / Special</div>' +
-            '<div class="fnds72-pill"><b>B / &bigcirc;</b>Roll / Dash</div>' +
+            '<div class="fnds72-pill"><b>LT / L2</b>Block / Parry</div>' +
+            '<div class="fnds72-pill"><b>X / &#9633;</b>Sidearm</div>' +
+            '<div class="fnds72-pill"><b>B / LB</b>Roll / Dash</div>' +
             '<div class="fnds72-pill"><b>A / &times;</b>Jump / Confirm</div>' +
-            '<div class="fnds72-pill"><b>Y / D-PAD</b>Switch Weapon</div>' +
+            '<div class="fnds72-pill"><b>Y / RB</b>Switch Weapon</div>' +
           '</div>' +
           '<button type="button" id="fnds72-audio-btn" class="fnds72-btn">Tap to Unlock Audio</button>' +
           iosTip +
@@ -281,111 +283,32 @@
     };
   }
 
-  // ---------- 3. Complete Web Gamepad Controller Enhancements (Mobile, Tablet & Desktop) ----------
-  // Primitive-only state (zero per-frame allocations -> zero desktop FPS cost)
-  let prevLB = false;
-  let prevRB = false;
-  let prevX = false;
+  // ---------- 3. Mobile connection monitoring only ----------
+  // The game's built-in controller handler (pad.js and its existing extensions) owns all
+  // button bindings, including saved custom bindings and the original L1/R1 aliases.
   let prevConnected = false;
-
-  function isRebound(btnIdx) {
+  setInterval(() => {
     try {
-      const binds = typeof PADCFG !== 'undefined' && PADCFG && PADCFG.binds;
-      if (!binds) return false;
-      for (const k in binds) {
-        if (k !== 'text' && (binds[k] | 0) === btnIdx) return true;
+      const conn = isPadConnected();
+      if (conn !== prevConnected) {
+        prevConnected = conn;
+        S72.padConnected = conn;
+        if (conn) {
+          unlockAudio();
+          requestFS();
+        }
+        syncOverlays();
       }
-    } catch (e) {}
-    return false;
-  }
-
-  function btnDown(gp, i) {
-    if (!gp || !gp.buttons) return false;
-    const b = gp.buttons[i];
-    if (!b) return false;
-    return typeof b === 'object' ? (!!b.pressed || b.value > 0.5) : b > 0.5;
-  }
-
-  if (typeof pollPad === 'function') {
-    const _origPollPad = pollPad;
-    pollPad = function (rdt) {
-      const res = _origPollPad.apply(this, arguments);
-      try {
-        const conn = !!(typeof PAD !== 'undefined' && PAD.connected);
-        if (conn !== prevConnected) {
-          prevConnected = conn;
-          S72.padConnected = conn;
-          if (conn) {
-            unlockAudio();
-            requestFS();
-            if (isMobile) syncOverlays();
-          } else if (isMobile) {
-            syncOverlays();
-          }
-        }
-        if (!conn) {
-          prevLB = false; prevRB = false; prevX = false;
-          return res;
-        }
-
-        const list = navigator.getGamepads ? navigator.getGamepads() : null;
-        const gp = list && PAD.idx >= 0 ? list[PAD.idx] : null;
-        if (!gp) return res;
-
-        const inPlay = typeof G !== 'undefined' && G.state === 'play' && !G.paused && !(window.OPT && OPT.open);
-        if (!inPlay) {
-          prevLB = btnDown(gp, 4);
-          prevRB = btnDown(gp, 5);
-          prevX = btnDown(gp, 2);
-          return res;
-        }
-
-        // LB (L1, button 4): Shield / Block / Parry (alongside LT / L2) when not rebound
-        const lb = btnDown(gp, 4);
-        if (!isRebound(4)) {
-          if (lb) {
-            PAD.l2 = true;
-            if (!prevLB && typeof KP !== 'undefined') KP.PadOff = true;
-          }
-        }
-        prevLB = lb;
-
-        // RB (R1, button 5): Shield Throw / Secondary / Special when not rebound
-        const rb = btnDown(gp, 5);
-        if (rb && !prevRB && !isRebound(5)) {
-          let threw = false;
-          try {
-            if (window.M63 && typeof M63.throwNow === 'function' && typeof P !== 'undefined' && P.off === 'shield' && !P.m63out) {
-              threw = !!M63.throwNow(1);
-            }
-          } catch (e) {}
-          if (!threw && typeof KP !== 'undefined') KP.KeyR = true;
-        }
-        prevRB = rb;
-
-        // X (Square, button 2): Primary Attack if no sidearm/grab active? Keep existing KeyR sidearm + grab-break,
-        // and if player has no pistol/sidearm ready or taps X when pistol isn't usable, allow Primary Attack too.
-        const bx = btnDown(gp, 2);
-        if (bx && !prevX && !isRebound(2)) {
-          // pad.js already maps button 2 -> KP.KeyR (sidearm). If player has no pistol ammo/unlock, trigger primary swing so X/Square never feels dead!
-          try {
-            if (typeof P !== 'undefined' && !(P.wpn && P.wpn.pistol) && typeof MBP !== 'undefined') {
-              MBP[0] = true;
-            }
-          } catch (e) {}
-        }
-        prevX = bx;
-      } catch (e) {
-        if (S72.err.length < 20) S72.err.push('poll:' + e);
-      }
-      return res;
-    };
-  }
+    } catch (e) {
+      if (S72.err.length < 20) S72.err.push('connection:' + e);
+    }
+  }, 150);
 
   // ---------- 4. Event Listeners (Connect, Disconnect, Orientation, Resize, Audio) ----------
   addEventListener('gamepadconnected', () => {
     try {
       S72.padConnected = true;
+      prevConnected = isPadConnected();
       unlockAudio();
       requestFS();
       if (isMobile) syncOverlays();
@@ -395,6 +318,7 @@
   addEventListener('gamepaddisconnected', () => {
     try {
       S72.padConnected = isPadConnected();
+      prevConnected = S72.padConnected;
       if (isMobile) syncOverlays();
     } catch (e) {}
   });
