@@ -51,6 +51,7 @@
   const seq = ops => p => { for (const o of ops) if (o(p) === false) return false; };
 
   function mk(name, t, A, F, k, ops, px, pt) { const fw = A.W + 2 * px, fh = A.H + pt, n = name + '@m7' + k, r = remap(t, A, fw, fh, px, pt, seq(ops)); Engine.tex[n] = r; F[k] = { n, sx: r.w / A.W, sy: r.h / A.H }; }
+  M._build = name => build(name);
   function build(name) {   // same anatomy, padding and shear size as fndF6's boss frames, so a swap needs no rescale
     const t = Engine.tex[name]; if (!t || t.w < 12 || t.h < 12) { M.frames[name] = { none: 1 }; return; }
     const A = anat(t, { hip: 0.6, body: 0.2 }); if (A.bh < 10 || A.bw < 6) { M.frames[name] = { none: 1 }; return; }
