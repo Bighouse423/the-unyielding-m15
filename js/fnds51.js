@@ -268,6 +268,7 @@
     return outName;
   }
 
+  M._repairRig = repairRigFrame;
   // ---- LAYER B: Tear-free Elastic-Mesh Frame Baker for ALL Unrigged / Static-Base / Shear-Only Enemies ----
   function analyzeSprite(tex) {
     const W = tex.w, H = tex.h, d = tex.d;
