@@ -281,6 +281,14 @@
     const lerp = (A, B, t) => { const o = {}; for (const n of new Set(Object.keys(A || {}).concat(Object.keys(B || {})))) { const a = (A || {})[n] || {}, b = (B || {})[n] || {}; o[n] = { a: (a.a || 0) * (1 - t) + (b.a || 0) * t, dx: (a.dx || 0) * (1 - t) + (b.dx || 0) * t, dy: (a.dy || 0) * (1 - t) + (b.dy || 0) * t, sy: (a.sy || 1) * (1 - t) + (b.sy || 1) * t }; } return o; };
     if (poses.u1 && poses.u2) { poses.u0 = lerp({}, poses.u1, 0.5); poses.u15 = lerp(poses.u1, poses.u2, 0.5); poses.s12 = lerp(poses.s1, poses.s2, 0.5); poses.s23 = lerp(poses.s2, poses.s3, 0.5); poses.r0 = lerp(poses.s3, poses.r1, 0.5); poses.r2 = lerp(poses.r1, {}, 0.5); poses.h0 = lerp({}, poses.h1, 0.5); }
     for (const pk of Object.keys(poses)) {
+      const known = window.FNDS74 && FNDS74.on && FNDS74.dimOf && FNDS74.dimOf(R.spr + '@r21' + pk);
+      if (known) {
+        const nw = known[0], nh = known[1], bot = R.pad.b || 0;
+        const name = R.spr + '@r21' + pk;
+        Engine.tex[name] = { w: nw, h: nh, d: new Uint32Array(nw * nh) };
+        F[pk] = { n: name, sx: nw / W, sy: nh / H, dz: bot / H };
+        continue;
+      }
       const pose = poses[pk], out = new Uint32Array(fw * fh), who = new Int8Array(fw * fh).fill(-1), T = {};
       const tf = n => { if (T[n]) return T[n]; const P = R.parts[n], q = pose[n] || {}, a = q.a || 0, ca = Math.cos(a), sa = Math.sin(a), sy = q.sy || 1;
         // about the pivot: scale y, rotate, then offset
@@ -473,8 +481,20 @@
     const list = Object.keys(RIG).filter(f => M.foes[f]);
     const one = () => {   // one foe per tick (~0.2 s each) so the load never hitches for a whole second
       const f = list.shift(); if (!f) return; const R = RIG[f], t = Engine.tex[R.spr];
+      const S74 = window.FNDS74;
+      if (S74 && S74.on && typeof S74._deferRig === 'function' && S74._deferRig(f) && !FR[R.spr]) {
+        list.push(f);
+        setTimeout(one, 500);
+        return;
+      }
+      if (FR[R.spr]) {
+        if (M.built.indexOf(f) < 0) M.built.push(f);
+        M.fr[f] = Object.keys(FR[R.spr]).length;
+        setTimeout(one, 0);
+        return;
+      }
       if (t.w !== R.W || t.h !== R.H) fail('size ' + f, t.w + 'x' + t.h);
-      else { const t0 = performance.now(); try { FR[R.spr] = bake(R, t); M.built.push(f); M.fr[f] = Object.keys(FR[R.spr]).length; } catch (er) { fail('bake ' + f, er); } M.ms += performance.now() - t0; }
+      else { const t0 = performance.now(); try { const ready = window.FNDS74 && FNDS74.on && FNDS74._readyRig && FNDS74._readyRig(R, t); FR[R.spr] = ready || bake(R, t); M.built.push(f); M.fr[f] = Object.keys(FR[R.spr]).length; } catch (er) { fail('bake ' + f, er); } M.ms += performance.now() - t0; }
       setTimeout(one, 60);
     };
     one();
