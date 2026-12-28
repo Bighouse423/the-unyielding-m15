@@ -57,6 +57,7 @@
     CA9 = new Set(['rain', 'ring', 'summon', 'traps', 'volley', 'spit', 'spears', 'skulls', 'nova', 'erupt', 'brood', 'howl', 'guards', 'whelps', 'throw']);
   const KIND9 = a => TH9.has(a) ? 'th' : SW9.has(a) ? 'sw' : PL9.has(a) ? 'pl' : CA9.has(a) ? 'ca' : null;
   const kindOf = e => { const k = KIND(e.atk); if (k || !(window.FNDM9 && FNDM9.on)) return k; const a = e.atk || (e.m20a && e.m20a.k); const k9 = KIND(a) || KIND9(a); if (k9) FNDM9.n[k9] = (FNDM9.n[k9] || 0) + 1; return k9; };
+  M._build = name => build(name);
   function build(name) {
     const t = Engine.tex[name]; if (!t || t.w < 12 || t.h < 12) { M.frames[name] = { none: 1 }; return; }
     const A = anat(t, { hip: 0.6, body: 0.2 }); if (A.bh < 10 || A.bw < 6) { M.frames[name] = { none: 1 }; return; }
