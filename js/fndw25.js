@@ -100,6 +100,7 @@
     const t = Engine.tex[d.spr]; if (!t || !t.d) return null; const R = a21.autoRig(type, t); return R ? { R, auto: 1 } : null;
   }
   function want(type) {
+    if (window.FNDS74 && FNDS74._restoreFreed) FNDS74._restoreFreed();
     if (JOB[type] || z('fndW25_' + type)) return; const g = rigOf(type); if (!g) return;
     const d = EDEF[type], t = Engine.tex[d.spr]; if (!t || !t.d) return;
     const R2 = Object.create(g.R), poses = gait(type, g.R, g.boss, !!d.fly);
@@ -123,11 +124,14 @@
     const dt = performance.now() - t0; M.ms += dt; M.maxSlice = Math.max(M.maxSlice, Math.round(dt));
   }
   function pump() { step(); if (Q_.length) setTimeout(pump, 30); }   // fndS27: body split out as step() so fndX27 can pre-bake at level load; same behaviour
-  function free(type) { const J = JOB[type]; if (J) for (const n of J.names) delete Engine.tex[n]; delete MINE[type]; delete JOB[type]; const i = Q_.indexOf(type); if (i >= 0) Q_.splice(i, 1); M.freed.push(type); M.fr[type] = 0; delete M.built[type]; }
+  function free(type) { const J = JOB[type]; if (J && EDEF[type] && window.FNDS74 && FNDS74._freed) FNDS74._freed(EDEF[type].spr); if (J) for (const n of J.names) delete Engine.tex[n]; delete MINE[type]; delete JOB[type]; const i = Q_.indexOf(type); if (i >= 0) Q_.splice(i, 1); M.freed.push(type); M.fr[type] = 0; delete M.built[type]; }
   setInterval(() => { try {
     if (typeof G === 'undefined' || !G.enemies || typeof Engine === 'undefined' || !Engine.tex) return;
     const here = {}; for (const e of G.enemies) if (e && e.type && !(e.dead && e.dburst)) here[e.type] = 1;
-    for (const t in here) want(t);
+    for (const t in here) {
+      if (window.FNDS74 && FNDS74.on && typeof FNDS74._deferRig === 'function' && FNDS74._deferRig(t)) continue;
+      want(t);
+    }
     for (const t in JOB) { const J = JOB[t]; if (!J.boss || J.pin) continue; if (!here[t]) { J.gone = (J.gone || 0) + 1; if (J.gone > 4) free(t); } else J.gone = 0; }
   } catch (er) { fail('tick', er); } }, 1000);
   M._want = t => { want(t); if (JOB[t]) JOB[t].pin = 1; };
