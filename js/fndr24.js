@@ -77,6 +77,15 @@
   }
   function* bakeGen(C, pk) {
     const R = C.R, t = C.t, W = t.w, H = t.h, d = t.d, px = R.pad.x, pt = R.pad.t, pb = R.pad.b || 0, fw = W + 2 * px, fh = H + pt + pb, own = C.own, nb = C.nb, idx = C.idx, tk = idx.torso;
+    const known = window.FNDS74 && FNDS74.on && FNDS74.dimOf && FNDS74.dimOf(R.spr + '@r24' + pk);
+    if (known) {
+      const nw = known[0], nh = known[1];
+      const name = R.spr + '@r24' + pk;
+      Engine.tex[name] = { w: nw, h: nh, d: new Uint32Array(nw * nh) };
+      C.names.push(name);
+      C.F[pk] = { n: name, sx: nw / W, sy: nh / H, dz: pb / H, kb: nw * nh * 4 / 1024 };
+      return;
+    }
     const pose = C.poses[pk], out = new Uint32Array(fw * fh), who = new Int8Array(fw * fh).fill(-1), T = {};
     const tf = n => { if (T[n]) return T[n]; const P = R.parts[n], q = pose[n] || {}, a = q.a || 0, ca = Math.cos(a), sa = Math.sin(a), sy = q.sy || 1;
       let m = { a: ca, b: -sa * sy, c: sa, d: ca * sy };
@@ -542,6 +551,7 @@
       R.parts[n]._bb = x1 < 0 ? [0, 0, 0, 0] : [Math.max(0, x0 - JM - 1), Math.max(0, y0 - JM - 1), Math.min(W - 1, x1 + JM + 1), Math.min(H - 1, y1 + JM + 1)]; });
   }
   function want(type) {
+    if (window.FNDS74 && FNDS74._restoreFreed) FNDS74._restoreFreed();
     if (JOBS[type] || !RIG[type] || !M.bosses[type]) return;
     const R = RIG[type], t = Engine.tex[R.spr]; if (!t || !t.d) return;
     if (t.w !== R.W || t.h !== R.H) { JOBS[type] = { dead: 1 }; fail('size ' + type, t.w + 'x' + t.h); return; }
@@ -563,7 +573,8 @@
   M.api = { prep, bakeGen, RIG, FR, JOBS, want, step, Q_ };   // fndS25 (fndW25) reads these; no behaviour change
   M._want = t => { want(t); if (JOBS[t]) JOBS[t].pin = 1; };
   function free(type) {
-    const J = JOBS[type]; if (!J) return; if (J.C) for (const n of J.C.names) delete Engine.tex[n];
+    const J = JOBS[type];
+    if (J && RIG[type] && window.FNDS74 && FNDS74._freed) FNDS74._freed(RIG[type].spr); if (!J) return; if (J.C) for (const n of J.C.names) delete Engine.tex[n];
     delete FR[type]; delete JOBS[type]; const i = Q_.indexOf(type); if (i >= 0) Q_.splice(i, 1); M.freed.push(type); M.fr[type] = 0; M.kb[type] = 0; delete M.built[type];
   }
   // the current level's boss: bake as soon as it exists; free a boss that is no longer on the level
@@ -571,7 +582,10 @@
     if (typeof G === 'undefined' || !G.enemies || typeof Engine === 'undefined' || !Engine.tex) return;
     const here = {}; for (const e of G.enemies) if (e && e.d && e.d.boss && RIG[e.type] && !(e.dead && e.dburst)) here[e.type] = 1;
     if (G.boss && G.boss.type && RIG[G.boss.type] && !(G.boss.dead && G.boss.dburst)) here[G.boss.type] = 1;
-    for (const t in here) want(t);
+    for (const t in here) {
+      if (window.FNDS74 && FNDS74.on && typeof FNDS74._deferRig === 'function' && FNDS74._deferRig(t)) continue;
+      want(t);
+    }
     for (const t in JOBS) if (!here[t] && !JOBS[t].pin) { JOBS[t].gone = (JOBS[t].gone || 0) + 1; if (JOBS[t].gone > 4) free(t); } else JOBS[t].gone = 0;
   } catch (er) { fail('tick', er); } }, 1000);
   function curScale(e, v) {
