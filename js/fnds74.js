@@ -1797,33 +1797,37 @@
   }
   const drawSaved = [];
   let myDraw = null;
+  let drawInstalled = false;
   function hookDraw() {
-    if (typeof drawSprites !== 'function' || drawSprites === myDraw) return;
+    if (drawInstalled || typeof drawSprites !== 'function') return;
     const prev = drawSprites;
     const w = function (cam, S) {
       if (!S) return prev.apply(this, arguments);
       const base = drawSaved.length;
       let changed = 0;
-      for (let i = 0; i < S.length; i++) {
-        const s = S[i];
-        check(s);
-        if (!s || !(s.ent || s.entB || s.entD)) continue;
-        const t = T[s.tex];
-        if (t && t.f76 && !s.sub) {
-          const e = t.f76, w = s.w, h = s.h;
-          if (base + changed === drawSaved.length) drawSaved.push({ s: null, w: 0, h: 0, z: 0 });
-          const saved = drawSaved[base + changed++];
-          saved.s = s; saved.w = w; saved.h = h; saved.z = s.z;
-          s.w = w * t.w / e.w;
-          s.h = h * t.h / e.h;
-          s.z -= h * e.bottom / e.h;
+      try {
+        for (let i = 0; i < S.length; i++) {
+          const s = S[i];
+          if (s && s._f76Scaled) continue;
+          check(s);
+          if (!s || !(s.ent || s.entB || s.entD)) continue;
+          const t = T[s.tex];
+          if (t && t.f76 && !s.sub) {
+            const e = t.f76, w = s.w, h = s.h;
+            if (base + changed === drawSaved.length) drawSaved.push({ s: null, w: 0, h: 0, z: 0 });
+            const saved = drawSaved[base + changed++];
+            saved.s = s; saved.w = w; saved.h = h; saved.z = s.z;
+            s._f76Scaled = true;
+            s.w = w * t.w / e.w;
+            s.h = h * t.h / e.h;
+            s.z -= h * e.bottom / e.h;
+          }
         }
-      }
-      try { return prev.apply(this, arguments); }
-      finally {
+        return prev.apply(this, arguments);
+      } finally {
         for (let i = changed - 1; i >= 0; i--) {
           const saved = drawSaved[base + i], s = saved && saved.s;
-          if (s) { s.w = saved.w; s.h = saved.h; s.z = saved.z; }
+          if (s) { s.w = saved.w; s.h = saved.h; s.z = saved.z; s._f76Scaled = false; }
           if (saved) saved.s = null;
         }
         drawSaved.length = base;
@@ -1833,6 +1837,7 @@
     w._fndS74 = 1;
     myDraw = w;
     drawSprites = w;
+    drawInstalled = true;
   }
   hookDraw();
 
