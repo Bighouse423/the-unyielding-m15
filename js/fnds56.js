@@ -212,6 +212,15 @@
       return rec;
     }
 
+    M._prewarm = function (spr, boss) {
+      const T = Engine.tex, tag = boss ? '@r24' : '@r21';
+      const prefix = spr + tag;
+      const names = [];
+      if (boss) for (const f of BOSS_FAMS) for (const k of ATK_SUFS) names.push(prefix + f + '.' + k);
+      else for (const k of ATK_SUFS) names.push(prefix + k);
+      for (const k of ALL_STATE_SUFS) names.push(prefix + k);
+      for (const n of names) if (T[n]) processRigTex(n);
+    };
     function enqueueFix(texName) {
       if (!texName || FIX_SEEN[texName] || M.fixedTex[texName] !== undefined) return;
       FIX_SEEN[texName] = 1;
