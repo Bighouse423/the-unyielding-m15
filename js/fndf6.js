@@ -54,6 +54,8 @@
   // fndI's own sprite set (its CFG): kinds for the in-between frames
   const KIND = { s_skeleton: ['biped', 0.57], s_zombie: ['biped', 0.58], s_fzombie: ['biped', 0.55], s_azombie: ['biped', 0.62, 0.12], s_vknight: ['biped', 0.6], s_colossus: ['biped', 0.62], s_alphawolf: ['biped', 0.62], s_hellhound: ['quad', 0.6], s_spider: ['spider', 0.5], s_imp: ['fly', 0.6], s_bat: ['fly', 0.6], s_ghost: ['ghost', 0.45] };
   function mk(name, t, A, F, k, ops, px, pt) { const fw = A.W + 2 * px, fh = A.H + pt, n = name + '@f6' + k, r = remap(t, A, fw, fh, px, pt, seq(ops)); Engine.tex[n] = r; F[k] = { n, sx: r.w / A.W, sy: r.h / A.H }; }
+  M._buildMid = name => buildMid(name);
+  M._buildGen = name => buildGen(name);
   function buildMid(name) {
     const t = Engine.tex[name], K = KIND[name]; if (!t || !K) return;
     const c = { hip: K[1], base: K[2] || 0, body: name === 's_bat' ? 0.13 : 0.2 }, A = anat(t, c), px = Math.round(A.W * 0.14), pt = Math.round(A.H * 0.07), F = {}, bh = A.bh, bw = A.bw;
@@ -84,7 +86,18 @@
   let busy = false;
   function pump() {
     if (busy || !M.q.length) return; busy = true;
-    setTimeout(() => { const t0 = performance.now(); const nm = M.q.shift(); try { if (!M.frames[nm]) (KIND[nm] ? buildMid : buildGen)(nm); } catch (e) { fail('build ' + nm, e); M.frames[nm] = { none: 1 }; } M.ms += performance.now() - t0; busy = false; pump(); }, 30);
+    setTimeout(() => {
+      const t0 = performance.now(); const nm = M.q.shift();
+      const S74 = window.FNDS74;
+      if (nm && !M.frames[nm] && S74 && S74.on && typeof S74._deferSpr === 'function' && S74._deferSpr(nm)) {
+        M.q.push(nm);
+        M.ms += performance.now() - t0; busy = false;
+        setTimeout(pump, 400);
+        return;
+      }
+      try { if (!M.frames[nm]) (KIND[nm] ? buildMid : buildGen)(nm); } catch (e) { fail('build ' + nm, e); M.frames[nm] = { none: 1 }; }
+      M.ms += performance.now() - t0; busy = false; pump();
+    }, 30);
   }
   const want = nm => { if (M.frames[nm] || M.q.includes(nm)) return; if (KIND[nm] ? !M.k.mid : !M.k.gen) { M.frames[nm] = { none: 1 }; return; } M.q.push(nm); pump(); };
   const flipS = v => v.flip ? -1 : 1;
