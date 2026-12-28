@@ -61,6 +61,7 @@
   };
   const seq = ops => p => { for (const o of ops) if (o(p) === false) return false; };
   const bay = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  M._build = name => build(name);
   function build(name) {
     const t = Engine.tex[name], c = CFG[name]; if (!t || t.w < 4) return false;
     const A = anat(t, c), W = A.W, H = A.H, px = Math.round(W * 0.14), pt = Math.round(H * 0.07), fw = W + 2 * px, fh = H + pt;
@@ -139,8 +140,21 @@
   }
   poll(() => {   // build once the sprites are in, one sprite per tick so load never stalls
     if (typeof Engine === 'undefined' || !Engine.tex || !Engine.tex.s_skeleton) return false;
-    const names = Object.keys(CFG).filter(n => !z('fndI_' + n.slice(2)));
-    let i = 0; const step = () => { const t0 = performance.now(); try { build(names[i]); } catch (e) { fail('build ' + names[i], e); } M.ms += performance.now() - t0; if (++i < names.length) setTimeout(step, 0); };
+    let names = Object.keys(CFG).filter(n => !z('fndI_' + n.slice(2)));
+    let i = 0; const deferred = [];
+    const step = () => {
+      const t0 = performance.now();
+      const nm = names[i];
+      const S74 = window.FNDS74;
+      if (nm && !M.frames[nm] && S74 && S74.on && typeof S74._deferSpr === 'function' && S74._deferSpr(nm)) {
+        deferred.push(nm);
+      } else {
+        try { build(nm); } catch (e) { fail('build ' + nm, e); }
+      }
+      M.ms += performance.now() - t0;
+      if (++i < names.length) setTimeout(step, 0);
+      else if (deferred.length) { names = deferred.splice(0); i = 0; setTimeout(step, 400); }
+    };
     step(); return true;
   });
   poll(() => {   // outermost wrapper (after fndG's): only swaps v.tex (and sizes for padded frames)
