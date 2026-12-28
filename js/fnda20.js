@@ -40,10 +40,14 @@
     }
     return { w: W, h: H, d: out };
   }
+  M._build = () => build();
   function build() {
     const I = window.FNDI && FNDI.frames; if (!I || typeof Engine === 'undefined' || !Engine.tex || typeof EDEF === 'undefined') return false;
     for (const t of TYPES) {
       const def = EDEF[t]; if (!def) continue; const nm = def.spr, F = I[nm]; if (!F || !F.a2L || !F.a2R) continue;
+      if (SM[nm]) continue;
+      const S74 = window.FNDS74;
+      if (S74 && S74.on && typeof S74._deferSpr === 'function' && S74._deferSpr(nm)) { M._pending = 1; continue; }
       const S = SM[nm] = {};
       for (const [k, dir] of [['a2L', 1], ['a2R', -1]]) {
         const tx = Engine.tex[F[k].n]; if (!tx || !tx.d) continue;
