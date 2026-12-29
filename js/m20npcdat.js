@@ -219,7 +219,7 @@ window.M20NPC_DATA = {
 }
 },
 "auberon": {
-"name": "AUBERON KAEL",
+"name": "AUBERON DRAGOMIR",
 "beats": [
 {
 "id": "A1",
@@ -230,7 +230,7 @@ window.M20NPC_DATA = {
 "t": "You wear my house's black badly, boy."
 },
 {
-"t": "Auberon Kael. First Baron. Your grandfather, with a great many prefixes."
+"t": "Auberon Dragomir. First Baron. Your grandfather, with a great many prefixes."
 },
 {
 "t": "You'll come back each time. That is a family trait, not a mercy. Sit with that. Then spend your shards on the Blessings; I can teach you those."
@@ -273,7 +273,7 @@ window.M20NPC_DATA = {
 }
 ],
 "reply": null,
-"syn": "The Ossuary's walls hold the failed attempts. Nine of the hilts were " + (/[?&]dbg01=0(&|$)/.test(location.search) ? "Kaels" : "Kael's") + ". Auberon looked at them a long time."
+"syn": "The Ossuary's walls hold the failed attempts. Nine of the hilts were " + (/[?&]dbg01=0(&|$)/.test(location.search) ? "Dragomirs" : "Dragomir's") + ". Auberon looked at them a long time."
 },
 {
 "id": "A4",
@@ -281,17 +281,17 @@ window.M20NPC_DATA = {
 "req": "A3 and `stats.runs >= 4`",
 "lines": [
 {
-"t": "The Oath of the Candle. I will say it once: 'While a Kael keeps the oath, the dawn has a keeper.'"
+"t": "The Oath of the Candle. I will say it once: 'While a Dragomir keeps the oath, the dawn has a keeper.'"
 },
 {
 "t": "I swore it in a plague winter, to a candle, expecting nothing. The candle answered. I have been explaining that to the dead ever since."
 },
 {
-"t": "It will not let a Kael stay dead. Whether that is a gift or a leash depends on the week."
+"t": "It will not let a Dragomir stay dead. Whether that is a gift or a leash depends on the week."
 }
 ],
 "reply": null,
-"syn": "The Oath of the Candle: while a Kael keeps the oath, the dawn has a keeper. The candle won't let a Kael stay dead. Gift or leash depends on the week."
+"syn": "The Oath of the Candle: while a Dragomir keeps the oath, the dawn has a keeper. The candle won't let a Dragomir stay dead. Gift or leash depends on the week."
 },
 {
 "id": "A5",
@@ -317,7 +317,7 @@ window.M20NPC_DATA = {
 "t": "You will ask whether you were chosen. Like the heroes in the old songs. The ones with the whips and the swords of destiny."
 },
 {
-"t": "No god chose you, Kael. The god left. The candle chose, and a candle cannot choose. It burns whoever holds it."
+"t": "No god chose you, Dragomir. The god left. The candle chose, and a candle cannot choose. It burns whoever holds it."
 },
 {
 "t": "'Chosen' is a story people tell afterwards. Right now you are simply the one still standing. That will do. Third tier, boy. Take it."
@@ -356,7 +356,7 @@ window.M20NPC_DATA = {
 "t": "Osric. That was his name before it was 'the Lich.' Kin, in the way a wound is kin."
 },
 {
-"t": "He was never the dark, Kael. He was the cork. What is under that throne was there before him, and it will be there after, unless someone stops it with something that is not a crown."
+"t": "He was never the dark, Dragomir. He was the cork. What is under that throne was there before him, and it will be there after, unless someone stops it with something that is not a crown."
 }
 ],
 "reply": null,
@@ -1033,7 +1033,7 @@ window.M20NPC_DATA = {
 "req": "N4",
 "lines": [
 {
-"t": "Do you hear the quiet under things, Kael?"
+"t": "Do you hear the quiet under things, Dragomir?"
 },
 {
 "t": "It isn't empty. It's patient."

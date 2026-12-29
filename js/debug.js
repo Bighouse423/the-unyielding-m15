@@ -84,7 +84,7 @@
   const shCur = () => { const e = window.M64C && M64C.on && M64C.curId ? (EPI().find(id => P.mods && P.mods[id]) || null) : null; return e || (P.mods && P.mods.m63sh ? 'star' : 'wood'); };
   function setSh(id) { if (window.M64C && M64C.clear) M64C.clear(); if (id === 'wood') { P.mods.m63sh = 0; P.m63out = false; if (M63.S) M63.S.T = null; } else if (id === 'star') M63.give(); else M63.give(id); P.off = 'shield'; P.swapTo = null; P.swapT = 0; }
   AL.shCur = shCur; AL.setSh = setSh;
-  function nameOf(g) { const i = AL.cur[g]; return i < 0 ? (g === 'sword' ? "KAEL'S LONGSWORD" : g === 'whip' ? 'BASE WHIP' : 'HOLY SIDEARM') : AL.grp[g][i].name; }
+  function nameOf(g) { const i = AL.cur[g]; return i < 0 ? (g === 'sword' ? "DRAGOMIR'S LONGSWORD" : g === 'whip' ? 'BASE WHIP' : 'HOLY SIDEARM') : AL.grp[g][i].name; }
   function panel() {
     if (!AL.el) { const d = document.createElement('div'); d.style.cssText = 'display:none;position:fixed;right:6px;top:34%;z-index:99999;pointer-events:none;font:10px/1.3 monospace;color:#cfe;background:rgba(0,0,0,.5);padding:3px 5px;border:1px solid #4a8;white-space:pre;max-width:34vw;overflow:hidden'; document.body.appendChild(d); AL.el = d; }
     const NEW = !/[?&]m64h(kit)?=0(&|$)/.test(location.search);   // [m64h] PT#6: overlay reads the live equipped state + the right keys (?m64hkit=0 = old text)

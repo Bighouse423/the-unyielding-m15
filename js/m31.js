@@ -125,7 +125,7 @@
     // progress pips
     for (let i = 0; i < STEPS.length; i++) { ctx.fillStyle = i < HL.step ? '#a0ffb0' : i === HL.step ? '#ffe080' : 'rgba(120,90,150,0.7)'; ctx.fillRect(Wd / 2 - 33 + i * 11, 60, 8, 3); }
     ctx.restore();
-    if (HL.done) { text(ctx, 'TRAINING COMPLETE', Wd / 2, 30, '#a0ffb0', 'center'); text(ctx, 'Now descend, Baron Kael.', Wd / 2, 44, '#d8c8f0', 'center'); return true; }
+    if (HL.done) { text(ctx, 'TRAINING COMPLETE', Wd / 2, 30, '#a0ffb0', 'center'); text(ctx, 'Now descend, Baron Dragomir.', Wd / 2, 44, '#d8c8f0', 'center'); return true; }
     const s = STEPS[Math.min(HL.step, STEPS.length - 1)];
     text(ctx, 'TRAINING ' + (HL.step + 1) + '/' + STEPS.length + '  ' + s.n + (HL.okT > 0 ? '   GOOD!' : ''), Wd / 2, 28, HL.okT > 0 ? '#a0ffb0' : '#ffe080', 'center');
     text(ctx, pad ? s.pad : s.kb, Wd / 2, 40, '#e8dcff', 'center');
@@ -138,7 +138,7 @@
   // how each spirit's seal breaks (from the beat requirements in m20npc) - plain words for the guide
   const SEALHOW = {
     wick: ['Speak with Brother Wick, here in the Chapel.', 'Finish 5 runs, then speak with Wick.', 'Win a run, then speak with Wick.'],
-    auberon: ['Fall once, then speak with Auberon Kael.', 'Reach Stage 6, then speak with Auberon.', 'Reach Stage 8, then speak with Auberon.'],
+    auberon: ['Fall once, then speak with Auberon Dragomir.', 'Reach Stage 6, then speak with Auberon.', 'Reach Stage 8, then speak with Auberon.'],
     brannoch: ['Reach Stage 3. Brannoch the smith will come.', 'Reach Stage 6, then speak with Brannoch.', 'Reach Stage 8, then speak with Brannoch.', 'Win a run, then speak with Brannoch.'],
     cecily: ['Fell the Gargoyle Matriarch (Stage 5).', 'Win a run, then speak with Saint Cecily.', 'Win 3 runs, then speak with Cecily.'],
     isolde: ['Fell Morwen the witch (Stage 7).', 'Win a run, then speak with Isolde Vane.'],
@@ -243,17 +243,17 @@
 
   // ---------- d) a line of lore under each stage card ----------
   const LORE = {
-    nave: 'Kael knelt in this hall once, and swore. He rises now.',
+    nave: 'Dragomir knelt in this hall and swore. He rises now.',
     crypt: 'The catacombs weep for those the Brood has taken.',
     ossuary: 'Every bone here was a soldier. Some still know his name.',
     courtyard: 'The blood moon is up. Something in the hedges howls.',
     belfry: 'Each bell was cast for a dead lord. Tonight they toll.',
     arena: 'The crowd is only bones, yet it still roars for blood.',
-    necropolis: 'Morwen raises what Kael buries. Bury it deeper.',
+    necropolis: 'Morwen raises what Dragomir buries. Bury it deeper.',
     kennels: 'The forges never cooled. Neither did the hounds.',
-    cathedral: 'Sir Valcor kept his oath past death. So will Kael.',
+    cathedral: 'Sir Valcor kept his oath past death. So will Dragomir.',
     throne: 'The Black Reliquary hums. The Lich King knows his name.',
-    abyss: 'Below the throne the dark goes on. So does Kael.'
+    abyss: 'Below the throne the dark goes on. So does Dragomir.'
   };
   const LO = M.LO = { s: null, t: 0, dur: 4.2 };
   if (M.k.lore) poll(() => {

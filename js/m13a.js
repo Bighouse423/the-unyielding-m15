@@ -33,7 +33,7 @@
   const LORE = [
     ['m13_reliq', 'THE HIDDEN RELIQUARIES', 'The monks walled up their treasures when the Lich came, and then walled up the masons. Listen for the draft. Look for the bricks that do not match.'],
     ['m13_sigil', 'THE ASHEN SIGILS', 'Three seals were cut from the Black Court\'s banner and hidden in the dark. Carry all three to the throne, and the throne will show you what it hides.'],
-    ['m13_baron', 'THE BLACK BARON', 'Before the pyre, before the banner burned, there was a knight who served the Lich gladly. Kael left him in the chapel under the throne. He has been waiting.'],
+    ['m13_baron', 'THE BLACK BARON', 'Before the pyre, before the banner burned, there was a knight who served the Lich gladly. Dragomir left him in the chapel under the throne. He has been waiting.'],
     ['m13_gilded', 'THE GILDED DEAD', 'A tithe-collector so greedy that death gilded him. He still runs from anyone who looks like they might ask for change.'],
     ['m13_pilgrim', 'THE LOST PILGRIM', 'She came to light a candle for her son and never found the way out. She left the candle burning, just in case someone else got lost.'],
     ['m13_eclipse', 'THE BLOOD ECLIPSE', 'Some nights the moon bleeds into the crypts. The dead grow strong on it. So does the blood they spill.'],
@@ -118,7 +118,7 @@
     gate: 'A knight in black kneels before a banner. He has your face.',
     intro(b) {
       BOSSREG.uknight.intro(b);
-      toast('The black knight rises.', '"You burned the banner, Kael. I am what you left behind."', '#c890ff', 3.6);
+      toast('The black knight rises.', '"You burned the banner, Dragomir. I am what you left behind."', '#c890ff', 3.6);
       M13.lore('m13_baron');
     },
     update(e, dt) {
@@ -132,7 +132,7 @@
     S.push({ tex: 'glow_w', x: b.x, y: b.y, z: b.z + 2.55, w: 0.8, h: 0.45, add: true, alpha: 0.5 + 0.15 * Math.sin(t * 6), lit: false, tint: [200, 90, 255, 1] });
     S.push({ tex: 'glow_w', x: b.x, y: b.y, z: b.z + b.h * 0.45, w: 2.2, h: 3.0, add: true, alpha: (b.phase2 ? 0.2 : 0.1) + 0.05 * Math.sin(t * 5), lit: false, tint: [150, 60, 255, 1] });
   };
-  if (M9.LINES) M9.LINES.blackbaron = ['"Kneel to the Court, Kael. You did once. It was easy."', '"Then go... and be... what I... could not..."'];
+  if (M9.LINES) M9.LINES.blackbaron = ['"Kneel to the Court, Dragomir. You did once. It was easy."', '"Then go... and be... what I... could not..."'];
   const _sc = stageCfg;
   stageCfg = function (n) {
     if (RUN.m13sanct === 1 && n === 11) {
@@ -169,8 +169,8 @@
   };
   GAME.rogue.startPick = startPick;
   M9.SCENES.m13alt = [
-    { art: 'm13_alt1', lines: ['Under the throne, the Black Baron waits: the knight Kael was', 'before the pyre. "You cannot burn what you are."'] },
-    { art: 'm13_alt2', lines: ['Kael can. He does it twice now: once for the banner,', 'and once for the man who carried it.'] },
+    { art: 'm13_alt1', lines: ['Under the throne, the Black Baron waits: the knight Dragomir was', 'before the pyre. "You cannot burn what you are."'] },
+    { art: 'm13_alt2', lines: ['Dragomir can. He does it twice now: once for the banner,', 'and once for the man who carried it.'] },
     { art: 'm13_alt3', lines: ['At dawn a new banner flies over the castle: no crown, no skull.', 'Only a sun. THE UNYIELDING has nothing left to kneel to.'] },
   ];
   if (window.M12 && M12.F && M12.F.imgs) for (const k of ['m13_alt1', 'm13_alt2', 'm13_alt3']) { const im = new Image(); im.onload = () => { im.ok = true; }; im.src = 'assets/m13/story/' + k + '.jpg'; M12.F.imgs[k] = im; }

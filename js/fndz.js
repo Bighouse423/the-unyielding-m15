@@ -37,7 +37,7 @@
     }
   }
   const SP_OLD = "Spider's upstairs. I checked. Then I ran. I'm a ghost.", SP_NEW = "Spider's down the hall. I checked. Then I ran. I'm a ghost.";
-  const B6 = 'Bells? Oh, you found them. Three! Lovely.', C9 = 'You found my candles and bells. Thank you, Kael.';
+  const B6 = 'Bells? Oh, you found them. Three! Lovely.', C9 = 'You found my candles and bells. Thank you, Dragomir.';
   const word = n => ['none', 'one', 'two', 'three'][n] || String(n);
   function ansel() {
     const X = window.EXP01; if (!X || !X.T || !X.T2) return;
@@ -45,7 +45,7 @@
     let E = null; try { E = X.ex ? X.ex() : RUN.exp; } catch (e) { } if (!E) return;
     const nb = Object.keys(E.bells || {}).length, nc = Object.keys(E.tokens || {}).length, A = X.T2.ansel;
     if (A && A[6]) { const w = nb >= 3 ? B6 : nb === 0 ? "Bells? None yet. They'll turn up. Probably." : 'Bells? You found ' + word(nb) + '. One more somewhere, I think.'; if (A[6][1] !== w) { A[6][1] = w; cnt('bells6'); } }
-    if (A && A[9]) { const w = (nb >= 3 && nc >= 3) ? C9 : (nb + nc === 0) ? 'No candles, no bells. Still glad you came, Kael.' : 'You tried with my candles and bells. Thank you, Kael.'; if (A[9][1] !== w) { A[9][1] = w; cnt('cand9'); } }
+    if (A && A[9]) { const w = (nb >= 3 && nc >= 3) ? C9 : (nb + nc === 0) ? 'No candles, no bells. Still glad you came, Dragomir.' : 'You tried with my candles and bells. Thank you, Dragomir.'; if (A[9][1] !== w) { A[9][1] = w; cnt('cand9'); } }
   }
   if (M.k.text && typeof toast === 'function') {
     const _t0 = toast;

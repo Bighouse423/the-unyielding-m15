@@ -147,22 +147,22 @@
       ['The year the sun went out, the Lich King took the Black Reliquary,', 'and the last sunrise with it.'],
       ['Without that sunrise, the dead forget they are dead.'],
       ['Ten lieutenants guard the way down.', 'Cathedral. Catacomb. Ossuary. Belfry. Arena. Throne.'],
-      ['Kael was once first knight of the Lich\'s Black Court.', 'Then he burned his own banner on the cathedral steps.'],
+      ['Dragomir was once first knight of the Lich\'s Black Court.', 'Then he burned his own banner on the cathedral steps.'],
       ['The Lich has been killing him ever since.', 'It never takes.'],
       ['Three deaths. Three times back on his feet.', 'They call him THE UNYIELDING.'],
       ['The Chapel keeps the last lit candle in the world.', 'Below it, the way down. Die, and wake by the candle.'],
     ]);
     set('ending', [
       ['The crown hits the floor.', 'For the first time in four hundred years, the throne is empty.'],
-      ['"You were mine, Kael," says the dust.', '"I was nobody\'s. Not even death\'s."'],
-      ['Kael opens the Reliquary.', 'The sky remembers how to be morning.'],
+      ['"You were mine, Dragomir," says the dust.', '"I was nobody\'s. Not even death\'s."'],
+      ['Dragomir opens the Reliquary.', 'The sky remembers how to be morning.'],
       ['In the Chapel, ten candles light themselves:', 'one for each lieutenant who stays down.'],
       ['The pilgrims step outside and see their shadows.', 'Some weep. Some, at last, lie down.'],
       ['But under the throne, something still breathes.', 'The Unyielding does not rest.'],
     ]);
     set('m13alt', [
-      ['Under the throne waits the Black Baron: the knight Kael was', 'before the pyre. "You cannot burn what you are."'],
-      ['Kael can. Once for the banner.', 'Once more for the man who carried it.'],
+      ['Under the throne waits the Black Baron: the knight Dragomir was', 'before the pyre. "You cannot burn what you are."'],
+      ['Dragomir can. Once for the banner.', 'Once more for the man who carried it.'],
       ['At dawn a new banner flies: no crown, no skull, only a sun.', 'THE UNYIELDING has nothing left to kneel to.'],
     ]);
     if (window.M10 && M10.chapters) Object.assign(M10.chapters, {
@@ -193,7 +193,7 @@
       saint: 'He prayed so long the god stopped listening. He kept praying to the silence. One night, the silence answered.',
       m13_reliq: 'When the Lich came, the monks walled up their treasures, then the masons. Listen for the draft. Look for bricks that do not match.',
       m13_sigil: 'Three seals were cut from the Black Court\'s banner and hidden in the dark. Carry all three to the throne and see what it hides.',
-      m13_baron: 'Before the pyre, a knight served the Lich gladly. Kael left him in the chapel under the throne. He is still waiting.',
+      m13_baron: 'Before the pyre, a knight served the Lich gladly. Dragomir left him in the chapel under the throne. He is still waiting.',
       m13_gilded: 'A tithe-collector so greedy that death gilded him. He still runs from anyone who might ask for change.',
       m13_pilgrim: 'She came to light a candle for her son and never found the way out. She left it burning, in case someone else got lost.',
       m13_eclipse: 'Some nights the moon bleeds into the crypts. The dead grow strong on it. So do their spoils.',

@@ -10,7 +10,7 @@
     SC.intro[0],
     { art: 'm10_reliq', lines: ['Inside the Reliquary: the last sunrise, folded small as a coin.', 'Without it, the dead forget that they are dead.'] },
     SC.intro[1],
-    { art: 'm10_banner', lines: ['Kael rode for the Lich once. First knight of the Black Court.', 'Then he burned his own banner on the cathedral steps.'] },
+    { art: 'm10_banner', lines: ['Dragomir rode for the Lich once. First knight of the Black Court.', 'Then he burned his own banner on the cathedral steps.'] },
     { art: 'm10_pyre', lines: ['The Lich has been killing him ever since.', 'It keeps not taking.'] },
     SC.intro[2],
     { art: 'm10_stair', lines: ['The Chapel holds the last lit candle in the world.', 'Below it, the way down. Every death, back to the candle.'] },
@@ -18,7 +18,7 @@
   // ----- the epilogue: 3 panels -> 6 -----
   SC.ending = [
     SC.ending[0],
-    { art: 'm10_lichfall', lines: ['"You were mine, Kael." The voice is dust now, and fading.', '"I was nobody\'s," says the Baron. "Not even death\'s."'] },
+    { art: 'm10_lichfall', lines: ['"You were mine, Dragomir." The voice is dust now, and fading.', '"I was nobody\'s," says the Baron. "Not even death\'s."'] },
     SC.ending[1],
     { art: 'm10_candles', lines: ['In the Chapel, ten candles light themselves: one for', 'every lieutenant who will not be getting up again.'] },
     { art: 'm10_shadow', lines: ['The pilgrims step outside and see their own shadows.', 'Some of them weep. Some of them, finally, lie down.'] },

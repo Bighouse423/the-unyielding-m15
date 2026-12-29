@@ -286,7 +286,7 @@
     alphawolf: ['"The moon is ours, Baron. Run."', '"The pack... will remember your scent."'],
     matriarch: ['"Stone does not bleed. Stone does not forgive."', '"The belfry falls silent at last."'],
     minotaur: ['"The crowd wants your head, Baron. I aim to please."', '"No... cheering...?"'],
-    witch: ['"Your bones will make a fine servant, Kael."', '"He promised... I would never die..."'],
+    witch: ['"Your bones will make a fine servant, Dragomir."', '"He promised... I would never die..."'],
     cerberax: ['"Three heads. Three deaths. Choose."', '"The kennel gate... is open..."'],
     uknight: ['"I swore an oath to him. I have kept it for four hundred years."', '"Go then. Do what I could not."'],
     lich: ['"Kneel, Baron. Even kings kneel to me."', '"The crown... was always... heavier... than the skull..."'],
@@ -525,11 +525,11 @@
     intro: [
       { art: 'castle', lines: ['The year the sun went out, the Lich King took the Black Reliquary,', 'and the last sunrise with it.'] },
       { art: 'eyes', lines: ['Ten lieutenants guard the way down.', 'Cathedral. Catacomb. Ossuary. Belfry. Arena. Throne.'] },
-      { art: 'kael', lines: ['Baron Kael has died three times already.', 'He keeps getting up. They call him THE UNYIELDING.'] },
+      { art: 'kael', lines: ['Baron Dragomir has died three times already.', 'He keeps getting up. They call him THE UNYIELDING.'] },
     ],
     ending: [
       { art: 'crown', lines: ['The crown hits the floor.', 'For the first time in four hundred years, the throne is empty.'] },
-      { art: 'dawn', lines: ['Kael opens the Reliquary.', 'The sky remembers how to be morning.'] },
+      { art: 'dawn', lines: ['Dragomir opens the Reliquary.', 'The sky remembers how to be morning.'] },
       { art: 'kael', lines: ['But under the throne, something is still breathing.', 'The Unyielding does not rest.'] },
     ],
   };

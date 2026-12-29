@@ -17,7 +17,7 @@
     minotaur: ['"No crowd. No sand. Only you and the dark, forever."', '"At last... the gate... is shut..."'],
     cerberax: ['"Three heads, and the Abyss whispers in every one."', '"Leash... me... again..."'],
     colossus: ['"The Abyss sent me more bones. Yours fit."', '"Scatter me... where it cannot... find me..."'],
-    witch: ['"He lied, Kael. There is no dying here. Only this."', '"Free... at... last..."'],
+    witch: ['"He lied, Dragomir. There is no dying here. Only this."', '"Free... at... last..."'],
     uknight: ['"My oath ended with him. The dark gave me a new one."', '"Forgive me... I could not stay... dead..."'],
     spider: ['"My children were born in the dark. They never needed eyes."', '"Hush... little... ones..."'],
     lich: ['"You took my throne. The Abyss gave me a deeper one."', '"There is... no bottom... Baron..."'],

@@ -1345,7 +1345,7 @@ function updateEvents(dt) {
   if (anyFound && !G.lichDone && LEVEL.kind === 'castle' && P.x > 10.5 && P.x < 24 && P.y > 14 && P.y < 32 && P.z < 0.5) {
     G.lichDone = true; G.lich = { x: 17.5, y: 12.6, z: 1.3, t: 0 }; SFX.play('ghost'); SFX.play('roar', 0.5);
     toast('"Found a toy, Baron? How charming."', '"Let my children play with you."', '#d090ff', 4.5);
-    setTimeout(() => toast('KAEL: "Keep talking. I\'m coming up there."', '', '#ffe080', 3), 3800);
+    setTimeout(() => toast('DRAGOMIR: "Keep talking. I\'m coming up there."', '', '#ffe080', 3), 3800);
     for (const [x, y] of [[14.5, 18.5], [20.5, 18.5], [17.5, 22.5], [13.5, 24.5]]) { const z = makeEnemy(x === 17.5 ? 'azombie' : 'zombie', x, y, { rise: true }); z.awake = true; z.blood = 0.3; z.summoned = true; G.enemies.push(z); }
   }
   if (G.lich) { G.lich.t += dt; if (G.lich.t > 6) G.lich = null; else if (Math.random() < dt * 30) addP({ k: 'ecto', x: G.lich.x + rand(-0.4, 0.4), y: G.lich.y + rand(-0.3, 0.3), z: G.lich.z + rand(0, 1.8), vx: 0, vy: 0, vz: 0.6, size: 0.06, col: RGB(180, 80, 255), life: 1 }); }
@@ -2149,7 +2149,7 @@ function drawTitle(ctx) {
   ctx.drawImage(k, 8, Math.round(H - k.height * sc - 4 + kb), Math.round(k.width * sc), Math.round(k.height * sc));
   const ti = Engine.imgs.txt_title; ctx.drawImage(ti, Math.round(W / 2 - ti.width / 2 + 50), 14);
   const su = Engine.imgs.txt_sub; ctx.drawImage(su, Math.round(W / 2 - su.width / 2 + 50), 14 + ti.height - 4);
-  text(ctx, 'BARON KAEL THE UNYIELDING', 290, 120, '#ffe080', 'center');
+  text(ctx, 'BARON DRAGOMIR THE UNYIELDING', 290, 120, '#ffe080', 'center');
   text(ctx, 'A ROGUELIKE DESCENT' + (RUN.best ? '   BEST: STAGE ' + RUN.best : ''), 290, 131, '#d8a8ff', 'center');
   if ((G.t * 2 | 0) % 2 === 0) { if (G.inputMode === 'pad') promptRow(ctx, ['PRESS ', '{cross}', ' TO BEGIN'], 290, 150, '#ffffff', 'center'); else text(ctx, 'CLICK OR PRESS ENTER', 290, 150, '#ffffff', 'center'); }
   if (G.inputMode === 'pad') {

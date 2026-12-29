@@ -9,7 +9,7 @@
     xbow2: 'Tier II. Forged in the kennels of the Hellhound and quenched in its blood. Every bolt arrives on fire.',
     xbow3: 'Tier III. The last weapon of the Order of the Dawn. Its bolts carry morning into places that never see it.',
     firesword: 'A blade the Hellforge refused to cool. It burns what it cuts, and on a full swing the wound erupts.',
-    battleaxe: 'Kael took it off a headsman. It sunders armour and cleaves everything in front of you.',
+    battleaxe: 'Dragomir took it off a headsman. It sunders armour and cleaves everything in front of you.',
     voidreaver: 'It does not reflect light. Some say it remembers every throat it has opened.',
     frostsword: 'Cold enough to stop a heart mid-beat. Freeze a foe, then shatter it.',
     stormsword: 'Purple lightning lives in the fuller and jumps to the next foe.',
@@ -19,7 +19,7 @@
     bloodwhip: 'It drinks a little from everything it touches, and shares.',
   };
   const STARTERS = [
-    { id: 'm11_long', name: "KAEL'S LONGSWORD", icon: 'vm_sword2', r: 'common', desc: 'Your sword. Three-step combo, a heavy third strike, and finishers on staggered foes.', fl: 'Blessed in the Chapel the night the castle fell. It has not been clean since.' },
+    { id: 'm11_long', name: "DRAGOMIR'S LONGSWORD", icon: 'vm_sword2', r: 'common', desc: 'Your sword. Three-step combo, a heavy third strike, and finishers on staggered foes.', fl: 'Blessed in the Chapel the night the castle fell. It has not been clean since.' },
     { id: 'm11_pistol', name: 'THE CONSECRATED SIDEARM', icon: 'p_pistol', r: 'common', desc: 'Starter sidearm. Quick consecrated shots; the left hand drops to fire.', fl: 'A priest\'s pistol, blessed shot by shot. The first step to a real crossbow.' },
   ];
   function weapons() { return STARTERS.concat(UPG.filter(u => u.kind === 'WEAPON').map(u => ({ id: u.id, name: u.name, icon: u.icon, r: u.r, desc: u.desc, fl: FLAVOR[u.id] || '' }))); }

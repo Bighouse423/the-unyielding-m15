@@ -98,7 +98,7 @@
     const fa = (a, b) => Math.max(0, Math.min(1, (T - a) / 0.6)) * Math.max(0, Math.min(1, (b - T) / 0.5));
     let a = fa(0.6, VT); if (a > 0) { ctx.globalAlpha = a; text(ctx, 'THE LICH KING IS DESTROYED', W / 2 + 1, 41, '#3a0a20', 'center', 2); text(ctx, 'THE LICH KING IS DESTROYED', W / 2, 40, '#ffe080', 'center', 2); }
     a = fa(1.8, VT); if (a > 0) { ctx.globalAlpha = a; text(ctx, 'The crown hits the floor. The throne is empty.', W / 2, 74, '#fff0d0', 'center'); }
-    a = fa(2.9, VT); if (a > 0) { ctx.globalAlpha = a; text(ctx, '"You were mine, Kael," says the dust.', W / 2, 96, '#e8d0ff', 'center'); text(ctx, '"I was nobody\'s. Not even death\'s."', W / 2, 108, '#ffffff', 'center'); }
+    a = fa(2.9, VT); if (a > 0) { ctx.globalAlpha = a; text(ctx, '"You were mine, Dragomir," says the dust.', W / 2, 96, '#e8d0ff', 'center'); text(ctx, '"I was nobody\'s. Not even death\'s."', W / 2, 108, '#ffffff', 'center'); }
     a = fa(4.1, VT); if (a > 0) { ctx.globalAlpha = a; text(ctx, 'For the first time in four hundred years,', W / 2, 132, '#ffe8b0', 'center'); text(ctx, 'the moon is only the moon.', W / 2, 144, '#ffe8b0', 'center'); }
     ctx.globalAlpha = 1;
     if (T > VT - 0.6) { ctx.fillStyle = `rgba(7,0,13,${Math.min(1, (T - (VT - 0.6)) / 0.6)})`; ctx.fillRect(0, 0, W, H); }

@@ -13,7 +13,7 @@
   // ---------- cast ----------
   const NPC = M20.NPC = {
     wick: { name: 'BROTHER WICK', title: 'The Candle-Sexton', slot: [6.9, 6.8], h: 1.25, col: '#ffd890', sfx: 'clink', glow: [255, 200, 120], hint: 'Present from the beginning.', arrive: s => true },
-    auberon: { name: 'AUBERON KAEL', title: 'The First Baron', slot: [13.8, 7.6], h: 1.95, col: '#a8d8ff', sfx: 'parry', glow: [140, 200, 255], hint: 'Die once. He has been waiting for that.', arrive: s => s.runs >= 1 },
+    auberon: { name: 'AUBERON DRAGOMIR', title: 'The First Baron', slot: [13.8, 7.6], h: 1.95, col: '#a8d8ff', sfx: 'parry', glow: [140, 200, 255], hint: 'Die once. He has been waiting for that.', arrive: s => s.runs >= 1 },
     brannoch: { name: 'BRANNOCH', title: 'Smith of the Dawn-Forge', slot: [16.3, 9.8], h: 1.85, col: '#ffb070', sfx: 'stone', glow: [255, 140, 60], hint: 'Reach Stage 3.', arrive: s => s.best >= 3 },
     cecily: { name: 'SAINT CECILY', title: 'The Bell-Saint', slot: [16.3, 14.6], h: 1.8, col: '#ffe8a0', sfx: 'toll', glow: [255, 220, 140], float: 0.25, hint: 'Fell the Gargoyle Matriarch.', arrive: s => s.ach('boss_matriarch') },
     isolde: { name: 'ISOLDE VANE', title: 'The Penitent', slot: [3.7, 14.2], h: 1.8, col: '#b0ffb8', sfx: 'ghost', glow: [120, 255, 150], hint: 'Fell Morwen the witch.', arrive: s => s.ach('boss_witch') },
@@ -442,7 +442,7 @@
         const [k, nm, st, note] = r.b, f = bossFelled(k), se = bossSeen(k), bk = S.bk[k];
         text(ctx, se ? nm : '???', DX, LY + 2, f ? '#ffe080' : '#a898c0', 'left');
         text(ctx, st === 0 ? 'Hidden in the dark' : st === 11 ? 'Under the throne' : st === 12 ? 'Below everything' : 'Stage ' + st, DX, LY + 14, '#a898c0', 'left', 0.75);
-        if (f) { text(ctx, 'FELLED' + (bk && bk.k ? '  x' + bk.k : ''), DX, LY + 30, '#90ff90', 'left', 0.8); text(ctx, 'KAEL:', DX, LY + 46, '#ffd890', 'left', 0.8); fitBlock(ctx, '"' + note + '"', DX, LY + 58, DW - 4, 60, '#e8d8f0', 'left'); }
+        if (f) { text(ctx, 'FELLED' + (bk && bk.k ? '  x' + bk.k : ''), DX, LY + 30, '#90ff90', 'left', 0.8); text(ctx, 'DRAGOMIR:', DX, LY + 46, '#ffd890', 'left', 0.8); fitBlock(ctx, '"' + note + '"', DX, LY + 58, DW - 4, 60, '#e8d8f0', 'left'); }
         else fitBlock(ctx, se ? 'Seen, not yet felled.' : 'Unknown. Descend further.', DX, LY + 34, DW - 4, 30, '#8a7aa0', 'left');
       } else if (r && r.p) {
         const h = pageHave(r.p.id); text(ctx, h ? r.p.title : '- unfound -', DX, LY + 2, h ? '#ffe080' : '#8070a0', 'left');
@@ -458,12 +458,12 @@
   function vigilReady() { const S = sv(); return !!(M20.vigil && !S.flags.vigil && S.met.baron && ACHH('m13_baron') && VIGIL_NEED.every(b => S.beats[b])); }
   M20.vigilReady = vigilReady;
   const VP = [
-    { art: 'circle', lines: ['The eight spirits stand in a ring around the altar, all facing Kael.', '"For four hundred years the dead of the Chapel have waited for one man to get up."'] },
+    { art: 'circle', lines: ['The eight spirits stand in a ring around the altar, all facing Dragomir.', '"For four hundred years the dead of the Chapel have waited for one man to get up."'] },
     { art: 'bell', lines: ['Cecily rings the Silent Bell. A single clean note.', 'The green-violet haze in the nave turns gold. "It\'s the right note."'] },
-    { art: 'baron', lines: ['The Black Baron stands. Gold threads back into the black armour.', 'He holds the unburned banner out to Kael.'], choice: ['KEEP THE BANNER', 'BURN THE BANNER'] },
+    { art: 'baron', lines: ['The Black Baron stands. Gold threads back into the black armour.', 'He holds the unburned banner out to Dragomir.'], choice: ['KEEP THE BANNER', 'BURN THE BANNER'] },
     { art: 'ledger', lines: ['Isolde sets the Ledger on the altar. It burns without smoke.', 'Ozmeth\'s chain drops off the cage and rings on the floor.'] },
     { art: 'candle', lines: ['The Chapel candle becomes a small, ordinary sun.', 'The spirits are no longer translucent at the edges.'] },
-    { art: 'stair', lines: ['Kael looks at the iron door.', 'Under the throne, the dark goes on forever. The Unyielding does not rest.'] },
+    { art: 'stair', lines: ['Dragomir looks at the iron door.', 'Under the throne, the dark goes on forever. The Unyielding does not rest.'] },
   ];
   function openVigil() { UI.vp = 0; UI.vsel = 0; UI.vchose = false; openUI('vigil', 'hub'); SFX.play('toll', 0.9); }
   M20.openVigil = openVigil;
