@@ -538,7 +538,8 @@
     try {
       if (!inHub() || G.state !== 'play' || (window.OPT && OPT.open) || !HUB.near) return false;
       const n = NPC[HUB.near.id]; const y = H - 78;
-      ctx.save(); ctx.fillStyle = 'rgba(8,2,14,0.72)'; ctx.fillRect(W / 2 - 110, y - 4, 220, 24); ctx.restore();
+      const tw = HUB.near.id === 'auberon' ? Math.max(220, (G.inputMode === 'pad' ? 11 + 80 : 128) + n.name.length * 8 + 12) : 220;   // [fndS81a] keep the longer name on its backdrop
+      ctx.save(); ctx.fillStyle = 'rgba(8,2,14,0.72)'; ctx.fillRect(W / 2 - tw / 2, y - 4, tw, 24); ctx.restore();
       if (G.inputMode === 'pad') promptRow(ctx, ['{triangle}', ' TALK  -  ' + n.name], W / 2, y, n.col, 'center'); else text(ctx, 'ENTER  TALK  -  ' + n.name, W / 2, y, n.col, 'center');
       const mk = marker(HUB.near.id); text(ctx, mk === 'gold' ? 'Has something new to tell you' : mk === 'silver' ? 'Has a word about your last descent' : n.title, W / 2, y + 11, '#bdb4c8', 'center', 0.75);
       return true;

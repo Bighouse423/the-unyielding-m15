@@ -188,7 +188,7 @@
           ctx.fillStyle = RARITY[inf.r] ? RARITY[inf.r].g : '#806090'; ctx.fillRect(fx + 28, y, 22, 22); ctx.fillStyle = '#12040e'; ctx.fillRect(fx + 29, y + 1, 20, 20);
           drawIcon(ctx, inf.icon, fx + 39, y + 11, 18, 18);
           if (g.kind === 'seal') {
-            text(ctx, 'BREAK THE SEAL: ' + g.label.replace(/^SEALED - /, ''), fx + 58, y + 1, sel ? '#ffe080' : '#f0d070', 'left');
+            { const gl = g.label.replace(/^SEALED - /, ''), gh = 'BREAK THE SEAL: ' + gl, room = fx + fw - 28 - ('OPENS ' + g.items.length).length * 8 - 6 - (fx + 58); text(ctx, gh.length * 8 > room ? gl : gh, fx + 58, y + 1, sel ? '#ffe080' : '#f0d070', 'left'); }   // [fndS81a] drop the prefix when the label would run into OPENS n
             text(ctx, g.how, fx + 58, y + 13, '#d8c8e8', 'left');
             text(ctx, 'OPENS ' + g.items.length, fx + fw - 28, y + 1, '#a0ffd0', 'right');
           } else {
