@@ -132,16 +132,17 @@
       const t = ACTIVE[i], o = ORIG.get(t);
       if (!t || !o) continue;
       t.d = o.d;
-      if (o.hadO) t.m38o = o.m38o; else delete t.m38o;
-      if (o.hadF) t.m38f = o.m38f; else delete t.m38f;
-      if (o.hadM1) t._m21m1 = o.m1; else delete t._m21m1;
-      if (o.hadM2) t._m21m2 = o.m2; else delete t._m21m2;
-      if (o.hadM39) t._m39m = o.m39; else delete t._m39m;
+      if (o.hadO) t.m38o = o.m38o; else if (t.m38o !== undefined) t.m38o = undefined;
+      if (o.hadF) t.m38f = o.m38f; else if (t.m38f !== undefined) t.m38f = undefined;
+      if (o.hadM1) t._m21m1 = o.m1; else if (t._m21m1 !== undefined) t._m21m1 = undefined;
+      if (o.hadM2) t._m21m2 = o.m2; else if (t._m21m2 !== undefined) t._m21m2 = undefined;
+      if (o.hadM39) t._m39m = o.m39; else if (t._m39m !== undefined) t._m39m = undefined;
     }
     ACTIVE.length = 0;
     curB0 = null; curB1 = null;
     M.n.tex = 0;
     M.n.restores++;
+    if (window.FNDS86 && typeof FNDS86._onRestore === 'function') FNDS86._onRestore();
   }
 
   // ---------------- doorway / arch surrounds (precomputed per-stage mask) ----------------
@@ -264,7 +265,9 @@
         t.d = e;
         // If m38 already ran on this dressed texture, update m38f to match enriched d (keep m38o intact for fndC4!)
         if (t.m38f) t.m38f = e;
-        delete t._m21m1; delete t._m21m2; delete t._m39m;
+        if (t._m21m1 !== undefined) t._m21m1 = undefined;
+        if (t._m21m2 !== undefined) t._m21m2 = undefined;
+        if (t._m39m !== undefined) t._m39m = undefined;
         ACTIVE.push(t);
         count++;
       }
@@ -274,6 +277,7 @@
     if (K.arch) {
       try { buildJambMask(); } catch (e) { fail('jambMask', e); JMASK = null; }
     }
+    if (window.FNDS86 && typeof FNDS86._onS85 === 'function') FNDS86._onS85();
   }
 
   // Carved gothic stone pilaster profile across k = 0..15 texels from the opening edge:
@@ -457,7 +461,7 @@
     if (K.arch && typeof drawFace === 'function') {
       const _df = drawFace;
       const df = function (col, r0, r1, d, hor, eye, def, u, wint, key, hx, hy, side, zb, zt) {
-        const res = _df.apply(this, arguments);
+        const res = _df(col, r0, r1, d, hor, eye, def, u, wint, key, hx, hy, side, zb, zt);
         if (inW && key >= 0 && d < 14 && JMASK && key < JMASK.length && !(def && def.tall)) {
           const m = JMASK[key];
           if (m) {
