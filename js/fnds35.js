@@ -340,7 +340,8 @@
       ctx.save(); ctx.globalAlpha = Math.min(1, (1.1 - m.t) * 3); if (typeof text === 'function') text(ctx, m.txt, Math.round(x), Math.round(y), '#b8e0ff', 'center'); ctx.restore(); M.mlDrawn = (M.mlDrawn || 0) + 1; }
   }
   function rollPips(ctx) {
-    const s = S(); if (!s || s.tier < 2) return; const s34 = RUN.s34, x0 = 135 + (s34 && window.FNDS34 && FNDS34.on ? s34.max * 7 + 5 : 0);
+    if (G.paused || (window.OPT && OPT.open) || (window.M9 && ((M9.ui && M9.ui.kind) || M9.codex))) return;
+    const s = S(); if (!s || s.tier < 2) return; const s34 = RUN.s34, x0 = 139 + (s34 && window.FNDS34 && FNDS34.on ? s34.max * 6 + 4 : 0);
     const py = H - ((window.M21C && M21C.chromeH) ? M21C.chromeH() : 33), y0 = py + 18, T = TIER[s.tier];
     for (let i = 0; i < s.max; i++) { const x = x0 + i * 5; if (i < s.ch) { ctx.fillStyle = 'rgb(' + T.c.join(',') + ')'; ctx.globalAlpha = 0.9; ctx.fillRect(x, y0, 3, 8); ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 1, y0 + 1, 1, 2); }
       else { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x, y0, 3, 8); ctx.fillStyle = 'rgba(160,190,220,0.6)'; const h = Math.round(8 * cl(s.rc / 1.5, 0, 1)); ctx.fillRect(x, y0 + 8 - h, 3, h); } }

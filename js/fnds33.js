@@ -177,12 +177,12 @@
   }
   function enemyCharm(S0) {
     if (!K.enemy || !S0 || !G.enemies || hub()) return;
-    const t = now(); const byPos = new Map(); for (const e of G.enemies) if (!e.d || !e.d.boss) byPos.set(e, 1);
-    for (const s of S0) {
-      if (!s || s.add || s.npc) continue;
-      // find the enemy this sprite belongs to (same x,y)
-      let e = null; for (const q of G.enemies) { if (q.x === s.x && q.y === s.y && (!q.d || !q.d.boss)) { e = q; break; } }
-      if (!e) continue;
+    const t = now();
+    for (let i = 0, n = S0.length; i < n; i++) {
+      const s = S0[i];
+      if (!s || s.add || s.npc || !s.ent) continue;
+      const e = s.ent;
+      if (e.d && e.d.boss) continue;
       if (e._s33fl && t - e._s33fl < 0.2 && e.alive) { const k = (t - e._s33fl) / 0.2, f = Math.sin(Math.PI * k);
         if (e._s33fk === 0) s.skew = (s.skew || 0) + 0.09 * f;                                   // jolt back
         else if (e._s33fk === 1) { s.h *= 1 - 0.07 * f; s.w = (s.w || 0) * (1 + 0.05 * f); }     // squash

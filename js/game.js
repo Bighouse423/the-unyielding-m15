@@ -2062,10 +2062,10 @@ function drawHUD(ctx, cam, rdt) {
   ctx.drawImage(Engine.imgs.p_chalice, 5, py + 5 - (pulse * 2 | 0));
   text(ctx, 'HP', 30, py + 6, '#ffb0b0');
   bar(ctx, 52, py + 6, 80, 7, P.hp / P.maxhp, P.hp / P.maxhp < 0.35 ? (t * 6 | 0) % 2 ? '#ff2040' : '#b00020' : '#e0102e', '#ff90a0', '#2a0a18', P.hpLag / P.maxhp, '#80001a');
-  text(ctx, Math.max(0, Math.ceil(P.hp)) + '/' + P.maxhp, 198, py + 6, P.hurtT > 0 ? '#ff6070' : '#fff', 'right');
+  text(ctx, Math.max(0, Math.ceil(P.hp)) + '/' + P.maxhp, 204, py + 6, P.hurtT > 0 ? '#ff6070' : '#fff', 'right');
   text(ctx, 'MP', 30, py + 19, '#a0c8ff');
   bar(ctx, 52, py + 19, 80, 6, P.mana / P.maxmana, P.mana >= 8 ? '#3a78ff' : '#284890', '#b0e0ff', '#0a1030', P.mpLag / P.maxmana, '#14306a');
-  text(ctx, Math.floor(P.mana) + '', 198, py + 19, '#cfe0ff', 'right');
+  text(ctx, Math.floor(P.mana) + '', 204, py + 19, '#cfe0ff', 'right');
   // face (Doom-style), gold gem frame
   const fx = W / 2 - 17, fy = py + 1;
   goldFrame(ctx, fx - 1, fy, 36, 31, P.punish > 0 ? '#ff2040' : '#30e090');
@@ -2279,8 +2279,8 @@ function render(rdt) {
   sctx.rotate(G.roll);
   sctx.drawImage(low, -W / 2, -H / 2, W, H);
   sctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-  if (G.state === 'play' || G.state === 'dead' || G.state === 'victory') drawHUD(hctx, cam, rdt);
-  else if (G.state === 'pick' || G.state === 'results') hctx.clearRect(0, 0, W, H);
+  const _fullMenu = !!(G.paused || (window.OPT && OPT.open) || (window.M9 && ((M9.ui && M9.ui.kind) || M9.codex)));
+  if ((G.state === 'play' || G.state === 'dead' || G.state === 'victory') && !_fullMenu) drawHUD(hctx, cam, rdt);
   else hctx.clearRect(0, 0, W, H);
   if (G.state === 'title') drawTitle(hctx);
   if (G.state === 'dead' && !RUN.on) drawDead(hctx);
@@ -2292,7 +2292,7 @@ function render(rdt) {
   if (!G.paused) G.pmA = 0;
   if (G.paused && G.state === 'play' && !(window.OPT && OPT.open) && !G.pmHide) {
     G.pmA = Math.min(1, (G.pmA || 0) + rdt * 7); hctx.save(); hctx.globalAlpha = 0.25 + 0.75 * G.pmA;   // M8: quick fade-in
-    hctx.fillStyle = 'rgba(16,0,28,0.7)'; hctx.fillRect(0, 0, W, H);
+    hctx.fillStyle = 'rgba(8,2,16,0.93)'; hctx.fillRect(0, 0, W, H);
     const pad = G.inputMode === 'pad';
     const padPg = G.pmPage === 'pad', L = pmList(), TFX = !!(window.M21X && M21X.textfix), fy = padPg ? (TFX ? 6 : 30) : 48 - Math.max(0, L.length - 6) * 8, fh = padPg ? (TFX ? H - 12 : 210) : 168 + Math.max(0, L.length - 6) * 15, stepY = padPg ? (TFX ? Math.min(16, Math.floor((fh - 36 - 36) / Math.max(1, L.length))) : 16) : 15;   // m21x: the long controller page fits its panel
     goldFrame(hctx, W / 2 - 130, fy, 260, fh, '#c060ff');

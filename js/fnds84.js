@@ -207,6 +207,79 @@
         }
         continue;
       }
+      // Fast path for non-rotated, non-legRow rows (vast majority of animated enemy scanlines!):
+      // linear tx stepping + HD 2-row pairing when r+1 maps to the exact same texture row!
+      if (fast && !add && alpha >= 0.99 && !soft) {
+        let pair2 = false;
+        if (RK > 1 && r + 1 < y1 && occN === 0) {
+          const v2 = (r + 1.5 - yTop) / sh;
+          if (v2 >= 0 && v2 < 1 && !(s.legs && v2 > 0.6)) {
+            if ((((sv0 + v2 * svh) | 0) * tw) === tyF) pair2 = true;
+          }
+        }
+        // Clamp [cs, ce] to u in [0, 1) so no per-pixel u bounds check needed!
+        let c0 = cs, c1 = ce;
+        if (du > 0) {
+          const loU = Math.ceil(-u0 / du); if (loU > c0) c0 = loU;
+          const hiU = Math.floor((1 - 1e-7 - u0) / du) + 1; if (hiU < c1) c1 = hiU;
+        }
+        if (c0 < c1) {
+          const uStart = u0 + c0 * du;
+          let tx = su0 + (flip ? 1 - uStart : uStart) * suw;
+          const dtx = (flip ? -du : du) * suw;
+          let lastTi = -1, lastOk = false, lastPix = 0;
+          if (pair2) {
+            const rowBase2 = rowBase + EW;
+            for (let c = c0; c < c1; c++, tx += dtx) {
+              if (c >= ka && c < kb) { const skip = kb - 1 - c; c = kb - 1; tx += dtx * skip; continue; }
+              const idx1 = rowBase + c, idx2 = rowBase2 + c;
+              const z1 = ZB[idx1] > depth, z2 = ZB[idx2] > depth;
+              if (!z1 && !z2) continue;
+              const ti = tyF + (tx | 0);
+              if (ti !== lastTi) {
+                lastTi = ti;
+                const p = td[ti], a = p >>> 24;
+                if (a < amin) { lastOk = false; continue; }
+                lastOk = true;
+                let R = p & 255, G2 = (p >> 8) & 255, B = (p >> 16) & 255;
+                const o = a === 251 ? 12 : a === 250 ? 6 : a === 252 ? 18 : a === 253 ? 24 : 0;
+                if (mask && o !== 12 && mask[ti] < bl) { const m = mask[ti]; const k = m < bl * 0.45 ? 0.82 : 0.55; const wet = ((ti * 7) % 13 === 0) ? 70 : 0; R = R + (150 + m * 70 + wet - R) * k; G2 = G2 * (1 - k) + (4 + wet * 0.5) * k; B = B * (1 - k) + (16 + wet * 0.4) * k; }
+                R = R * CK[o] + CK[o + 3]; G2 = G2 * CK[o + 1] + CK[o + 4]; B = B * CK[o + 2] + CK[o + 5];
+                if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (B > 255) B = 255; if (R < 0) R = 0; if (G2 < 0) G2 = 0; if (B < 0) B = 0;
+                lastPix = 0xff000000 | (B << 16) | (G2 << 8) | R;
+              }
+              if (!lastOk) continue;
+              if (z1) { ZB[idx1] = depth; PIX[idx1] = lastPix; }
+              if (z2) { ZB[idx2] = depth; PIX[idx2] = lastPix; }
+            }
+            r++;
+          } else {
+            for (let c = c0; c < c1; c++, tx += dtx) {
+              if (c >= ka && c < kb) { const skip = kb - 1 - c; c = kb - 1; tx += dtx * skip; continue; }
+              const idx = rowBase + c;
+              if (ZB[idx] <= depth) continue;
+              const ti = tyF + (tx | 0);
+              if (ti !== lastTi) {
+                lastTi = ti;
+                const p = td[ti], a = p >>> 24;
+                if (a < amin) { lastOk = false; continue; }
+                lastOk = true;
+                let R = p & 255, G2 = (p >> 8) & 255, B = (p >> 16) & 255;
+                const o = a === 251 ? 12 : a === 250 ? 6 : a === 252 ? 18 : a === 253 ? 24 : 0;
+                if (mask && o !== 12 && mask[ti] < bl) { const m = mask[ti]; const k = m < bl * 0.45 ? 0.82 : 0.55; const wet = ((ti * 7) % 13 === 0) ? 70 : 0; R = R + (150 + m * 70 + wet - R) * k; G2 = G2 * (1 - k) + (4 + wet * 0.5) * k; B = B * (1 - k) + (16 + wet * 0.4) * k; }
+                R = R * CK[o] + CK[o + 3]; G2 = G2 * CK[o + 1] + CK[o + 4]; B = B * CK[o + 2] + CK[o + 5];
+                if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (B > 255) B = 255; if (R < 0) R = 0; if (G2 < 0) G2 = 0; if (B < 0) B = 0;
+                lastPix = 0xff000000 | (B << 16) | (G2 << 8) | R;
+              }
+              if (!lastOk) continue;
+              ZB[idx] = depth; PIX[idx] = lastPix;
+            }
+          }
+        }
+        continue;
+      }
+      let lastTi = -1, lastOk = false, lastOpq = false, lastPix = 0, lastR = 0, lastG = 0, lastB = 0, lastAa = 0;
+      const invSw = 1 / sw, invRs = 1 / rs, flipS = flip ? -1 : 1;
       for (let c = cs; c < ce; c++) {
         if (c >= ka && c < kb) { c = kb - 1; continue; }
         const idx = rowBase + c;
@@ -215,30 +288,48 @@
         if (simpleCols) { const tx = COLTX[c]; if (tx < 0) continue; ti = tyRow + tx; }
         else if (fast) { const u = u0 + c * du; if (u < 0 || u >= 1) continue; ti = tyF + ((su0 + (flip ? 1 - u : u) * suw) | 0); }
         else if (legRow) {
-          const qq = (c + 0.5 - cx) / sw, u = qq / rs + 0.5 - shift, side = qq * (flip ? -1 : 1);
+          const qq = (c + 0.5 - cx) * invSw, u = qq * invRs + 0.5 - shift, side = qq * flipS;
           let ty = tyLA; if (side * lgs > 0 && Math.abs(side) > 0.07) { if (!okLB) continue; ty = tyLB; }
           if (u < 0 || u >= 1) continue;
           ti = ty + ((su0 + (flip ? 1 - u : u) * suw) | 0);
         } else {
-          let u = ((c + 0.5 - cx) / sw) / rs + 0.5 - shift, vq = v;
-          if (s.legs && v > 0.6) { const side = (c + 0.5 - cx) / sw * (flip ? -1 : 1); if (side * s.legs > 0 && Math.abs(side) > 0.07) vq = 0.6 + (v - 0.6) * (1 + Math.abs(s.legs) * 3.2); }
+          let u = ((c + 0.5 - cx) * invSw) * invRs + 0.5 - shift, vq = v;
+          if (s.legs && v > 0.6) { const side = (c + 0.5 - cx) * invSw * flipS; if (side * s.legs > 0 && Math.abs(side) > 0.07) vq = 0.6 + (v - 0.6) * (1 + Math.abs(s.legs) * 3.2); }
           if (s.rot) { const ux = (u - 0.5), vy = (v - 0.5) * aspect; u = ux * cr - vy * srr + 0.5; vq = (ux * srr + vy * cr) / aspect + 0.5; }
           if (u < 0 || u >= 1 || vq < 0 || vq >= 1) continue;
           const uu = flip ? 1 - u : u;
           ti = ((sv0 + vq * svh) | 0) * tw + ((su0 + uu * suw) | 0);
         }
+        if (ti === lastTi) {
+          if (!lastOk) continue;
+          if (lastOpq) { ZB[idx] = depth; PIX[idx] = lastPix; continue; }
+          let R = lastR, G2 = lastG, B = lastB; const aa = lastAa;
+          if (add) { const q = PIX[idx]; R = (q & 255) + R * aa; G2 = ((q >> 8) & 255) + G2 * aa; B = ((q >> 16) & 255) + B * aa; }
+          else { const q = PIX[idx]; R = (q & 255) * (1 - aa) + R * aa; G2 = ((q >> 8) & 255) * (1 - aa) + G2 * aa; B = ((q >> 16) & 255) * (1 - aa) + B * aa; }
+          if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (B > 255) B = 255; if (R < 0) R = 0; if (G2 < 0) G2 = 0; if (B < 0) B = 0;
+          PIX[idx] = 0xff000000 | (B << 16) | (G2 << 8) | R;
+          continue;
+        }
+        lastTi = ti;
         const p = td[ti]; const a = p >>> 24;
-        if (a < amin) continue;
+        if (a < amin) { lastOk = false; continue; }
+        lastOk = true;
         let R = p & 255, G2 = (p >> 8) & 255, B = (p >> 16) & 255;
         const o = a === 251 ? 12 : a === 250 ? 6 : a === 252 ? 18 : a === 253 ? 24 : 0;
         if (mask && o !== 12 && mask[ti] < bl) { const m = mask[ti]; const k = m < bl * 0.45 ? 0.82 : 0.55; const wet = ((ti * 7) % 13 === 0) ? 70 : 0; R = R + (150 + m * 70 + wet - R) * k; G2 = G2 * (1 - k) + (4 + wet * 0.5) * k; B = B * (1 - k) + (16 + wet * 0.4) * k; }
         R = R * CK[o] + CK[o + 3]; G2 = G2 * CK[o + 1] + CK[o + 4]; B = B * CK[o + 2] + CK[o + 5];
         const aa = a >= 250 ? alpha : alpha * (a / 255);
-        if (add) { const q = PIX[idx]; R = (q & 255) + R * aa; G2 = ((q >> 8) & 255) + G2 * aa; B = ((q >> 16) & 255) + B * aa; }
-        else if (aa < 0.99) { const q = PIX[idx]; R = (q & 255) * (1 - aa) + R * aa; G2 = ((q >> 8) & 255) * (1 - aa) + G2 * aa; B = ((q >> 16) & 255) * (1 - aa) + B * aa; }
-        else ZB[idx] = depth;
-        if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (B > 255) B = 255; if (R < 0) R = 0; if (G2 < 0) G2 = 0; if (B < 0) B = 0;
-        PIX[idx] = 0xff000000 | (B << 16) | (G2 << 8) | R;
+        if (!add && aa >= 0.99) {
+          if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (B > 255) B = 255; if (R < 0) R = 0; if (G2 < 0) G2 = 0; if (B < 0) B = 0;
+          lastOpq = true; lastPix = 0xff000000 | (B << 16) | (G2 << 8) | R;
+          ZB[idx] = depth; PIX[idx] = lastPix;
+        } else {
+          lastOpq = false; lastR = R; lastG = G2; lastB = B; lastAa = aa;
+          if (add) { const q = PIX[idx]; R = (q & 255) + R * aa; G2 = ((q >> 8) & 255) + G2 * aa; B = ((q >> 16) & 255) + B * aa; }
+          else { const q = PIX[idx]; R = (q & 255) * (1 - aa) + R * aa; G2 = ((q >> 8) & 255) * (1 - aa) + G2 * aa; B = ((q >> 16) & 255) * (1 - aa) + B * aa; }
+          if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (B > 255) B = 255; if (R < 0) R = 0; if (G2 < 0) G2 = 0; if (B < 0) B = 0;
+          PIX[idx] = 0xff000000 | (B << 16) | (G2 << 8) | R;
+        }
       }
     }
     M.n.foes++;

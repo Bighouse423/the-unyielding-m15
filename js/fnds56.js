@@ -1024,23 +1024,24 @@
               }
             }
 
-            // Part 2: Distant sprite 2D solid-wall DDA line-of-sight cull (depth > 7) to stop behind-wall sky bleed (ZB=1e9)
-            if (floatOn && dep > 7 && !isNavBeacon) {
-              if (isSolidOccluded(cam.x, cam.y, s.x, s.y)) {
-                M.stats.losCulled++;
-                continue;
-              }
-            }
-
-            // Part 2: Open-sky / rooftop smooth distance fade (15-23 tiles) & cull (> 24 tiles)
+            // Part 2: Open-sky / rooftop smooth distance fade (15-23 tiles) & cull (> 24 tiles) — check before DDA!
             if (floatOn && isOpenSky && dep > 15 && !isNavBeacon) {
-              if (dep > 24 || dep >= 23) {
+              if (dep >= 23) {
                 M.stats.skyCulled++;
                 continue;
               }
               const fade = (23 - dep) / 8;
               s.alpha = (s.alpha === undefined ? 1 : s.alpha) * (fade < 0 ? 0 : fade > 1 ? 1 : fade);
               M.stats.skyFaded++;
+            }
+
+            // Part 2: Distant sprite 2D solid-wall DDA line-of-sight cull (depth > 7) — skip DDA if outside horizontal FOV
+            if (floatOn && dep > 7 && !isNavBeacon) {
+              const lat = -(s.x - cam.x) * cdy + (s.y - cam.y) * cdx;
+              if (Math.abs(lat) < dep * 1.15 + (s.w || 1) + 0.5 && isSolidOccluded(cam.x, cam.y, s.x, s.y)) {
+                M.stats.losCulled++;
+                continue;
+              }
             }
 
             // Part 1: Final safety check on enemy sprite texture existence

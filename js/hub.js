@@ -210,7 +210,7 @@ function altarInput(rdt) {
   if (ALTARUI.t > 0.25 && (KP.Escape || KP.PadBack || KP.Backspace)) closeAltar();
 }
 function drawAltar(ctx) {
-  ctx.fillStyle = 'rgba(14,0,24,0.78)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(8,2,14,0.93)'; ctx.fillRect(0, 0, W, H);
   const fx = 22, fy = 6, fw = W - 44, fh = H - 24;
   goldFrame(ctx, fx, fy, fw, fh, '#c060ff');
   text(ctx, 'THE ALTAR OF SHARDS', W / 2, fy + 6, '#ffe080', 'center', 2);

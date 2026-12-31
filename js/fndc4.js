@@ -28,9 +28,10 @@
   const SKIP = /gate|door|vault|window|glass|banner|statue|grate|shelf|sarc|tomb|altar|candle|torch|bell|dial|plate|lever|switch|rune|sigil|glyph|seal|mural|key|slit|clock|portal|mirror|lock|chest|sign|arrow|hint|throne|organ|fount|lava|forge|magma|ember|fire|flame|glow|blood/i;
   const ACC = /skull|bone|hedge|ivy|beam|cpillar|moss|root|vine/i;
   const FALSE = /false/i;
-  let names = null, namesN = 0;
+  let names = null, namesDirty = true;
+  function refreshNames() { names = new Map(); for (const k in Engine.tex) names.set(Engine.tex[k], k); namesDirty = false; }
   function nameOf(t) {
-    if (!names || namesN !== Object.keys(Engine.tex).length) { names = new Map(); const K = Object.keys(Engine.tex); namesN = K.length; for (const k of K) names.set(Engine.tex[k], k); }
+    if (!names || namesDirty) refreshNames();
     let q = t; for (let k = 0; k < 6 && q; k++) { const n = names.get(q); if (n) return { n, root: q }; if (typeof q.m21src === 'string') return { n: q.m21src, root: q }; q = (q.m21src && typeof q.m21src === 'object' && q.m21src) || (q.src && typeof q.src === 'object' && q.src) || (q.base && typeof q.base === 'object' && q.base) || null; }
     return { n: '', root: t };
   }
@@ -117,7 +118,7 @@
       }
       return;
     }
-    if (CUR.anchor && (++FR % 45) === 0) { const n0 = CUR.tex; scan(); if (CUR.tex !== n0) cnt('late'); }
+    if (CUR.anchor && !CUR.lateDone && ++FR === 8) { CUR.lateDone = 1; namesDirty = true; const n0 = CUR.tex; scan(); if (CUR.tex !== n0) cnt('late'); }
   }
   let FR = 0;
   let nP = 0;

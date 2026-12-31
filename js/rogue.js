@@ -430,7 +430,7 @@ function drawIcon(ctx, name, cx, cy, maxW, maxH) {
 }
 function drawPick(ctx) {
   const t = G.t, a = Math.min(1, RUN.pickT * 2.5);
-  ctx.fillStyle = `rgba(10,2,18,${0.78 * a})`; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = `rgba(8,2,14,${0.93 * a})`; ctx.fillRect(0, 0, W, H);
   // drifting embers behind the cards
   for (let i = 0; i < 40; i++) { const x = (i * 97 + t * (10 + i % 7 * 3)) % W, y = H - ((i * 53 + t * (14 + i % 5 * 6)) % H); ctx.fillStyle = i % 3 === 0 ? 'rgba(160,80,255,0.5)' : i % 3 === 1 ? 'rgba(60,255,160,0.4)' : 'rgba(255,90,60,0.45)'; ctx.fillRect(x | 0, y | 0, 1, 1 + (i % 2)); }
   if (RUN.pickT < 0.25) return;

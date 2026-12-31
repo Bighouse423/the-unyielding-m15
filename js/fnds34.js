@@ -346,17 +346,17 @@
     const _dh = drawHUD;
     drawHUD = function (ctx) {
       const r = _dh.apply(this, arguments);
-      try { if (K.hud && typeof G !== 'undefined' && G.state === 'play' && RUN.on && !RUN.hub) pips(ctx); } catch (e) { fail('hud', e); }
+      try { if (K.hud && typeof G !== 'undefined' && G.state === 'play' && RUN.on && !RUN.hub && !G.paused && !(window.OPT && OPT.open) && !(window.M9 && ((M9.ui && M9.ui.kind) || M9.codex))) pips(ctx); } catch (e) { fail('hud', e); }
       return r;
     };
     cp(_dh, drawHUD); return true;
   });
   function pips(ctx) {
     const s = S(); if (!s) return; const py = H - ((window.M21C && M21C.chromeH) ? M21C.chromeH() : 33);
-    const D = T[s.cur], im = Engine.imgs['s34_' + s.cur]; const x0 = 135, y0 = py + 17; const low = P.mana < MANA;
+    const D = T[s.cur], im = Engine.imgs['s34_' + s.cur]; const x0 = 139, y0 = py + 18; const low = P.mana < MANA;
     for (let i = 0; i < s.max; i++) {
-      const x = x0 + i * 7;
-      if (i < s.ch && im) { ctx.globalAlpha = low ? 0.45 : 1; ctx.drawImage(im, 3, 2, 6, 13, x, y0 - 1, 5, 10); ctx.globalAlpha = 1; }
+      const x = x0 + i * 6;
+      if (i < s.ch && im) { ctx.globalAlpha = low ? 0.45 : 1; ctx.drawImage(im, 3, 2, 6, 13, x, y0 - 1, 5, 9); ctx.globalAlpha = 1; }
       else { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x, y0 + 1, 5, 8); ctx.fillStyle = 'rgba(160,140,190,0.55)'; ctx.fillRect(x, y0 + 1, 5, 1); ctx.fillRect(x, y0 + 8, 5, 1); ctx.fillRect(x, y0 + 1, 1, 8); ctx.fillRect(x + 4, y0 + 1, 1, 8); }
     }
     M.pipDrawn = (M.pipDrawn || 0) + 1;

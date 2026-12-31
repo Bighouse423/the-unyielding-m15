@@ -924,13 +924,13 @@
 
   function drawPauseLedger(ctx) {
     if (!ctx || typeof text !== 'function') return;
-    const hx = W - 114, hy = H - 20;
-    ctx.fillStyle = 'rgba(20,8,34,0.90)';
-    ctx.fillRect(hx, hy, 106, 14);
+    const hx = W - 122, hy = H - 20;
+    ctx.fillStyle = 'rgba(20,8,34,0.92)';
+    ctx.fillRect(hx, hy, 116, 14);
     ctx.fillStyle = '#c890ff';
-    ctx.fillRect(hx, hy, 106, 1);
-    ctx.fillRect(hx, hy + 13, 106, 1);
-    text(ctx, LEDGER_OPEN ? '[L] CLOSE LEDGER' : '[L] CAREER LEDGER', hx + 53, hy + 4, '#ffe898', 'center', 1);
+    ctx.fillRect(hx, hy, 116, 1);
+    ctx.fillRect(hx, hy + 13, 116, 1);
+    text(ctx, LEDGER_OPEN ? '[L] CLOSE LEDGER' : '[L] CAREER LEDGER', hx + 58, hy + 4, '#ffe898', 'center', 1);
 
     if (!LEDGER_OPEN) return;
     const pw = 300, ph = 188;
