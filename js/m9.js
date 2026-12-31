@@ -130,8 +130,8 @@
     if (G.state !== 'play' && !ACH.cur) return false;
     if (!ACH.cur && ACH.q.length && !(window.TIPS && TIPS.cur)) { ACH.cur = ACH.q.shift(); ACH.t = 0; }
     if (!ACH.cur) return false;
+    if (OPT.open || G.paused || G.state !== 'play' || (window._isFullMenu && window._isFullMenu()) || (window._stageCardUp && window._stageCardUp())) return false;
     ACH.t += rdt; if (ACH.t > 3.6) { ACH.cur = null; return false; }
-    if (OPT.open || G.state !== 'play') return false;
     const a = ACH.list.find(x => x.id === ACH.cur); const k = Math.min(1, ACH.t * 5, (3.6 - ACH.t) * 3);
     const w = 196, h = 30, x = Math.round(W - w - 6 + (1 - k) * 60), y = H - 33 - h - 8 - (M9.subOn && M9.subOn() ? 32 : 0);
     ctx.save(); ctx.globalAlpha = k; goldFrame(ctx, x, y, w, h, '#30e090');
@@ -305,7 +305,7 @@
     if (!b.alive && b.awake && !said[id + 'd']) { said[id + 'd'] = 1; M9.say(b.d.title || b.type, LINES[b.type][1], '#e0c0ff', 4.6); }
   });
   M8DRAW.push(function (ctx) {
-    if (!sub || G.state !== 'play' || G.paused || OPT.open || (window.TIPS && TIPS.cur)) return false;
+    if (!sub || G.state !== 'play' || G.paused || OPT.open || (window._isFullMenu && window._isFullMenu()) || (window._stageCardUp && window._stageCardUp())) return false;
     const k = Math.min(1, sub.t / 0.3) * Math.min(1, (sub.dur - sub.t) / 0.4);
     const y = H - 62;
     ctx.globalAlpha = 0.75 * k; ctx.fillStyle = '#0a0010'; ctx.fillRect(40, y - 3, W - 80, 23); ctx.globalAlpha = k;

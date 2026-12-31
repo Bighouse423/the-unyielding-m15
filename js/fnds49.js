@@ -182,7 +182,7 @@
   }
 
   // Input listeners for mash-to-break-free + Pause Career Ledger toggle ('L')
-  let LEDGER_OPEN = false;
+  let LEDGER_OPEN = false; Object.defineProperty(M, 'ledgerOpen', { get: () => LEDGER_OPEN });
   window.addEventListener('keydown', (ev) => {
     if (ev.repeat) return;
     if (CFG.grab && GRAB.active && typeof G !== 'undefined' && G.state === 'play' && !G.paused) {
@@ -533,7 +533,18 @@
       const _dp = window.drawPick;
       window.drawPick = cp(_dp, function (ctx) {
         const r = _dp.apply(this, arguments);
-        if (CFG.full && STAGE_STATS.clearCard) drawClearRibbon(ctx, STAGE_STATS.clearCard, 28);
+        if (CFG.full && STAGE_STATS.clearCard && typeof RUN !== 'undefined' && RUN.pickT >= 0.25) {
+          const card = STAGE_STATS.clearCard;
+          const bw = 70, bh = 15, bx = W - bw - 8, by = 7;
+          ctx.save();
+          ctx.fillStyle = 'rgba(14,6,24,0.92)';
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = card.col || '#ffe878';
+          ctx.fillRect(bx, by, bw, 1); ctx.fillRect(bx, by + bh - 1, bw, 1);
+          ctx.fillRect(bx, by, 2, bh); ctx.fillRect(bx + bw - 2, by, 2, bh);
+          if (typeof text === 'function') text(ctx, 'GRADE ' + card.grade, bx + bw / 2, by + 4, card.col || '#ffe878', 'center', 1);
+          ctx.restore();
+        }
         return r;
       });
     }
@@ -761,45 +772,48 @@
     }
     ctx.globalAlpha = 1;
 
-    // Pillar 2: Gothic Style Rank Badge (tucked cleanly below minimap + compass pip, zero clipping)
-    if (CFG.style && STYLE.alpha > 0.03 && !isHub) {
+    const _uiBusy = (window._isFullMenu && window._isFullMenu()) || (window._stageCardUp && window._stageCardUp());
+    // Pillar 2: Gothic Style Rank Badge (tucked cleanly below minimap + compass pip, suppressed on menus & stage card)
+    if (CFG.style && STYLE.alpha > 0.03 && !isHub && !_uiBusy) {
       const rk = RANKS[STYLE.rankIdx] || RANKS[1];
-      const bw = 74, bh = 42;
-      const bx = W - bw - 6, by = 102;
+      const bw = 74, bh = 40;
+      const bx = W - bw - 6, by = 104;
       ctx.save();
       ctx.globalAlpha = Math.min(1, STYLE.alpha);
-      ctx.fillStyle = rk.bg;
+      ctx.fillStyle = 'rgba(12,4,20,0.86)';
       ctx.fillRect(bx, by, bw, bh);
       ctx.fillStyle = rk.col;
       ctx.fillRect(bx, by, bw, 1);
       ctx.fillRect(bx, by + bh - 1, bw, 1);
       ctx.fillRect(bx, by, 1, bh);
       ctx.fillRect(bx + bw - 1, by, 1, bh);
-      ctx.fillStyle = '#ffe8a0';
-      ctx.fillRect(bx + 1, by + 1, 2, 2);
-      ctx.fillRect(bx + bw - 3, by + 1, 2, 2);
 
       if (typeof text === 'function') {
-        text(ctx, rk.key, bx + bw / 2, by + 4, rk.col, 'center', 2);
-        text(ctx, rk.name, bx + bw / 2, by + 23, '#f4ecff', 'center', 1);
+        text(ctx, rk.key, bx + bw / 2, by + 3, rk.col, 'center', 2);
+        text(ctx, rk.name, bx + bw / 2, by + 22, '#f0e6ff', 'center', 1);
       }
       const nextMin = RANKS[STYLE.rankIdx + 1] ? RANKS[STYLE.rankIdx + 1].min : 125;
       const prevMin = rk.min;
       const frac = Math.max(0, Math.min(1, (STYLE.pts - prevMin) / Math.max(1, nextMin - prevMin)));
       ctx.fillStyle = 'rgba(10,4,18,0.88)';
-      ctx.fillRect(bx + 5, by + 33, bw - 10, 4);
+      ctx.fillRect(bx + 5, by + 32, bw - 10, 4);
       ctx.fillStyle = rk.col;
-      ctx.fillRect(bx + 5, by + 33, Math.max(2, ((bw - 10) * frac) | 0), 4);
+      ctx.fillRect(bx + 5, by + 32, Math.max(2, ((bw - 10) * frac) | 0), 4);
 
       if (STYLE.feedT > 0 && STYLE.feedTxt && typeof text === 'function') {
         ctx.globalAlpha = Math.min(1, STYLE.alpha * Math.min(1, STYLE.feedT * 1.5));
-        text(ctx, STYLE.feedTxt, bx + bw / 2, by + bh + 4, STYLE.feedCol, 'center', 1);
+        const fw = Math.min(bw + 16, STYLE.feedTxt.length * 6 + 10);
+        const fx = W - fw - 6, fy2 = by + bh + 3;
+        ctx.fillStyle = 'rgba(12,4,20,0.82)';
+        ctx.fillRect(fx, fy2, fw, 11);
+        text(ctx, STYLE.feedTxt, fx + fw / 2, fy2 + 2, STYLE.feedCol, 'center', 1);
       }
       ctx.restore();
     }
 
-    // Pillar 4: Stage-Entry Atmospheric Epigraph Whisper (only AFTER stage card clears at t = 4.6..8.0s)
-    if (CFG.full && STAGE_STATS.epigraphTxt && !isHub && !GRAB.active && (!G.toasts || G.toasts.length === 0)) {
+    // Pillar 4: Stage-Entry Atmospheric Epigraph Whisper (only AFTER stage card clears, and never over captions/tips/toasts)
+    const _capBusy = !!(window.TIPS && TIPS.cur) || !!(window.M9 && M9.subOn && M9.subOn()) || !!(window.M11 && M11.MK && M11.MK.banner);
+    if (CFG.full && STAGE_STATS.epigraphTxt && !isHub && !GRAB.active && !_uiBusy && !_capBusy && (!G.toasts || G.toasts.length === 0)) {
       if (STAGE_STATS.t > 4.6 && STAGE_STATS.t < 8.0) {
         const u = STAGE_STATS.t - 4.6;
         const a = Math.min(1, u * 1.5, (3.4 - u) * 1.5);
@@ -924,18 +938,25 @@
 
   function drawPauseLedger(ctx) {
     if (!ctx || typeof text !== 'function') return;
-    const hx = W - 122, hy = H - 20;
-    ctx.fillStyle = 'rgba(20,8,34,0.92)';
-    ctx.fillRect(hx, hy, 116, 14);
-    ctx.fillStyle = '#c890ff';
-    ctx.fillRect(hx, hy, 116, 1);
-    ctx.fillRect(hx, hy + 13, 116, 1);
-    text(ctx, LEDGER_OPEN ? '[L] CLOSE LEDGER' : '[L] CAREER LEDGER', hx + 58, hy + 4, '#ffe898', 'center', 1);
+    if (LEDGER_OPEN) {
+      ctx.fillStyle = 'rgba(8,2,14,0.95)';
+      ctx.fillRect(0, 0, W, H);
+    }
+    const lbl = LEDGER_OPEN ? '[L] CLOSE' : '[L] LEDGER';
+    const hw = 94, hx = W - hw - 8, hy = H - 19;
+    ctx.fillStyle = 'rgba(18,7,30,0.92)';
+    ctx.fillRect(hx, hy, hw, 14);
+    ctx.fillStyle = '#9c74c8';
+    ctx.fillRect(hx, hy, hw, 1);
+    ctx.fillRect(hx, hy + 13, hw, 1);
+    ctx.fillRect(hx, hy, 1, 14);
+    ctx.fillRect(hx + hw - 1, hy, 1, 14);
+    text(ctx, lbl, hx + (hw >> 1), hy + 4, '#ffe898', 'center', 1);
 
     if (!LEDGER_OPEN) return;
     const pw = 300, ph = 188;
     const px = ((W - pw) / 2) | 0, py = 40;
-    ctx.fillStyle = 'rgba(12,4,22,0.96)';
+    ctx.fillStyle = 'rgba(12,4,22,0.98)';
     ctx.fillRect(px, py, pw, ph);
     if (typeof goldFrame === 'function') goldFrame(ctx, px, py, pw, ph, '#ffe080');
     text(ctx, 'CAREER LEDGER', W / 2, py + 10, '#ffe080', 'center', 2);

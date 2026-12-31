@@ -282,8 +282,11 @@
     }
   }
   function drawBanner(ctx) {
-    const b = MK.banner; if (!b) return; b.t += rdt; if (b.t > 1.25) { MK.banner = null; return; }
-    const k = b.t, sc = k < 0.08 ? 3 : 2, a = k > 0.95 ? (1.25 - k) / 0.3 : 1;
+    const b = MK.banner; if (!b) return;
+    if ((window._isFullMenu && window._isFullMenu()) || (window._stageCardUp && window._stageCardUp())) return;
+    b.t += rdt; if (b.t > 1.25) { MK.banner = null; return; }
+    const _tOn = !!(G.toasts && G.toasts.length);
+    const k = b.t, sc = (k < 0.08 && !_tOn) ? 3 : 2, a = k > 0.95 ? (1.25 - k) / 0.3 : 1;
     const col = b.n >= 5 ? '#ff3040' : b.n >= 4 ? '#ff8030' : b.n >= 3 ? '#ffc040' : '#ffe9a0';
     ctx.save(); ctx.globalAlpha = Math.max(0, a);
     const y = ((window.M61 && M61.banY) ? M61.banY(b, sc) : 42) + (k < 0.08 ? -2 : 0), w = b.txt.length * 8 * sc;   // m61: multi-kill banner sits under the toast stack (?m61ban=0)

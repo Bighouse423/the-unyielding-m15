@@ -28,9 +28,9 @@
   const toastsOn = () => !!(G.toasts && G.toasts.length && !(G.paused || G.state !== 'play'));
   M.banY = function (b, sc) {
     if (!M.k.ban) return 42;
-    let t = 42;
-    if (toastsOn()) t = Math.max(42, Math.round((G.toastBot || 36) + 6));
-    if (t > 100) t = 150;
+    let t = 44;
+    if (toastsOn()) t = Math.max(44, Math.round((G.toastBot || 36) + 10));
+    if (t > 104) t = 150;
     if (b.m61y == null || t > b.m61y) { if (b.m61y != null && t !== b.m61y) cnt('banMove'); b.m61y = t; }
     M.banBot = b.m61y + 8 * (sc || 2) + 6; M.banT = performance.now();
     return b.m61y;

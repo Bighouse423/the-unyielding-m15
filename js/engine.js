@@ -401,6 +401,8 @@ function renderWorld(cam) {
   }
 }
 function drawFace(col, r0, r1, d, hor, eye, def, u, wint, key, hx, hy, side, zb = -99, zt = 99) {
+  if (!def || !def.base) def = WALLDEFS[0];
+  if (!def || !def.base) return;
   lightAt(hx, hy, _l);
   const sideK = side === 0 ? 1.0 : 0.86;
   let hk = d * HZR; if (hk > HZM) hk = HZM; const ik = 1 - hk;

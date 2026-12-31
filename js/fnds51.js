@@ -19,6 +19,14 @@
     elasticCount: Object.keys(M.elastic).length, ms: Math.round(M.ms), q: JOBQ.length
   });
   const JOBQ = [], QSET = new Set();
+  M.evictSpr = function (nm) {
+    delete M.elastic[nm];
+    QSET.delete('el:' + nm);
+    const pfx = nm + '@';
+    for (const rk in M.repaired) {
+      if (rk.startsWith(pfx)) { delete M.repaired[rk]; QSET.delete('rp:' + rk); }
+    }
+  };
   if (off) return;
 
   const cnt = k => { M.n[k] = (M.n[k] || 0) + 1; };

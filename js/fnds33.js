@@ -345,8 +345,8 @@
         if (K.menu) { box(ctx, 222, y - 3, 136, 13, pu); cnt('menuHi'); }
         if (K.hint) { const n = M12.MENU.filter(m => m).length, yb = TM.y0 + n * TM.rh + 6; const pad = G.inputMode === 'pad';
           if (i === 0 && M12.mode && !(TM.msgT > 0)) { ctx.save(); ctx.globalAlpha = 0.95; text(ctx, pad ? 'D-PAD choose   A select' : 'UP/DOWN choose   ENTER select', 290, yb + 10, '#e8d8a0', 'center'); ctx.restore(); cnt('menuCtl'); } }
-      } else if (G.paused && st === 'play' && !G.pmHide) {
-        const padPg = G.pmPage === 'pad', TFX = !!(window.M21X && M21X.textfix), L = pmList(), fy = padPg ? (TFX ? 6 : 30) : 48 - Math.max(0, L.length - 6) * 8, stepY = padPg ? (TFX ? Math.min(16, Math.floor(((TFX ? H - 12 : 210) - 36 - 36) / Math.max(1, L.length))) : 16) : 15;
+      } else if (G.paused && st === 'play' && !G.pmHide && !(window.FNDS49 && FNDS49.ledgerOpen)) {
+        const padPg = G.pmPage === 'pad', TFX = !!(window.M21X && M21X.textfix), L = pmList(), fy = padPg ? (TFX ? 6 : 30) : Math.max(20, 48 - Math.max(0, L.length - 6) * 7), fh = padPg ? (TFX ? H - 12 : 210) : Math.min(H - fy - 24, 168 + Math.max(0, L.length - 6) * 14), stepY = padPg ? (TFX ? Math.min(16, Math.floor((fh - 36 - 36) / Math.max(1, L.length))) : 16) : Math.min(15, Math.floor((fh - 68) / Math.max(1, L.length)));
         const yy = fy + 36 + (G.pmSel || 0) * stepY;
         if (K.menu) { box(ctx, W / 2 - 119, yy - 4, 238, 14, pu); cnt('pauseHi'); }
       } else if (st === 'altar' && typeof ALTARUI !== 'undefined') {

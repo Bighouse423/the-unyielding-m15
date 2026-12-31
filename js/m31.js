@@ -206,7 +206,7 @@
         const it = AG.goals[AG.sel]; if (it) { const inf = altarInfo(it.it); if (it.kind === 'seal') inf.desc = 'Opens ' + it.items.slice(0, 4).map(x => altarInfo(x).name).join(', ') + (it.items.length > 4 ? ' and ' + (it.items.length - 4) + ' more.' : '.'); ctx.fillStyle = 'rgba(30,6,40,0.9)'; ctx.fillRect(fx + 10, fy + fh - 52, fw - 20, 30); fitBlock(ctx, inf.desc, W / 2, fy + fh - 48, 432, 26, '#d8c8e0', 'center'); }
         const pad = G.inputMode === 'pad';
         ctx.fillStyle = 'rgb(14,2,24)'; ctx.fillRect(fx + 6, fy + fh - 18, fw - 12, 12);
-        text(ctx, pad ? 'UP/DOWN pick   CROSS go to it   L1/R1 full altar   CIRCLE leave' : 'W/S pick   ENTER go to it   A/D/TAB full altar   ESC leave', W / 2, fy + fh - 16, '#c0a0ff', 'center');
+        text(ctx, pad ? 'UP/DN pick  CROSS go  L1/R1 altar  CIRCLE back' : 'W/S pick   ENTER go   TAB full altar   ESC leave', W / 2, fy + fh - 16, '#c0a0ff', 'center');
         ALTARUI.hit = { tabs: [], rows: AG.goals.map((g, i) => [fx + 20, fy + 63 + i * 36, fw - 40, 30, i]) };
       } catch (e) { fail('dag', e); AG.show = false; }
       return r;

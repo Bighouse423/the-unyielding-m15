@@ -254,7 +254,7 @@ function drawAltar(ctx) {
   }
   const s = SAVE.stats;
   text(ctx, 'BEST STAGE ' + SAVE.best.stage + '   RUNS ' + s.runs + '   KILLS ' + s.kills + '   BOSSES ' + s.bosses, W / 2, fy + fh - 16, '#a090b0', 'center');
-  if ((G.t * 2 | 0) % 2 === 0 || true) { if (G.inputMode === 'pad') promptRow(ctx, ['{cross}', ' OFFER / EQUIP   ', '{circle}', ' LEAVE   D-PAD MOVE'], W / 2, H - 13, '#ffffff', 'center'); else text(ctx, 'W/S/WHEEL SELECT   A/D TAB   ENTER/CLICK OFFER   ESC LEAVE', W / 2, H - 13, '#ffffff', 'center'); }
+  if ((G.t * 2 | 0) % 2 === 0 || true) { if (G.inputMode === 'pad') promptRow(ctx, ['{cross}', ' OFFER / EQUIP   ', '{circle}', ' LEAVE   D-PAD MOVE'], W / 2, H - 13, '#ffffff', 'center'); else text(ctx, 'W/S SELECT   A/D TAB   ENTER OFFER   ESC LEAVE', W / 2, H - 13, '#ffffff', 'center'); }
 }
 // hub HUD: shards + records
 function drawHubHUD(ctx) {

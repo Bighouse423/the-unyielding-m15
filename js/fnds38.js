@@ -86,7 +86,7 @@
       const T = Engine.tex[n]; if (!T || !T.d || T.w < 8) continue;
       if (!RIMRX.test(n) || RIMSKIP.test(n)) continue;
       if (M.rimDone[n] === T.d) continue;
-      try { RIMORIG[n] = [T.d, T.d.slice()]; bakeRim(n, T); M.rimDone[n] = T.d; M.n.rim++; if (typeof SPANS !== 'undefined') delete SPANS[n]; } catch (e) { fail('rim ' + n, e); M.rimDone[n] = T.d; }
+      try { bakeRim(n, T); M.rimDone[n] = T.d; M.n.rim++; if (typeof SPANS !== 'undefined') delete SPANS[n]; } catch (e) { fail('rim ' + n, e); M.rimDone[n] = T.d; }
     }
   }
   M.rebake = rimPass;
@@ -98,11 +98,57 @@
     for (const k of Object.getOwnPropertyNames(_bl)) if (k !== 'length' && k !== 'name' && k !== 'prototype' && k !== 'arguments' && k !== 'caller') { try { Object.defineProperty(wbl, k, Object.getOwnPropertyDescriptor(_bl, k)); } catch (e) { } }
     buildLUT = wbl;   // keep marker flags (e.g. buildLUT._m21v) visible
   }
+  function evictUnused() {
+    try {
+      if (typeof Engine === 'undefined' || !Engine.tex) return;
+      const liveSpr = new Set();
+      if (typeof G !== 'undefined' && G.enemies) {
+        for (let i = 0; i < G.enemies.length; i++) { const e = G.enemies[i]; if (e && e.d && e.d.spr) liveSpr.add(e.d.spr); }
+      }
+      if (typeof G !== 'undefined' && G.boss && G.boss.d && G.boss.d.spr) liveSpr.add(G.boss.d.spr);
+      const evictedSpr = new Set();
+      const POSE_RE = /^(.+)@(s51|m7|m8)/;
+      for (const k of Object.keys(Engine.tex)) {
+        const m = POSE_RE.exec(k);
+        if (!m) continue;
+        const base = m[1];
+        if (liveSpr.has(base)) continue;
+        delete Engine.tex[k];
+        delete BAKED[k];
+        delete M.rimDone[k];
+        if (typeof SPANS !== 'undefined') delete SPANS[k];
+        evictedSpr.add(base);
+      }
+      if (evictedSpr.size) {
+        for (const nm of evictedSpr) {
+          if (window.FNDM7 && FNDM7.frames) delete FNDM7.frames[nm];
+          if (window.FNDM8 && FNDM8.frames) delete FNDM8.frames[nm];
+          if (window.FNDS51 && FNDS51.evictSpr) FNDS51.evictSpr(nm);
+        }
+      }
+      for (const n in BAKED) {
+        const T = Engine.tex[n];
+        if (!T || BAKED[n].T !== T) delete BAKED[n];
+      }
+      // Prune WB to only world textures still referenced on the current level
+      const liveW = new Set();
+      const addW = t => { if (t && t.d) liveW.add(t.d); };
+      if (typeof FLOORTEX !== 'undefined') for (const t of FLOORTEX) addW(t);
+      if (typeof CEILTEX !== 'undefined') for (const t of CEILTEX) addW(t);
+      if (typeof WALLDEFS !== 'undefined') for (const w of WALLDEFS) { if (!w) continue; addW(w.base); if (w.tall && w.tall.t) addW(w.tall.t); else if (w.tall) addW(w.tall); }
+      if (typeof M34V !== 'undefined' && M34V) { for (const k of ['f', 'w', 'c']) { const A = M34V[k]; if (A && A.length) for (const t of A) addW(t); } }
+      for (let i = WB.length - 1; i >= 0; i--) {
+        if (!WB[i] || !liveW.has(WB[i].d)) WB.splice(i, 1);
+      }
+    } catch (e) { fail('evict', e); }
+  }
+  M.evictUnused = evictUnused;
   let lastStage = -99, tick = 0;
   function maintain() {
     try {
       const st = (typeof RUN !== 'undefined' && RUN) ? RUN.stage : -1;
-      if (st !== lastStage || ((tick++ & 63) === 0)) { lastStage = st; bakeAll(); }
+      if (st !== lastStage) { lastStage = st; evictUnused(); bakeAll(); }
+      else if ((tick++ & 63) === 0) { bakeAll(); }
     } catch (e) { fail('maintain', e); }
   }
 

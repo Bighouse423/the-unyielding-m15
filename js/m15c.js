@@ -250,20 +250,26 @@
     fxTick(Math.min(0.05, rdt || 0.016), 'ember', [0, 24, W, 236]);
     fxDraw(ctx, 'ember', [[0, 24, fx0 - 2, 236], [fx1 + 2, 24, W, 236]]);
     const n = RUN.stage | 0, th = curTheme();
-    // the stage strip
-    ctx.save(); ctx.fillStyle = 'rgba(10,0,16,0.75)'; ctx.fillRect(W / 2 - 150, 3, 300, 13);
-    text(ctx, (n > 10 ? 'ABYSS DEPTH ' + (n - 10) : 'STAGE ' + n) + '  -  ' + String(th && th.name || '').toUpperCase(), W / 2, 6, '#ffe080', 'center'); ctx.restore();
+    // the stage strip (clean gap above pause frame)
+    ctx.save(); ctx.fillStyle = 'rgba(12,4,22,0.88)'; ctx.fillRect(W / 2 - 150, 3, 300, 13);
+    text(ctx, (n > 10 ? 'ABYSS DEPTH ' + (n - 10) : 'STAGE ' + n) + '  -  ' + String(th && th.name || '').toUpperCase(), W / 2, 6, '#e8d090', 'center'); ctx.restore();
+    // calm gothic side panel helper (lets center PAUSED frame be the visual focus)
+    const sideBox = (x, y, w, h) => {
+      ctx.fillStyle = 'rgba(14,5,24,0.9)'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#5a3d7a'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x, y, 1, h); ctx.fillRect(x + w - 1, y, 1, h);
+      ctx.fillStyle = '#8e6ab4'; ctx.fillRect(x + 8, y + 15, w - 16, 1);
+    };
     // left: this run
     const lx = 6, pw = 98, py = 46, rowh = 13;
     const tm = (RUN.time || 0) + (G.time || 0), kills = (RUN.kills || 0) + (G.kills || 0);
-    goldFrame(ctx, lx, py, pw, 118, '#d01040');
-    text(ctx, 'THIS RUN', lx + pw / 2, py + 4, '#ffe080', 'center'); rule(ctx, lx + 8, lx + pw - 8, py + 15);
+    sideBox(lx, py, pw, 118);
+    text(ctx, 'THIS RUN', lx + pw / 2, py + 4, '#e0c888', 'center');
     [['TIME', fmt(tm)], ['KILLS', String(kills)], ['ELITES', String(RUN.elites | 0)], ['MINIS', String(RUN.m15minis | 0)], ['RELICS', String(relicsOf().length)], ['BOONS', String(boonsOf().length)], ['SHARDS', String(RUN.shardsRun | 0)]]
-      .forEach(([k, v], i) => { const y = py + 22 + i * rowh; text(ctx, k, lx + 5, y, '#c8a0f0'); text(ctx, v, lx + pw - 5, y, '#ffffff', 'right'); });
+      .forEach(([k, v], i) => { const y = py + 22 + i * rowh; text(ctx, k, lx + 5, y, '#b89ad8'); text(ctx, v, lx + pw - 5, y, '#f0e8ff', 'right'); });
     // right: keys
     const rx = W - 6 - pw;
-    goldFrame(ctx, rx, py, pw, 118, '#8040d0');
-    text(ctx, 'CONTROLS', rx + pw / 2, py + 4, '#ffe080', 'center'); rule(ctx, rx + 8, rx + pw - 8, py + 15);
+    sideBox(rx, py, pw, 118);
+    text(ctx, 'CONTROLS', rx + pw / 2, py + 4, '#e0c888', 'center');
     KEYS.forEach(([id, l], i) => { const y = py + 22 + i * rowh; text(ctx, l.slice(0, 7), rx + 5, y, '#c8a0f0'); const v = kn(id); if (v[0] === '{') psGlyph(ctx, v.slice(1, -1), rx + pw - 15, y - 1); else text(ctx, v, rx + pw - 5, y, '#ffffff', 'right'); });
     // best under the panels
     const b = seedBest(); text(ctx, 'BEST', lx + pw / 2, py + 126, '#a08898', 'center'); text(ctx, b.deep > 10 ? 'ABYSS ' + (b.deep - 10) : 'STAGE ' + (b.deep || 1), lx + pw / 2, py + 136, '#e0b0ff', 'center');

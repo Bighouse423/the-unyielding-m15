@@ -247,7 +247,7 @@
     if (dirty) { ox.clearRect(0, 0, W, H); dirty = false; }
     let drew = false;
     if (window.M8DRAW) for (const f of M8DRAW) { try { if (f(ox, rdt)) drew = true; } catch (e) { } }
-    const tipsOn = window.TIPS && TIPS.drawable && TIPS.drawable();
+    const tipsOn = window.TIPS && TIPS.drawable && TIPS.drawable() && !(window._isFullMenu && window._isFullMenu()) && !(window._stageCardUp && window._stageCardUp()) && !(window.M9 && M9.subOn && M9.subOn());
     if (!drew && !OPT.open && !S.fps && !showTitleHint && !tipsOn) return;   // nothing to composite this frame
     if (tipsOn) TIPS.draw(ox, rdt);
     if (showTitleHint) {

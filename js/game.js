@@ -2108,12 +2108,15 @@ function drawHUD(ctx, cam, rdt) {
   }
   if (RUN.on && G.state !== 'pick' && G.state !== 'results') { drawElitePlates(ctx, cam); drawRunHUD(ctx); }
   // toasts
+  const _uiHold = (window._isFullMenu && window._isFullMenu()) || (window._stageCardUp && window._stageCardUp());
   let ty = (window.M20 && M20.toastY) ? M20.toastY() : 36;   // m20: clear the boss bar
   if (window.M64D && M64D.toastY) ty = M64D.toastY(ty);   // [m64d] QA#8: toast box clear of the run-HUD item row (?m64dhud=0 off)
-  for (let i = G.toasts.length - 1; i >= 0; i--) {
-    const o = G.toasts[i]; o.t += rdt; if (o.t > o.dur) { G.toasts.splice(i, 1); continue; }
+  if (!_uiHold) {
+    for (let i = G.toasts.length - 1; i >= 0; i--) {
+      const o = G.toasts[i]; o.t += rdt; if (o.t > o.dur) { G.toasts.splice(i, 1); continue; }
+    }
   }
-  for (const o of (G.state === "victory" || G.state === 'pick' || G.state === 'results' || G.paused ? [] : G.toasts)) {
+  for (const o of (_uiHold || G.state === "victory" || G.state === 'pick' || G.state === 'results' || G.state === 'altar' || G.paused ? [] : G.toasts)) {
     const _g = window.M64G && M64G.ts ? M64G.ts(o, rdt) : null;   // [m64g] stage-intro / AMBUSH toasts: narrow, top, fast fade (?m64gtoast=0 off)
     const _ty0 = ty; if (_g) ty = _g.y;
     const a = Math.min(1, o.t * 6, (o.dur - o.t) * 2.5) * (_g ? _g.a : 1); ctx.globalAlpha = a;
@@ -2126,7 +2129,7 @@ function drawHUD(ctx, cam, rdt) {
     const y2 = tfLines(ctx, L1, W / 2, ty, o.col); if (L2) tfLines(ctx, L2, W / 2, y2 + 1, '#f0e8f0'); ty += bh + (L2 ? 2 : 1); if (_g) ty = _ty0;
   }
   ctx.globalAlpha = 1; G.toastBot = ty;
-  if (G.bigText) {
+  if (G.bigText && !_uiHold) {
     const B = G.bigText; B.t += rdt; if (B.t > B.dur) G.bigText = null; else {
       const a = Math.min(1, B.t * 4, (B.dur - B.t) * 2); ctx.globalAlpha = a;
       const bossUp = !!(G.boss && G.boss.alive && G.boss.awake); let y = bossUp ? (B.img ? H - 92 - Engine.imgs[B.img].height : H - 100) : 92; // M8c
@@ -2279,7 +2282,9 @@ function render(rdt) {
   sctx.rotate(G.roll);
   sctx.drawImage(low, -W / 2, -H / 2, W, H);
   sctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-  const _fullMenu = !!(G.paused || (window.OPT && OPT.open) || (window.M9 && ((M9.ui && M9.ui.kind) || M9.codex)));
+  const _fullMenu = !!(G.paused || G.state === 'pick' || G.state === 'altar' || G.state === 'results' || G.state === 'victory' || G.state === 'title' || (window.OPT && OPT.open) || (window.M9 && ((M9.ui && M9.ui.kind) || M9.codex)));
+  window._isFullMenu = () => !!(G.paused || G.state !== 'play' || (window.OPT && OPT.open) || (window.M9 && ((M9.ui && M9.ui.kind) || M9.codex)));
+  window._stageCardUp = () => { try { return !!(window.M15 && typeof M15.card === 'function' && M15.card()); } catch (e) { return false; } };
   if ((G.state === 'play' || G.state === 'dead' || G.state === 'victory') && !_fullMenu) drawHUD(hctx, cam, rdt);
   else hctx.clearRect(0, 0, W, H);
   if (G.state === 'title') drawTitle(hctx);
@@ -2294,7 +2299,7 @@ function render(rdt) {
     G.pmA = Math.min(1, (G.pmA || 0) + rdt * 7); hctx.save(); hctx.globalAlpha = 0.25 + 0.75 * G.pmA;   // M8: quick fade-in
     hctx.fillStyle = 'rgba(8,2,16,0.93)'; hctx.fillRect(0, 0, W, H);
     const pad = G.inputMode === 'pad';
-    const padPg = G.pmPage === 'pad', L = pmList(), TFX = !!(window.M21X && M21X.textfix), fy = padPg ? (TFX ? 6 : 30) : 48 - Math.max(0, L.length - 6) * 8, fh = padPg ? (TFX ? H - 12 : 210) : 168 + Math.max(0, L.length - 6) * 15, stepY = padPg ? (TFX ? Math.min(16, Math.floor((fh - 36 - 36) / Math.max(1, L.length))) : 16) : 15;   // m21x: the long controller page fits its panel
+    const padPg = G.pmPage === 'pad', L = pmList(), TFX = !!(window.M21X && M21X.textfix), fy = padPg ? (TFX ? 6 : 30) : Math.max(20, 48 - Math.max(0, L.length - 6) * 7), fh = padPg ? (TFX ? H - 12 : 210) : Math.min(H - fy - 24, 168 + Math.max(0, L.length - 6) * 14), stepY = padPg ? (TFX ? Math.min(16, Math.floor((fh - 36 - 36) / Math.max(1, L.length))) : 16) : Math.min(15, Math.floor((fh - 68) / Math.max(1, L.length)));   // m21x + fndS86c: clean top/bottom breathing room
     goldFrame(hctx, W / 2 - 130, fy, 260, fh, '#c060ff');
     text(hctx, padPg ? 'CONTROLLER' : 'PAUSED', W / 2, fy + 10, '#ffe080', 'center', 2);
     let yy = fy + 36;
