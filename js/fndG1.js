@@ -404,13 +404,17 @@
     if (typeof M34V === 'undefined') return false;
     const d0 = Object.getOwnPropertyDescriptor(M34V, 'w'); if (!d0 || !d0.get) return false;
     const GS = new WeakMap(); const glassy = t => { if (!t || !t.d) return false; let r = GS.get(t); if (r != null) return r; let n = 0, br = 0; const D = t.d; for (let k = 0; k < D.length; k++) { const p = D[k]; if ((p >>> 24) !== 250) continue; n++; const R0 = p & 255, G0 = (p >> 8) & 255, B0 = (p >> 16) & 255; if ((B0 > R0 + 30 && B0 > G0) || (R0 > G0 + 60 && R0 > B0 + 30 && G0 < 120)) br++; } r = n >= 280 && br / n > 0.35; GS.set(t, r); return r; };
-    let rev = null, revN = 0; const nameOf = t => { if (!t) return ''; const tx = Engine.tex, ks = Object.keys(tx); if (!rev || revN !== ks.length) { rev = new Map(); for (const k of ks) rev.set(tx[k], k); revN = ks.length; } let s = t, n = 0, nm = rev.get(t); while (!nm && s && n < 6) { const nx = s.m21src || s.src || s.base; if (!nx || nx === s) break; s = nx; nm = rev.get(s); n++; } return nm || s._nm || ''; };
+    let rev = null, revN = 0;
+    const syncRev = () => { const tx = Engine.tex, ks = Object.keys(tx); if (!rev || revN !== ks.length) { rev = new Map(); for (let i = 0; i < ks.length; i++) rev.set(tx[ks[i]], ks[i]); revN = ks.length; } };
+    const nameOf = t => { if (!t) return ''; if (!rev) syncRev(); let s = t, n = 0, nm = rev.get(t); while (!nm && s && n < 6) { const nx = s.m21src || s.src || s.base; if (!nx || nx === s) break; s = nx; nm = rev.get(s); n++; } return nm || s._nm || ''; };
     const WIN_RE = /window|rose|r_glass|glass|stain|b_slit/, SLIT = /b_slit/;
-    const isWinTex = t => !!t && (glassy(t) || WIN_RE.test(nameOf(t)));
+    const WTC = new WeakMap();
+    const isWinTex = t => { if (!t) return false; let r = WTC.get(t); if (r !== undefined) return r; r = !!(glassy(t) || WIN_RE.test(nameOf(t))); WTC.set(t, r); return r; };
     let sig = [], cache = null;
     function plainBase() { for (const df of WALLDEFS) if (df && df.base && df.base.w === 64 && df.base.h === 64 && !df.tall && !isWinTex(df.base)) return df.base; return WALLDEFS[0] && WALLDEFS[0].base; }
     const REP = new Map();
     function build(src) {
+      syncRev();
       const N = MW * MH, out = src ? src.slice() : new Array(N).fill(null), si = stageInfo(), Rm = (LEVEL.rooms || []).filter(r => r && r.x0 != null);
       const inRoom = (x, y) => Rm.some(r => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
       const keep = new Uint8Array(N); const E = LEVEL.exp01;   // puzzle rooms keep their glass (clues)

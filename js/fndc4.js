@@ -120,6 +120,7 @@
     }
     if (CUR.anchor && !CUR.lateDone && ++FR === 8) { CUR.lateDone = 1; namesDirty = true; const n0 = CUR.tex; scan(); if (CUR.tex !== n0) cnt('late'); }
   }
+  M.warmLate = function () { if (CUR.anchor && !CUR.lateDone) { CUR.lateDone = 1; namesDirty = true; const n0 = CUR.tex; scan(); if (CUR.tex !== n0) cnt('late'); } };
   let FR = 0;
   let nP = 0;
   const hook = () => {

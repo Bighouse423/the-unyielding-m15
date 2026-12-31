@@ -143,14 +143,16 @@
     } catch (e) { fail('evict', e); }
   }
   M.evictUnused = evictUnused;
-  let lastStage = -99, tick = 0;
+  let lastStage = -99, tick = 0, pendingBake = false;
   function maintain() {
     try {
       const st = (typeof RUN !== 'undefined' && RUN) ? RUN.stage : -1;
-      if (st !== lastStage) { lastStage = st; evictUnused(); bakeAll(); }
-      else if ((tick++ & 63) === 0) { bakeAll(); }
+      if (st !== lastStage) { lastStage = st; pendingBake = false; evictUnused(); bakeAll(); }
+      else if (pendingBake || (tick++ & 63) === 0) { bakeAll(3); }
     } catch (e) { fail('maintain', e); }
   }
+  M.maintain = maintain;
+  M.bakeAll = bakeAll;
 
   // ---------- overlays (atmo + slash), drawn on the world canvas right before the HUD is blitted ----------
   let VIG = null; const HAZEC = {}; let MOTES = null;
@@ -398,11 +400,14 @@
   // originals: name -> {T, d, orig, proc, rim}
   const BAKED = {}; const SKIPTEX = /^(ic_|txt|font|ui_)/;
   let bakedBk = '';
-  function bakeAll() {
+  function bakeAll(budgetMs) {
     if (typeof Engine === 'undefined' || !Engine.tex) return;
     const bk = biome();
     const regrade = bk !== bakedBk; bakedBk = bk;
+    const tEnd = (budgetMs > 0 && !regrade) ? (performance.now() + budgetMs) : 0;
+    let partial = false;
     for (const n in Engine.tex) {
+      if (tEnd && performance.now() >= tEnd) { partial = true; break; }
       const T = Engine.tex[n]; if (!T || !T.d || T.d.length < 4 || SKIPTEX.test(n)) continue;
       let e = BAKED[n];
       if (e && e.T === T && e.d === T.d) {
@@ -426,6 +431,8 @@
         M.n.baked = (M.n.baked || 0) + 1; if (rim) M.n.rim++;
       } catch (er) { fail('bake ' + n, er); }
     }
+    pendingBake = partial;
+    if (partial) return;
     bakeVM();
     bakeWorld();
     hookSky();

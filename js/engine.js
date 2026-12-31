@@ -237,7 +237,7 @@ function renderWorld(cam) {
   const dx = Math.cos(cam.ang), dy = Math.sin(cam.ang);
   const hor = EH / 2 + cam.pitch, eye = cam.eye;
   const M39PLAT = !!(window.M39 && M39.k && M39.k.plat && M39.platOK);
-  const LW = MW * LR, LHh = MH * LR;
+  const LW = MW * LR, LHh = MH * LR, lw1 = LW - 1, lh1 = LHh - 1, hz0 = HZ[0], hz1 = HZ[1], hz2 = HZ[2];
   if (INL && RK > 1 && window.M50 && M50.inl && LMr) {   // m50: bake LMr+LTr*FLK once per frame (same values lightAt reads 4x per pixel)
     const N = LW * LHh;
     if (!LBr || LBr.length !== N) { LBr = new Float32Array(N); LBg = new Float32Array(N); LBb = new Float32Array(N); }
@@ -272,10 +272,12 @@ function renderWorld(cam) {
           const isBlood = FT[ci] === 6;
           const fp56 = M56F && !!(window.M35 && M35.floorOld && M35.k && M35.k.floor), f54 = M54F, mip54 = !isBlood && !!(window.M21B && M21B.floormip && typeof M21B.floorPix === 'function'), lm54 = RK > 1 && !!(window.M20M && M20M.lmap), inl54 = INL && (RK === 1 || !!(window.M50 && M50.inl));   // m54: per-span invariants (were re-read per pixel). ?m54hd=0 -> as m53
           const PLATG = M39PLAT && f - P.z > 0.1 && eye - f < 0.5;   // m39: a raised top seen at a grazing angle -> footprint mip (Kill: ?m39plat=0)
-          for (let r = r0; r < r1; r++) {
-            let dist = (eye - f) * EP / (r + 0.5 - hor);
+          const eyeF = (eye - f) * EP;
+          let ix = r0 * EW + col;
+          for (let r = r0; r < r1; r++, ix += EW) {
+            let dist = eyeF / (r + 0.5 - hor);
             if (dist < d0) dist = d0; if (dist > d1) dist = d1;
-            if (F8 && (r & 1) && r > r0 && dist > F8D) { const ix = r * EW + col; PIX[ix] = PIX[ix - EW]; ZB[ix] = dist; continue; }
+            if (F8 && (r & 1) && r > r0 && dist > F8D) { PIX[ix] = PIX[ix - EW]; ZB[ix] = dist; continue; }
             const wx = cam.x + rdx * dist, wy = cam.y + rdy * dist;
             let fx = wx - mx, fy = wy - my; if (fx < 0) fx = 0; if (fx > 0.999) fx = 0.999; if (fy < 0) fy = 0; if (fy > 0.999) fy = 0.999;
             let tu = (fx * 64) | 0, tv = (fy * 64) | 0;
@@ -284,28 +286,29 @@ function renderWorld(cam) {
             if (f54 ? (mip54 && (dist > 1.15 || PLATG)) : (!isBlood && window.M21B && M21B.floormip && (dist > 1.15 || PLATG) && typeof M21B.floorPix === 'function')) { let mq; if (fp56 && !PLATG && ft && ft._m21m1 && M21B.floormip) { const mip = dist > 2.8 ? ft._m21m2 : ft._m21m1; if (mip) { const s5 = mip.w; let x5 = (fx * s5) | 0, y5 = (fy * s5) | 0; if (x5 < 0) x5 = 0; if (y5 < 0) y5 = 0; if (x5 >= s5) x5 = s5 - 1; if (y5 >= s5) y5 = s5 - 1; mq = mip.d[y5 * s5 + x5]; } else mq = M21B.floorPix(ft, fx, fy, dist); } else mq = PLATG ? M21B.floorPix(ft, fx, fy, dist, eye - f) : M21B.floorPix(ft, fx, fy, dist); if (mq != null) p = mq; }
             if (dec) { const a = dec[((fy * DEC) | 0) * DEC + ((fx * DEC) | 0)]; if (a > 18) { const bc = BLOODC[a]; p = a > 90 ? (0xff000000 | bc) : (p & 0xff000000) | (((((p & 0xff) + (bc & 0xff)) >> 1)) | ((((p >> 8) & 0xff) >> 2) << 8) | (((((p >> 16) & 0xff) + ((bc >> 16) & 0xff)) >> 2) << 16)); } }
             let hk = dist * HZR; if (hk > HZM) hk = HZM; const ik = 1 - hk;
-            if (isBlood) shadeK(r * EW + col, p, dist, 1.3 * ik, 1.1 * ik, 1.1 * ik, HZ[0] * hk, HZ[1] * hk, HZ[2] * hk, ik);   // blood is already a flat 1.3/1.1/1.1 shade (no lightmap); keep m49 path
-            else if ((f54 ? inl54 : (INL && (RK === 1 || (window.M50 && M50.inl)))) && (p >>> 24) !== 250) {   // m50: inlined lightAt+shadeK in HD. Uses m20m bilinear when lmap is on (same look). ?m50=0 -> Classic-only INL, as before
+            if (isBlood) shadeK(ix, p, dist, 1.3 * ik, 1.1 * ik, 1.1 * ik, hz0 * hk, hz1 * hk, hz2 * hk, ik);
+            else if ((f54 ? inl54 : (INL && (RK === 1 || (window.M50 && M50.inl)))) && (p >>> 24) !== 250) {
               let lr, lg, lb;
               if (f54 ? lm54 : (RK > 1 && window.M20M && M20M.lmap)) {
-                let fx = wx * LR, fy = wy * LR, x0 = Math.floor(fx), y0 = Math.floor(fy); const tx = fx - x0, ty = fy - y0;
-                if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x0 >= LW) x0 = LW - 1; if (y0 >= LHh) y0 = LHh - 1;
-                let x1 = x0 + 1, y1 = y0 + 1; if (x1 >= LW) x1 = LW - 1; if (y1 >= LHh) y1 = LHh - 1;
-                const i00 = y0 * LW + x0, i10 = y0 * LW + x1, i01 = y1 * LW + x0, i11 = y1 * LW + x1;
-                const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+                const lfx = wx * LR, lfy = wy * LR; let x0 = lfx | 0, y0 = lfy | 0; if (x0 > lfx) x0--; if (y0 > lfy) y0--; const tx = lfx - x0, ty = lfy - y0;
+                if (x0 < 0) x0 = 0; else if (x0 > lw1) x0 = lw1;
+                if (y0 < 0) y0 = 0; else if (y0 > lh1) y0 = lh1;
+                const x1 = x0 < lw1 ? x0 + 1 : lw1, y1 = y0 < lh1 ? y0 + 1 : lh1;
+                const r0w = y0 * LW, r1w = y1 * LW, i00 = r0w + x0, i10 = r0w + x1, i01 = r1w + x0, i11 = r1w + x1;
+                const itx = 1 - tx, ity = 1 - ty, w00 = itx * ity, w10 = tx * ity, w01 = itx * ty, w11 = tx * ty;
                 lr = LBr[i00] * w00 + LBr[i10] * w10 + LBr[i01] * w01 + LBr[i11] * w11;
                 lg = LBg[i00] * w00 + LBg[i10] * w10 + LBg[i01] * w01 + LBg[i11] * w11;
                 lb = LBb[i00] * w00 + LBb[i10] * w10 + LBb[i01] * w01 + LBb[i11] * w11;
               } else {
-                let lx = (wx * LR) | 0, ly = (wy * LR) | 0; if (lx < 0) lx = 0; if (ly < 0) ly = 0; if (lx >= LW) lx = LW - 1; if (ly >= LHh) ly = LHh - 1;
+                let lx = (wx * LR) | 0, ly = (wy * LR) | 0; if (lx < 0) lx = 0; else if (lx > lw1) lx = lw1; if (ly < 0) ly = 0; else if (ly > lh1) ly = lh1;
                 const li = ly * LW + lx, lf = FLK[li];
                 lr = LMr[li] + LTr[li] * lf; lg = LMg[li] + LTg[li] * lf; lb = LMb[li] + LTb[li] * lf;
               }
-              let R = (p & 255) * (lr * ik) + HZ[0] * hk, G_ = ((p >> 8) & 255) * (lg * ik) + HZ[1] * hk, B = ((p >> 16) & 255) * (lb * ik) + HZ[2] * hk;
+              let R = (p & 255) * (lr * ik) + hz0 * hk, G_ = ((p >> 8) & 255) * (lg * ik) + hz1 * hk, B = ((p >> 16) & 255) * (lb * ik) + hz2 * hk;
               if (R > 255) R = 255; if (G_ > 255) G_ = 255; if (B > 255) B = 255;
-              const ix = r * EW + col; PIX[ix] = 0xff000000 | (B << 16) | (G_ << 8) | R; ZB[ix] = dist;
+              PIX[ix] = 0xff000000 | (B << 16) | (G_ << 8) | R; ZB[ix] = dist;
             }
-            else { lightAt(wx, wy, _l); shadeK(r * EW + col, p, dist, _l[0] * ik, _l[1] * ik, _l[2] * ik, HZ[0] * hk, HZ[1] * hk, HZ[2] * hk, ik); }
+            else { lightAt(wx, wy, _l); shadeK(ix, p, dist, _l[0] * ik, _l[1] * ik, _l[2] * ik, hz0 * hk, hz1 * hk, hz2 * hk, ik); }
           }
         }
         ybot = Math.min(ybot, Math.max(ytop, Math.ceil(ya - 0.5)));
@@ -420,28 +423,54 @@ function drawFace(col, r0, r1, d, hor, eye, def, u, wint, key, hx, hy, side, zb 
   }
   const dec = key >= 0 ? WDEC.get(key) : null; const du = (u * DEC) | 0;
   const hdfix54 = M54F && RK > 1 && !!(window.M20M && M20M.hdfix);   // m54: hoisted out of the pixel loop
-  for (let r = r0; r < r1; r++) {
-    const z = eye + (hor - (r + 0.5)) * d / EP;
+  const dz = -d / EP;
+  let z = eye + (hor - (r0 + 0.5)) * d / EP;
+  let ix = r0 * EW + col;
+  let lastP = -1, lastCol = 0;
+  if (!tall && !dec && bh64 && INL) {
+    const hasTopAo = zt < 50;
+    for (let r = r0; r < r1; r++, z += dz, ix += EW) {
+      let zi = z | 0; if (zi > z) zi--;
+      const tv = ((1 - (z - zi)) * 63.99) | 0;
+      const p = bd[(tv << 6) + tu];
+      let ao = 1; const hz = z - zb; if (hz < 0.5) ao = 0.58 + 0.42 * (hz < 0 ? 0 : hz * 2);
+      if (hasTopAo) { const tz = zt - z; if (tz < 0.35) ao *= 0.8 + 0.2 * (tz / 0.35); }
+      if (ao < 1) { let rr = r, cc = col; if (M54F ? hdfix54 : (window.M20M && M20M.hdfix && typeof RK === 'number' && RK > 1)) { rr = (r / RK) | 0; cc = (col / RK) | 0; } const da = ((rr + cc) & 1) ? 0.03 : 0; ao += da; shadeK(ix, p, d, lr * ao, lg * ao, lb * ao, ar, ag, ab, ik); }
+      else if ((p >>> 24) !== 250) {
+        if (p !== lastP) {
+          let R = (p & 255) * lr + ar, G_ = ((p >> 8) & 255) * lg + ag, B = ((p >> 16) & 255) * lb + ab;
+          if (R > 255) R = 255; if (G_ > 255) G_ = 255; if (B > 255) B = 255;
+          lastP = p; lastCol = 0xff000000 | (B << 16) | (G_ << 8) | R;
+        }
+        PIX[ix] = lastCol; ZB[ix] = d;
+      }
+      else shadeK(ix, p, d, lr, lg, lb, ar, ag, ab, ik);
+    }
+    return;
+  }
+  for (let r = r0; r < r1; r++, z += dz, ix += EW) {
     let p;
-    if (tall && z >= tall.z0 && (z < tall.z1 || tall.rep)) {   // m20h: tall.rep tiles the decal up the whole wall (a full gate / ossuary column instead of a cut-off strip)
+    if (tall && z >= tall.z0 && (z < tall.z1 || tall.rep)) {
       let tf = (tall.z1 - z) / (tall.z1 - tall.z0); if (tf < 0) tf -= Math.floor(tf);
       const tv = Math.min(tall.t.h - 1, (tf * tall.t.h) | 0);
       p = tall.t.d[tv * tall.t.w + tallU];
     } else {
-      if (bh64) { let fz = z - Math.floor(z); const tv = ((1 - fz) * 63.99) | 0; p = bd[tv * 64 + tu]; }
-      else { const zz = z * bper; const fz = zz - Math.floor(zz); const tv = ((1 - fz) * bhm) | 0; p = bd[tv * 64 + tu]; }   // m53
+      if (bh64) { let zi = z | 0; if (zi > z) zi--; const tv = ((1 - (z - zi)) * 63.99) | 0; p = bd[(tv << 6) + tu]; }
+      else { const zz = z * bper; let zi = zz | 0; if (zi > zz) zi--; const tv = ((1 - (zz - zi)) * bhm) | 0; p = bd[(tv << 6) + tu]; }
     }
     if (dec) { const row = ((WZ0 - z) * DEC) | 0; if (row >= 0 && row < 128) { const a = dec[row * DEC + du]; if (a > 20) { const bc = BLOODC[a]; p = 0xff000000 | (a > 100 ? bc : ((((p & 0xff) + (bc & 0xff)) >> 1) | ((((p >> 8) & 0xff) >> 2) << 8) | (((((p >> 16) & 0xff) + ((bc >> 16) & 0xff)) >> 2) << 16))); } } }
-    // v2.3 contact shadow at the wall foot + soft falloff toward the top of tall walls
     let ao = 1; const hz = z - zb; if (hz < 0.5) ao = 0.58 + 0.42 * (hz < 0 ? 0 : hz * 2);
     const tz = zt - z; if (zt < 50 && tz < 0.35) ao *= 0.8 + 0.2 * (tz / 0.35);
-    if (ao < 1) { let rr = r, cc = col; if (M54F ? hdfix54 : (window.M20M && M20M.hdfix && typeof RK === 'number' && RK > 1)) { rr = (r / RK) | 0; cc = (col / RK) | 0; } const da = ((rr + cc) & 1) ? 0.03 : 0; ao += da; shadeK(r * EW + col, p, d, lr * ao, lg * ao, lb * ao, ar, ag, ab, ik); }
+    if (ao < 1) { let rr = r, cc = col; if (M54F ? hdfix54 : (window.M20M && M20M.hdfix && typeof RK === 'number' && RK > 1)) { rr = (r / RK) | 0; cc = (col / RK) | 0; } const da = ((rr + cc) & 1) ? 0.03 : 0; ao += da; shadeK(ix, p, d, lr * ao, lg * ao, lb * ao, ar, ag, ab, ik); }
     else if (INL && (p >>> 24) !== 250) {
-      let R = (p & 255) * lr + ar, G_ = ((p >> 8) & 255) * lg + ag, B = ((p >> 16) & 255) * lb + ab;
-      if (R > 255) R = 255; if (G_ > 255) G_ = 255; if (B > 255) B = 255;
-      const ix = r * EW + col; PIX[ix] = 0xff000000 | (B << 16) | (G_ << 8) | R; ZB[ix] = d;
+      if (p !== lastP) {
+        let R = (p & 255) * lr + ar, G_ = ((p >> 8) & 255) * lg + ag, B = ((p >> 16) & 255) * lb + ab;
+        if (R > 255) R = 255; if (G_ > 255) G_ = 255; if (B > 255) B = 255;
+        lastP = p; lastCol = 0xff000000 | (B << 16) | (G_ << 8) | R;
+      }
+      PIX[ix] = lastCol; ZB[ix] = d;
     }
-    else shadeK(r * EW + col, p, d, lr, lg, lb, ar, ag, ab, ik);
+    else shadeK(ix, p, d, lr, lg, lb, ar, ag, ab, ik);
   }
 }
 

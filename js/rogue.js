@@ -119,6 +119,22 @@ function nextStage() {
   P.hp = Math.min(P.maxhp, keep.hp + P.maxhp * 0.4); P.mana = P.maxmana;
   G.state = 'play'; G.fade = 1;
   stageIntro();
+  // fndS86d Part C: pre-warm first-use bakes, enrichment, mipmaps & caches behind the black fade
+  try {
+    if (window.FNDS38 && FNDS38.maintain) FNDS38.maintain();
+    if (window.M21B && M21B.mip && typeof FLOORTEX !== 'undefined') {
+      for (const ft of FLOORTEX) if (ft && ft.d) M21B.mip(ft);
+    }
+    if (typeof renderWorld === 'function' && typeof P !== 'undefined') {
+      renderWorld({ x: P.x, y: P.y, ang: P.ang, eye: (P.z || 0) + 0.62, pitch: 0 });
+    }
+    if (window.FNDC4 && FNDC4.warmLate) FNDC4.warmLate();
+    if (window.FNDS82 && FNDS82.warm) FNDS82.warm();
+    if (window.FNDS83 && FNDS83.warmHi) FNDS83.warmHi();
+    if (window.M56 && M56.warmGrade) M56.warmGrade();
+    if (window.FNDS38 && FNDS38.bakeAll) FNDS38.bakeAll();
+    G.fade = 1;
+  } catch (e) {}
 }
 // called from newGame() right after buildLevel(): density + promotions on the spawn list
 function rogueSpawns(list) {

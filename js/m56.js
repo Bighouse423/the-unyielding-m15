@@ -241,6 +241,12 @@
     if (GR.cur === 'ash' && !moodAt(P.x, P.y)) lv = Math.min(lv, 0.5);   // m61b: halls get the ash palette at half strength
     return GR.cache.get(GR.cur + lv) || null;
   }
+  M.warmGrade = function () {
+    if (!M.k.grade || typeof FX === 'undefined' || !FX.lut || !ossu()) return;
+    const base = FX.lut;
+    if (GR.base !== base) { GR.base = base; GR.cache.clear(); GR.q = []; const ml = moods() || []; const seen = new Set(); for (const o of ml) if (!seen.has(o.m)) { seen.add(o.m); for (const l of LEVS) GR.q.push([o.m, l]); } if (!seen.has('ash') && window.M61PRE && M61PRE.s3hall && M61PRE.s3hall()) for (const l of LEVS) GR.q.push(['ash', l]); }
+    while (GR.q.length) { const [m, l] = GR.q.shift(); const k = m + l; if (!GR.cache.has(k)) { GR.cache.set(k, moodLUT(base, m, l)); M.n.lut = (M.n.lut || 0) + 1; } }
+  };
   function hookGrade() {
     if (!M.k.grade) return true;
     if (typeof postFX !== 'function') return false; if (postFX._m56) return true;

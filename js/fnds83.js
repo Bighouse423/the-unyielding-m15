@@ -463,6 +463,7 @@ M.n.bakes++; M.n.ms = +(performance.now() - t0).toFixed(1);
     }
     HI.set(a, o); return o;
   }
+  M.warmHi = function () { if (!NEAR8 || typeof WALLDEFS === 'undefined') return; for (const def of WALLDEFS) if (def && def.base && def.base.d && def.base.w === 64 && (!def.base.h || def.base.h === 64) && def.base.d.length === 4096) hiOf(def.base.d); };
   function fastSetup() {
     FAST = !M.slow && typeof INL !== 'undefined' && INL && typeof shadeK === 'function' && typeof M53B !== 'undefined' && typeof M54F !== 'undefined' && M54F && !(window.VQ && VQ.k && VQ.k.mip);
     AO38 = !!(window.M38 && M38.aoHooked && !M38.bypassSeam);
@@ -509,23 +510,30 @@ M.n.bakes++; M.n.ms = +(performance.now() - t0).toFixed(1);
         const k = w * BK[e]; e--;
         lr = (sr + lr0 * k) * sideK * ik; lg = (sg + lg0 * k * k) * sideK * ik; lb = (sb + lb0 * k) * sideK * ik;
       }
-      for (let r = top, ix = top * E + col; r < bot; r++, ix += E) {
-        const z = eye + (hor - (r + 0.5)) * d / ep;
+      const dz = d / ep;
+      let z = eye + (hor - (top + 0.5)) * dz;
+      let lastP = -1, lastCol = 0;
+      for (let r = top, ix = top * E + col; r < bot; r++, ix += E, z -= dz) {
         let p;
         if (td !== null && z >= tz0 && (z < tz1 || trep)) {
-          let tf = (tz1 - z) / (tz1 - tz0); if (tf < 0) tf -= Math.floor(tf);
-          p = td[Math.min(th - 1, (tf * th) | 0) * tw + tallU];
+          let tf = (tz1 - z) / (tz1 - tz0); if (tf < 0) { let fi = tf | 0; if (fi > tf) fi--; tf -= fi; }
+          const ti = (tf * th) | 0;
+          p = td[(ti < th ? ti : th - 1) * tw + tallU];
         } else {
-          const zz = bh64 ? z : z * bper; p = bd[(((1 - (zz - Math.floor(zz))) * bhm) | 0) * bw + tu];
+          const zz = bh64 ? z : z * bper; let zi = zz | 0; if (zi > zz) zi--;
+          p = bd[(((1 - (zz - zi)) * bhm) | 0) * bw + tu];
         }
         if (dec) { const row = ((WZ0 - z) * DEC) | 0; if (row >= 0 && row < 128) { const a = dec[row * DEC + du]; if (a > 20) { const bc = BLOODC[a]; p = 0xff000000 | (a > 100 ? bc : ((((p & 0xff) + (bc & 0xff)) >> 1) | ((((p >> 8) & 0xff) >> 2) << 8) | (((((p >> 16) & 0xff) + ((bc >> 16) & 0xff)) >> 2) << 16))); } } }
         let ao = 1; const hz = z - zb; if (hz < 0.5) ao = 0.58 + 0.42 * (hz < 0 ? 0 : hz * 2);
         const tz = zt - z; if (zt < 50 && tz < 0.35) ao *= 0.8 + 0.2 * (tz / 0.35);
         if (ao < 1) { const rr = hdf ? (r / RK) | 0 : r; ao += ((rr + cc) & 1) ? 0.03 : 0; shadeK(ix, p, d, lr * ao, lg * ao, lb * ao, ar, ag, ab, ik); }
         else if ((p >>> 24) !== 250) {
-          let R = (p & 255) * lr + ar, G_ = ((p >> 8) & 255) * lg + ag, B = ((p >> 16) & 255) * lb + ab;
-          if (R > 255) R = 255; if (G_ > 255) G_ = 255; if (B > 255) B = 255;
-          P[ix] = 0xff000000 | (B << 16) | (G_ << 8) | R; Z[ix] = d;
+          if (p !== lastP) {
+            let R = (p & 255) * lr + ar, G_ = ((p >> 8) & 255) * lg + ag, B = ((p >> 16) & 255) * lb + ab;
+            if (R > 255) R = 255; if (G_ > 255) G_ = 255; if (B > 255) B = 255;
+            lastCol = 0xff000000 | (B << 16) | (G_ << 8) | R; lastP = p;
+          }
+          P[ix] = lastCol; Z[ix] = d;
         } else shadeK(ix, p, d, lr, lg, lb, ar, ag, ab, ik);
       }
       top = bot;

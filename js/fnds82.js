@@ -367,8 +367,9 @@
     if (LMr !== curLM || LTr !== curLT || LEVEL !== curLv || SOLID !== curSo) {
       curLM = LMr; curLT = LTr; curLv = LEVEL; curSo = SOLID; tick = 0; re = 0;
       bake(); sig = tsig();
-    } else if ((++tick % 45) === 0 && re < 4) { const s = tsig(); if (s !== sig) { sig = s; re++; bake(); } }
+    } else if ((++tick % 45) === 0 && re < 2) { const s = tsig(); if (s !== sig) { sig = s; re++; bake(); } }
   }
+  M.warm = function () { if (!dead && LMr && LTr && inRun()) { seen = LMr; seenT = LTr; sync(); } };
   let seen = null, seenT = null, fkey = -1, fu = 0, inW = false;
   function hookRW() {
     if (typeof renderWorld !== 'function') return false;
